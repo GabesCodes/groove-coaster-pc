@@ -1,0 +1,65 @@
+# Everything that is built, and the folders of this computer
+/build*/
+/private/
+*.local.*
+
+# Tools
+.vs/
+.vscode/
+.idea/
+*.user
+CMakeUserPresets.json
+compile_commands.json
+__pycache__/
+*.py[cod]
+.venv/
+
+# Programs and what compilers leave
+*.exe
+*.dll
+*.obj
+*.lib
+*.exp
+*.pdb
+*.ilk
+*.map
+*.dmp
+*.log
+
+# The game's files never belong here
+/data/
+*.bin
+*.cfg
+*.dat
+*.dds
+*.efcb2
+*.mtx
+*.rvb
+*.tumo
+*.tusc
+*.uvb
+*.bmp
+*.gif
+*.jpg
+*.png
+*.mp4
+*.ogg
+*.wav
+*.7z
+*.iso
+*.rar
+*.tar*
+*.zip
+# Except the pictures of the README
+!/docs/images/*
+
+# Ghidra, saves and keys
+*.gpr
+*.rep/
+*.sav*
+.env*
+*.pem
+*.key
+*.pfx
+Thumbs.db
+.DS_Store

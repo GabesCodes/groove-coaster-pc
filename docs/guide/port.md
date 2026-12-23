@@ -1,0 +1,29 @@
+# Around the game {#mainpage}
+
+Everything that is not decompiled: what replaces the cabinet, the tests and the tools. The decompiled game has [its own part of this site](../index.html).
+
+## The programs
+
+| Program | Made from | What it is |
+|---|---|---|
+| `Play.exe` | `port/launcher.cpp` | Asks for the folders of the game data once and starts the game |
+| `Controls.exe` | `port/mapper.cpp`, `port/mapper.hpp` | Maps controllers to the boosters and keeps profiles. It only writes `controls.ini`, which the game reads when it starts |
+| `gc471_arcade.exe` | `decomp/src` and `port` | The game, from the title to game over |
+| `anim_view.exe` | `port/anim_view.cpp` | A tool that plays the movies of the menus without the game |
+
+## The folders
+
+| Folder | Contents |
+|---|---|
+| `port/flow` | What the game asks of its cabinet: window, input, files, card, network, coins. Begin with `main.cpp` and `flow.hpp` |
+| `port` | The movie player for the menus (`anim_*`), the compiler for shaders, controllers (`devices.hpp`), and where the game data is on the disk (`library.hpp`) |
+| `decomp/tests` | Tests that run the original's functions in an emulator beside ours, and a Direct3D 9 in software for pictures without a display |
+| `decomp/tools` | Comparison with the original, tables, packaging, and this documentation |
+
+## How port and game meet
+
+The game knows nothing of `port`. It calls its own functions, such as `OpenFile()` or `SwitchDown()`, and where those would reach the engine or the hardware, their bodies are in `port/flow`. `port/flow/prefix.h` stands in front of every decompiled file and turns a few calls of Windows, such as the clock, to functions of ours.
+
+`song.hpp` in `decomp/tests` takes chart loader, judge and score without the rest of the program, inside the namespace `original`, so that a test can run whole songs in a moment.
+
+`decomp/used.csv` lists every original function that `port` replaces, with the reason. @ref coverage "Documentation progress" lists all files.

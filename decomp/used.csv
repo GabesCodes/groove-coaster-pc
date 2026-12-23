@@ -1,0 +1,279 @@
+address,status,name,file,in_exe,reason
+004013e0,matched,??0CCheckDeviceLost@@QAE@XZ,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+00401430,matched,??_GCCheckDeviceLost@@UAEPAXI@Z,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+004046c0,matched,??_GCMwProfiler@@UAEPAXI@Z,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+00404710,matched,Profiler,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+00406e10,stubbed,MovieRendererPtr::~MovieRendererPtr,movies.cpp,port,handles of the movie player: port/flow/movies.cpp
+00406ee0,stubbed,Voice,cabinet.cpp,port,cabinet lamps: none
+00406f60,stubbed,Cards,saves.cpp,port,card reader: one local card
+00406fc0,matched,??_GCAppMother@@UAEPAXI@Z,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+004082e0,stubbed,Count,requests.cpp,port,network: port/flow/requests.cpp
+00409f40,equivalent,?append@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ID@Z,a header,no,
+0040ca10,stubbed,Add,engine.cpp,port,draw list of the engine: port/flow/engine.cpp
+004121f0,matched,LightClock::SongTime,announcer.cpp,replaced,cabinet lamps: none
+00412340,matched,CLedDevice::Wake,announcer.cpp,replaced,cabinet lamps: none
+00412360,matched,CLedDevice::Level,announcer.cpp,replaced,cabinet lamps: none
+00412380,matched,CLedDevice::Colors,announcer.cpp,replaced,cabinet lamps: none
+00413740,matched,??$DeleteLamp@VCLedDevice@@@@YAXPAPAVCLedDevice@@@Z,announcer.cpp,replaced,cabinet lamps: none
+00424e70,stubbed,Name,offline.cpp,port,"play between cabinets, network: port/flow/offline.cpp"
+00424e90,stubbed,Number,offline.cpp,port,"play between cabinets, network: port/flow/offline.cpp"
+00425a10,equivalent,?append@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z,a header,no,
+00425bf0,stubbed,OpenPicture,screen.cpp,port,pictures of the engine: port/flow/screen.cpp
+00425ef0,stubbed,Ready,offline.cpp,port,"play between cabinets, network: port/flow/offline.cpp"
+00428bd0,equivalent,?append@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PBDI@Z,a header,no,
+0042a280,stubbed,EventGame,offline.cpp,port,"play between cabinets, network: port/flow/offline.cpp"
+0042a400,stubbed,TaskPlace::Start,engine.cpp,port,draw list of the engine: port/flow/engine.cpp
+0042a740,stubbed,MovieTranslation,movies.cpp,port,handles of the movie player: port/flow/movies.cpp
+0042a830,stubbed,ClipMatrix::operator=,movies.cpp,port,copies a matrix of the movie player: port/flow/movies.cpp has the port's own matrix
+0042a850,stubbed,ClipMatrix::ClipMatrix,movies.cpp,port,makes an empty matrix of the movie player: port/flow/movies.cpp has the port's own matrix
+00432780,stubbed,operator=,movies.cpp,port,handles of the movie player: port/flow/movies.cpp
+004327d0,stubbed,Make,movies.cpp,port,handles of the movie player: port/flow/movies.cpp
+00432860,stubbed,operator=,movies.cpp,port,handles of the movie player: port/flow/movies.cpp
+004328b0,stubbed,MovieCacheOwner::~MovieCacheOwner,movies.cpp,port,handles of the movie player: port/flow/movies.cpp
+004328f0,stubbed,Make,movies.cpp,port,handles of the movie player: port/flow/movies.cpp
+00432a20,stubbed,SetUnknown,movies.cpp,port,handles of the movie player: port/flow/movies.cpp
+00438390,stubbed,SetFrame,cabinet.cpp,port,cabinet lamps: none
+0043b4c0,stubbed,Role,offline.cpp,port,"play between cabinets, network: port/flow/offline.cpp"
+0043c900,matched,MarkState::Clear,state.cpp,changed,"small change, see the source"
+00441fc0,stubbed,Log,developer.cpp,port,developer logs and markers: port/flow/developer.cpp
+0044a1c0,matched,??_GCMwProfile@@UAEPAXI@Z,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0044a220,matched,??_GCMwTimerFrequency@@UAEPAXI@Z,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0044eaa0,stubbed,Region,requests.cpp,port,network: port/flow/requests.cpp
+0044f340,equivalent,CVarManager::Load,config.cpp,yes,"small change, see the source"
+0044f640,equivalent,CVarManager::Add,config.cpp,yes,
+0044f700,matched,OpenConfig,config.cpp,changed,"small change, see the source"
+0044f7a0,equivalent,CVar::CVar,config.cpp,yes,
+0044f820,equivalent,??_GCVar@@UAEPAXI@Z,config.cpp,yes,
+0044f870,equivalent,CVar::Read,config.cpp,yes,the original writes past the end
+0044fc60,equivalent,CVarContainer::CVarContainer,config.cpp,yes,
+0044fe10,equivalent,CVarContainer::~CVarContainer,config.cpp,yes,
+0044ff60,equivalent,CVarContainer::ListIn,config.cpp,yes,
+004500a0,equivalent,CVarContainer::Add,config.cpp,yes,
+00450130,equivalent,CVarContainer::Parse,config.cpp,yes,"small change, see the source"
+00450470,equivalent,CVarContainer::Clean,config.cpp,yes,
+00450a10,equivalent,CVarArray::CVarArray,config.cpp,yes,
+00450a90,equivalent,CVarArray::~CVarArray,config.cpp,yes,
+00450b20,equivalent,CVarArray::Read,config.cpp,yes,the original adds empty values for ever at a stray }
+00450ba0,equivalent,CVarArray::Add,config.cpp,yes,
+00450d40,equivalent,CVarArray::AddFrom,config.cpp,yes,
+00450d90,equivalent,CVarArray::Refresh,config.cpp,yes,
+004cba40,stubbed,SetRenderer,common2d.h,port,"movie player: which renderer a movie draws with. The port has only one, so port/flow/movies.cpp does nothing here"
+004cbcb0,stubbed,MaskClips,anim_movie.cpp,port,"movie player: which clips a mask covers. Written again in port/anim_movie.cpp where it goes through the clips, compared by test_movies.py"
+0055ee40,stubbed,StateOf,selectmusic.h,port,play between cabinets: offline
+0055ee70,stubbed,IsOnline,selectgame.cpp,port,play between cabinets: offline
+0055ef00,stubbed,Member,flow.h,port,play between cabinets: offline
+0055ef30,stubbed,Room,common2d.cpp,port,play between cabinets: offline
+0055ef60,stubbed,Rules,selectgame.cpp,port,play between cabinets: offline
+0055efc0,stubbed,Member,tunehud.cpp,port,play between cabinets: offline
+0055eff0,stubbed,WishOf,selectmusic.h,port,play between cabinets: offline
+0055f020,stubbed,DecidedCharts,selectmusic.h,port,play between cabinets: offline
+0055f050,stubbed,DecidedSong,selectmusic.h,port,play between cabinets: offline
+0055f080,stubbed,HasMessage,common2d.cpp,port,play between cabinets: offline
+0055f0b0,stubbed,TakeMessage,common2d.cpp,port,play between cabinets: offline
+0055f0e0,stubbed,Enter,flow.h,port,play between cabinets: offline
+0055f300,stubbed,Receive,tune.h,port,play between cabinets: offline
+0055f390,stubbed,AllWished,selectmusic.h,port,play between cabinets: offline
+0055f3c0,stubbed,ClearMessage,common2d.cpp,port,play between cabinets: offline
+0055f420,stubbed,OpenLocal,flow.h,port,play between cabinets: offline
+0055f560,stubbed,Send,tune.h,port,play between cabinets: offline
+0055f590,stubbed,Send,difficulty.h,port,play between cabinets: offline
+0055f5f0,stubbed,Wish,selectmusic.h,port,play between cabinets: offline
+0055f650,stubbed,Decide,selectmusic.h,port,play between cabinets: offline
+0055f6a0,stubbed,SendMessageId,common2d.cpp,port,play between cabinets: offline
+0055f6e0,stubbed,AllReached,flow.h,port,play between cabinets: offline
+0055f710,stubbed,Reach,flow.h,port,play between cabinets: offline
+0055f750,stubbed,Leave,flow.h,port,play between cabinets: offline
+0055f780,stubbed,OpenOnline,flow.h,port,play between cabinets: offline
+0055f850,stubbed,IsLinked,common2d.cpp,port,play between cabinets: offline
+005762c0,stubbed,Row,common2d.cpp,port,"texts of the test menu and the error screens: empty, those screens are left out"
+00576680,stubbed,DisplayIsBack,shell.cpp,port,hardware: whether the cabinet's stored data are fully written. The working name is wrong. port/flow has no battery memory
+005766b0,stubbed,UpdateShops,demoloop.cpp,port,"texts the network changed: none, so it returns 0"
+005768f0,stubbed,Texts,common2d.cpp,port,"texts of the test menu and the error screens: empty, those screens are left out"
+00576a00,stubbed,ShowError,shell.cpp,port,"hardware: adds an error to the cabinet's stored list of the last 20. The callers, CCheckDeviceLost::Lost and the main step, are not in the EXE"
+00576a50,stubbed,StartPlayTime,gametotal.cpp,port,operator statistics: notes when a play began (00575570) and fetches the changed texts (005766B0). Neither exists here
+00576c20,stubbed,StopHardware,shell.cpp,port,hardware: stops the drivers of the cabinet at the end
+00576c80,stubbed,CloseBattery,gamedata.cpp,port,"hardware: closes the driver of the battery memory, called by CBackupData::Close"
+005771a0,stubbed,StopPlayTime,gametotal.cpp,port,operator statistics: adds up how long a play lasted (00575A60) and fetches the changed texts (005766B0). Neither exists here
+00579ec0,matched,CMwTimerFrequency::Now,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+00579f20,matched,CMwTimerFrequency::Restart,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+00579fc0,matched,CMwTimerFrequency::~CMwTimerFrequency,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+00579fe0,matched,CMwTimerFrequency::CMwTimerFrequency,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0057a130,matched,ReadWholeFile,common3d.cpp,changed,our program looks files up in its own data folders
+0057a330,matched,CMwProfiler::Entries,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0057a350,matched,CMwProfiler::Count,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0057a3a0,matched,CMwProfiler::Restart,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0057a3f0,matched,CMwProfiler::Close,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0057a430,matched,CMwProfiler::Open,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0057a460,matched,EndProfile,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0057a580,equivalent,StartProfile,shell.cpp,no,
+0057a750,matched,CMwProfile::~CMwProfile,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0057a780,matched,CMwProfile::CMwProfile,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0058cda0,stubbed,SetSlot,flow.h,port,news and files from the network: none
+0058ce80,stubbed,SetGame,flow.h,port,news and files from the network: none
+0058d6c0,stubbed,Text,flow.h,port,news and files from the network: none
+0058d740,stubbed,Picture,flow.h,port,news and files from the network: none
+0058d780,stubbed,Region,reward.cpp,port,"network: the country of the machine, 0 for Japan. Always unknown (-1), so titles for a country are not given"
+00591f30,stubbed,IsOnline,requests.h,port,"network: yes, because port/flow/saves.cpp answers for the server"
+005a7cc0,stubbed,CStampTask,credit.h,port,"stamp card, kept by the server: the screen ends at once"
+005aa1d0,matched,FillVisible,selectmusic.cpp,changed,the original never ends without a row
+005b0ed0,matched,DrawLot,selectmusic.cpp,changed,the original can write 3 behind the end
+005b14a0,matched,BuildList,selectmusic.cpp,changed,fewer than 5 songs
+005b53c0,matched,Prepare,selectgame.cpp,changed,"small change, see the source"
+005b69b0,matched,ListGuides,selectgame.cpp,changed,the original writes past the list
+005b6c30,matched,NavigatorWindow::Draw,selectgame.cpp,changed,not set for a face above 5 in the original
+005b83d0,stubbed,CMatchingTask,credit.h,port,"search for players in other shops, needs the server: the screen ends at once"
+005ba530,stubbed,CEventRewardTask,credit.h,port,"rewards of an event, given out by the server: the screen ends at once"
+005bb6a0,stubbed,CEventRegulationTask,credit.h,port,rules of an event the server announced: the screen ends at once
+005c7620,matched,Subtitle::Subtitle,staffroll.cpp,changed,"small change, see the source"
+005d0700,matched,LightJudge::ControllerOf,announcer.cpp,replaced,cabinet lamps: none
+005d4b80,matched,Judge::Judge,judge.cpp,changed,"small change, see the source"
+005d61a0,stubbed,WriteLog,judge.h,port,service log of a play: not written
+005d68e0,equivalent,Judge::Update,judge.cpp,yes,
+005d8f40,matched,ReadString,reader.cpp,changed,"small change, see the source"
+005db2c0,matched,ModelStore::LoadMotion,model.cpp,changed,the original counts the first use as none; two stages overlap here
+005db700,matched,ModelStore::LoadModel,model.cpp,changed,the original counts the first use as none; two stages overlap here
+005dc130,matched,Model::Parse,model.cpp,changed,the original leaves it unset for a model without joints
+005dde60,matched,ModelPose::SetModel,model.cpp,changed,which can write past the end
+005e4c60,matched,SignSet::Load,tunehud.cpp,changed,"small change, see the source"
+005e8870,matched,StageData::PropIndex,stage.cpp,changed,the original reads past the last key; callers ignore the result
+005ecc30,matched,StageData::Load,stage.cpp,changed,"small change, see the source"
+005f7920,stubbed,CUnlockRewardTask,credit.h,port,songs unlocked by the server's shop: the screen ends at once
+00606af0,stubbed,CResultLocalTask,credit.h,port,result of a play with a second cabinet: the screen ends at once
+0060acb0,stubbed,CResultEventSoloTask,credit.h,port,"result of an event, with places from the server: the screen ends at once"
+0060e450,stubbed,PickByHand,gametask.h,port,song picker of the test menu: not reachable
+006163c0,matched,CDirectSoundManager::AddStream,sound.cpp,changed,"small change, see the source"
+00616c20,stubbed,ATTRACT_TASK,demoloop.cpp,port,attract screen with the ranking of the server: ends at once
+0061c930,stubbed,Clear,tune.h,port,service log: not written
+0061c950,stubbed,EndLine,tune.h,port,service log: not written
+0061c9a0,stubbed,Write,tune.h,port,service log: not written
+0061cac0,stubbed,WriteTime,tune.h,port,service log: not written
+0061cc60,stubbed,SaveMarks,tune.h,port,service log: not written
+0061ccb0,stubbed,Save,tune.h,port,service log: not written
+0061cd00,stubbed,Send,requests.h,port,network requests and the card's record: port/flow/saves.cpp and offline answers
+0061cdc0,stubbed,ProcessGameStart,requests.h,port,network requests and the card's record: port/flow/saves.cpp and offline answers
+0061cfc0,stubbed,Send,requests.h,port,network requests and the card's record: port/flow/saves.cpp and offline answers
+0061d140,stubbed,ProcessGameEnd,requests.h,port,network requests and the card's record: port/flow/saves.cpp and offline answers
+006212a0,stubbed,Process,session.h,port,network requests and the card's record: port/flow/saves.cpp and offline answers
+006212c0,stubbed,Process,session.h,port,network requests and the card's record: port/flow/saves.cpp and offline answers
+00623bf0,stubbed,TakeOwned,session.h,port,network requests and the card's record: port/flow/saves.cpp and offline answers
+00624970,stubbed,PackExtra,session.h,port,network requests and the card's record: port/flow/saves.cpp and offline answers
+00625340,stubbed,TakeRecords,session.h,port,network requests and the card's record: port/flow/saves.cpp and offline answers
+00627450,stubbed,TakeExtra,session.h,port,network requests and the card's record: port/flow/saves.cpp and offline answers
+00627f80,stubbed,RequestCardDetail,session.h,port,network requests and the card's record: port/flow/saves.cpp and offline answers
+00628080,stubbed,RequestCardUpdate,session.h,port,network requests and the card's record: port/flow/saves.cpp and offline answers
+00628180,stubbed,RequestCardReissue,session.h,port,network requests and the card's record: port/flow/saves.cpp and offline answers
+00628290,stubbed,RequestCardUnlock,session.h,port,network requests and the card's record: port/flow/saves.cpp and offline answers
+006283a0,stubbed,RequestCardInsert,session.h,port,network requests and the card's record: port/flow/saves.cpp and offline answers
+006284d0,stubbed,RequestCardSelect,session.h,port,network requests and the card's record: port/flow/saves.cpp and offline answers
+006286c0,stubbed,RequestCardLock,session.h,port,network requests and the card's record: port/flow/saves.cpp and offline answers
+00629710,stubbed,SetLevel,voice.h,port,cabinet lamps: none
+0062a460,matched,CabinetLights::GetColor,announcer.cpp,replaced,cabinet lamps: none
+0062a490,matched,CabinetLights::Nothing,announcer.cpp,replaced,cabinet lamps: none
+0062a4a0,matched,CabinetLights::Pulse,announcer.cpp,replaced,cabinet lamps: none
+0062a570,matched,CabinetLights::Beat,announcer.cpp,replaced,cabinet lamps: none
+0062a5e0,matched,CabinetLights::AllOff,announcer.cpp,replaced,cabinet lamps: none
+0062a640,matched,CabinetLights::Animate,announcer.cpp,replaced,cabinet lamps: none
+0062a6a0,matched,CabinetLights::Set,announcer.cpp,replaced,cabinet lamps: none
+0062a700,matched,CabinetLights::Drop,announcer.cpp,replaced,cabinet lamps: none
+0062a830,matched,CabinetLights::ShowArrow,announcer.cpp,replaced,cabinet lamps: none
+0062acf0,matched,CabinetLights::~CabinetLights,announcer.cpp,replaced,cabinet lamps: none
+0062ad90,matched,CabinetLights::RingLamps,announcer.cpp,replaced,cabinet lamps: none
+0062ae50,equivalent,CabinetLights::ShowPattern,announcer.cpp,no,
+0062afc0,matched,CabinetLights::PlayClear,announcer.cpp,replaced,cabinet lamps: none
+0062b170,matched,CabinetLights::PlayFail,announcer.cpp,replaced,cabinet lamps: none
+0062b450,matched,CabinetLights::Idle,announcer.cpp,replaced,cabinet lamps: none
+0062b8e0,matched,CabinetLights::FollowStage,announcer.cpp,replaced,cabinet lamps: none
+0062bbc0,matched,CabinetLights::ShowNotes,announcer.cpp,replaced,cabinet lamps: none
+0062c830,stubbed,StartStage,voice.h,port,cabinet lamps: none
+006314f0,stubbed,SoundLog,custom.cpp,port,"empty in the original too, writes to the log here"
+00633230,stubbed,HeadphoneChanged,common2d.cpp,port,headphone knob and vibration motors: none
+00633410,stubbed,StopVibration,sound.h,port,headphone knob and vibration motors: none
+006334d0,stubbed,SwitchRepeated,input.h,port,"booster switches: port/flow/controls.cpp, with the engine's rule for held buttons (00455C80, test_buttons.py)"
+00633540,stubbed,SwitchReleased,input.h,port,"booster switches: port/flow/controls.cpp, with the engine's rule for held buttons (00455C80, test_buttons.py)"
+006335b0,stubbed,SwitchPressed,input.h,port,"booster switches: port/flow/controls.cpp, with the engine's rule for held buttons (00455C80, test_buttons.py)"
+00633620,stubbed,SwitchDown,input.h,port,"booster switches: port/flow/controls.cpp, with the engine's rule for held buttons (00455C80, test_buttons.py)"
+00634020,stubbed,Text,coin.h,port,coin box: always free play
+006340e0,stubbed,Coin,coin.h,port,coin box: always free play
+006340f0,stubbed,Coins,coin.h,port,coin box: always free play
+00634120,stubbed,Credits,coin.h,port,coin box: always free play
+00634c60,stubbed,UseCredit,coin.h,port,coin box: always free play
+00634cc0,stubbed,CanStart,coin.h,port,coin box: always free play
+00634d10,stubbed,CanStart,flow.h,port,"card reader: whether a card may be read. One local card, so the original's rule for a second try in state 2 has no use"
+00634d70,stubbed,Stop,flow.h,port,card reader: stops reading. port/flow/saves.cpp puts the local card away
+00634db0,stubbed,State,flow.h,port,card reader: one local card
+00634dd0,stubbed,Number,flow.h,port,card reader: one local card
+00634f50,stubbed,Start,flow.h,port,card reader: one local card
+00636d80,stubbed,Load,game.h,port,"files the network sends: none, so the values are those after Clear()"
+00637400,stubbed,Load,game.h,port,"files the network sends: none, so the values are those after Clear()"
+00637c80,stubbed,Load,game.h,port,"files the network sends: none, so the values are those after Clear()"
+006388d0,stubbed,Step,game.h,port,"battery memory with the operator's settings. port/flow/cabinet.cpp sets them on purpose: free play, 3 songs, volume 100. A cabinet fresh from the factory has 1 coin and 2 songs (0044BC20)"
+006389c0,matched,CAppMother::~CAppMother,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+006389e0,matched,IsUnlucky,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+00638ab0,matched,CAppMother::CAppMother,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+00638be0,matched,CAppMother::End,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+00638ec0,stubbed,MainStep,main.cpp,port,"steps between booting and the game. Left out: checks of display, coins, card reader, motors, clock and network, error screens, test menu. Kept in the same order in port/flow/main.cpp: the two common tasks, the session, head and foot, CGameTotalTask. Not tested against the original"
+0063aff0,matched,DropText,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b040,matched,DrawTextCall,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b0b0,matched,MakeText,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b1d0,matched,TextCall::~TextCall,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b1e0,matched,TextCall::TextCall,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b1f0,matched,DropSprite,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b240,matched,DrawSprite,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b310,matched,MakeSprite,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b430,matched,DropQuad,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b4b0,matched,DrawQuad,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b5f0,matched,MakeQuad,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b720,matched,QuadCall::~QuadCall,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b730,matched,QuadCall::QuadCall,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b770,matched,DropStates,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b780,matched,DrawStates,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b7c0,matched,MakeStates,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b7f0,matched,DropMovie,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b800,matched,DrawMovie,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b8a0,matched,MakeMovie,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b920,matched,MovieDraw::MovieDraw,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b950,matched,DropCall,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b960,matched,DrawFunction,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b980,matched,MakeCall,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b9b0,matched,Lists,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b9c0,matched,DropKinds,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063b9f0,matched,DrawFrame,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063ba40,matched,MakeKinds,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063ba70,matched,DropDrawLists,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063bab0,matched,MakeDrawLists,drawlist.cpp,replaced,"the engine's draw list: port/flow/engine.cpp, screen.cpp and movies.cpp"
+0063bae0,matched,_time,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0063bb00,matched,CurrentSession,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0063bb10,matched,Link,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0063bb20,matched,ThisMachine,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0063bb30,matched,Window,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0063bb40,matched,Region,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0063bb50,matched,FreeMemory,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0063bbc0,matched,TakeMemory,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0063bc50,matched,KeepInMemory,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0063bcc0,matched,??_V@YAXPAX@Z,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0063bce0,matched,??_U@YAPAXI@Z,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0063bd00,matched,??3@YAXPAX@Z,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0063bd20,matched,??2@YAPAXI@Z,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+0063c360,stubbed,StartProgram,main.cpp,port,"start of the program. Left out: checks of the cabinet's computer in the registry, the engine's window and devices. Kept in port/flow/main.cpp: the settings files, in the same order"
+0063c5b0,stubbed,StopProgram,main.cpp,port,"end of the program. Left out: network and motors. port/flow/main.cpp ends tasks, tune, item pictures, songs, movies, files and screen instead"
+0063c860,stubbed,BootStep,main.cpp,port,"loading at the start. Left out: motors, boosters, the engine's texts and the progress shown for them. Kept in the same order in port/flow/main.cpp: sound, loop tasks, session, settings and volume, songs, guide voices, item pictures, balloon"
+0063cd60,stubbed,StartGame,main.cpp,port,"makes the managers. Left out: network, debug menus, the engine's devices. Kept in port/flow/main.cpp: fonts, movies, talker, inputs and delays. Renderers and render states are in port/flow/screen.cpp"
+0063e710,matched,CLoaderStage::CMyResourceLoadCallback::Take,loaders.cpp,changed,the original always says that it worked
+00640070,matched,CTuneGameManager::SyncMusic,tune.cpp,changed,"small change, see the source"
+00653fd0,stubbed,ATTRACT_TASK,demoloop.cpp,port,"attract screen for when a linked cabinet of the hall gathers players: there is none, ends at once"
+00654ae0,stubbed,ProcessGameKind,requests.h,port,network requests: offline answers
+00654b30,stubbed,Send,requests.h,port,network requests: offline answers
+00656960,stubbed,RequestUnlockRewards,session.h,port,network requests: offline answers
+00656df0,stubbed,RequestRankings,session.h,port,network requests: offline answers
+00657290,stubbed,RequestMusic,session.h,port,network requests: offline answers
+00657580,matched,CNesysCommTask::ListSongs,session.cpp,changed,"small change, see the source"
+00658210,stubbed,RequestFinish,session.h,port,network requests: offline answers
+00659f20,stubbed,Restart,flow.h,port,vibration motors: none
+00659f60,stubbed,Setup,flow.h,port,vibration motors: none
+0065a6d0,stubbed,Motors,flow.h,port,vibration motors: none
+0065a730,stubbed,Update,sound.h,port,vibration motors: none
+0065a8c0,stubbed,Vibration,sound.h,port,vibration motors: none
+0065a8f0,stubbed,Read,sound.h,port,vibration motors: none
+0065aba0,matched,CCheckDeviceLost::Lost,shell.cpp,replaced,"program class, memory and developers' stopwatches: port/flow/main.cpp and the C library"
+006629a0,matched,CTuneGameManager::LoadStage,tune.cpp,changed,"small change, see the source"
+00665af0,stubbed,ATTRACT_TASK,demoloop.cpp,port,attract screen with the hit chart of the server: ends at once

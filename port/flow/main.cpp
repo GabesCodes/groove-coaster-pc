@@ -1,0 +1,440 @@
+/**
+ * @file
+ * The arcade EXE: its start, its main loop and its command line.
+ *
+ * It does what `0063C360`, `0063CD60`, `0063C860` and `00638EC0` do in the original, without the checks of the
+ * cabinet's hardware. `docs/guide/game.md` shows what the game does from there on.
+ */
+#include "flow.hpp"
+#include "../../decomp/src/flow.h"
+#include "../../decomp/src/gametotal.h"
+#include "../../decomp/src/common2d.h"
+#include "../../decomp/src/common3d.h"
+#include "../../decomp/src/demoloop.h"
+#include "../../decomp/src/input.h"
+#include "../../decomp/src/model.h"
+#include "../../decomp/src/params.h"
+#include "../../decomp/src/resource.h"
+#include "../../decomp/src/voice.h"
+#include <shellapi.h>
+#include <share.h>
+#include <cstdarg>
+#include <cfloat>
+#include <ctime>
+#include <filesystem>
+#include <string>
+
+namespace fs=std::filesystem;
+void CreateTalker();
+/**
+ * Starts the game's own random numbers. In `objects.cpp` of the game.
+ * @param seed  Any number.
+ */
+void SeedRandom(unsigned seed);
+void ListGuides();
+class CNesysCommTask;
+namespace flow {
+/** Loads the picture of the navigator's speech bubble. In `navigator.cpp`. True once it is there. */
+bool balloonLoaded();
+/** Waits until all movies that were asked for are loaded. For `--fast`. In `movies.cpp`. */
+void finishMovies();
+/** Writes the state of the song to the log, for `GC471_TRACE`. In `tunelog.cpp`. */
+void traceTune();
+/**
+ * What the test player `--auto` presses in this frame. In `autoplay.cpp`.
+ * @param guest  True plays without a card.
+ * @return The buttons, as for pressForTest().
+ */
+unsigned autoplay(bool guest);
+/** What the test player `--wild` presses in this frame, as for pressForTest(). In `autoplay.cpp`. */
+unsigned wander();
+/**
+ * Starts the random numbers of wander().
+ * @param seed  Any number. The same one gives the same presses.
+ */
+void startWandering(unsigned seed);
+/**
+ * The test `--tour`: plays the beginning of one chart after the other. Once a frame. In `autoplay.cpp`.
+ * @param part    Which part of the charts, from 0.
+ * @param parts   Into how many parts the charts are divided.
+ * @param frames  How many frames of each chart are played.
+ * @return False when all are done.
+ */
+bool tour(int part,int parts,int frames);
+/**
+ * Loads the plays for the test `--replay`. In `replay.cpp`.
+ * @param list  Text file with the path of a recorded play in each line.
+ * @param to    Folder for the results.
+ */
+void openReplay(const char* list,const char* to);
+/** Whether the test `--replay` runs. */
+bool replaying();
+/** What the recorded player holds in the frame that is judged next, as for pressForTest(). ~0 while no song runs. */
+unsigned replayInput();
+/** Records this frame of the test `--replay`, after the tasks. False at the end, or when a play goes wrong. */
+bool replay();
+extern CNesysCommTask* session;    ///< The task that keeps the player's records. Made by step(), defined in
+                                   ///< `views.cpp`.
+}
+namespace {
+FILE* logFile=nullptr;             ///< The log `arcade.log`, or NULL.
+/** Buttons that the command line wants pressed, from `--press` or `--repeat`. */
+struct Press {
+    int from,                      ///< First frame, counted from when the game has started. With #screen, counted from
+                                   ///< where that opens. When it does, this becomes a count from the start too.
+        to;                        ///< Last frame, counted in the same way.
+    unsigned bits;                 ///< The buttons, as for flow::pressForTest().
+    int period;                    ///< 0 holds the buttons all the time, else they are pressed for 3 frames every so
+                                   ///< many.
+    std::string screen;            ///< Name of a task, such as `CTitleTask`. Empty to count from the start.
+    bool until=false;              ///< Press until #screen opens for the first time, instead of from then on.
+    int opened=-1;                 ///< Frame in which #screen was first there, -1 before that.
+};
+/** What the command line says, see arguments(). There is one. */
+struct Arguments {
+    bool headless=false,           ///< Runs without a display.
+        full=false,                ///< Begins in full screen.
+        fast=false;                ///< Does not wait between frames. Each still counts as a sixtieth of a second.
+    int frames=0;                  ///< Ends after so many frames, counted from the start of the program. 0 for never.
+    bool automatic=false,          ///< A test player from `autoplay.cpp` is at the controls.
+        guest=false,               ///< He plays without a card.
+        wild=false;                ///< He presses anything.
+    int tour[3]{};                 ///< Part, parts and frames of flow::tour(). Parts is 0 without that test.
+    std::vector<Press> presses;    ///< Buttons to press at given times.
+    int shotEvery=0;               ///< Saves a picture every so many frames. 0 for none.
+    fs::path shots;                ///< Folder for these pictures.
+    fs::path profile;              ///< Folder for the card and the log. `test-profile` beside the EXE if not given.
+} args;                            ///< The command line.
+const bool traced=getenv("GC471_TRACE")!=nullptr; ///< Whether the log also tells how each song goes.
+unsigned background=0xff000000;    ///< Color behind everything (ARGB). Black at first, then `BGColor` of `system.cfg`.
+int boot=0,                        ///< How far step() is with starting. 7 when the game runs.
+    frame=0;                       ///< Frames since the start of the program.
+/** Why the game has to end, for the player. Empty while all is well. See flow::fail(). */
+std::string failure;
+CCommon2DTask* flat=nullptr;       ///< Header, footer and timer of the menus. NULL before step() makes it.
+CCommon3DTask* scene=nullptr;      ///< The tunnel behind the menus. NULL before step() makes it.
+
+/**
+ * Reads the command line into #args.
+ *
+ * | Option | Meaning |
+ * |---|---|
+ * | `--headless` | Without a display, for tests |
+ * | `--fullscreen` | Begin in full screen |
+ * | `--fast` | Do not wait between frames |
+ * | `--frames N` | End after so many frames |
+ * | `--profile FOLDER` | Where card and log are |
+ * | `--shots N FOLDER` | Save a picture every N frames |
+ * | `--auto`, `--auto-guest` | A test player with or without a card |
+ * | `--wild SEED` | A test player who presses anything |
+ * | `--tour PART PARTS FRAMES` | Play the beginning of every chart |
+ * | `--replay LIST FOLDER` | Play recorded input |
+ * | `--press FIRST-LAST:BITS` | Hold buttons from one frame to another |
+ * | `--repeat FIRST-LAST:PERIOD:BITS` | Press them again and again. `CName+` in front counts from where that screen
+ * opens, `-CName:PERIOD:BITS` ends there |
+ * | `--missing NAME`, `--damaged NAME` | See flow::spoilFiles(). Only the last of the two counts |
+ * | `--cut PERCENT NAME` | See flow::shortenFiles() |
+ *
+ * @return False for an option that does not exist or cannot be understood.
+ */
+bool arguments(){
+    int n=0;
+    wchar_t** v=CommandLineToArgvW(GetCommandLineW(),&n);
+    for(int i=1;i<n;++i){
+        const std::wstring a=v[i];
+        auto next=[&]{return i+1<n?std::wstring(v[++i]):std::wstring();};
+        if(a==L"--headless")args.headless=true;
+        else if(a==L"--fullscreen")args.full=true;
+        else if(a==L"--fast")args.fast=true;
+        else if(a==L"--auto")args.automatic=true;
+        else if(a==L"--wild"){args.automatic=args.wild=true;flow::startWandering(unsigned(_wtoi(next().c_str())));}
+        else if(a==L"--auto-guest")args.automatic=args.guest=true;
+        else if(a==L"--tour"){args.automatic=true;for(int& n:args.tour)n=_wtoi(next().c_str());}
+        else if(a==L"--replay"){args.automatic=true;const auto list=fs::path(next()).string();flow::openReplay(list.c_str(),fs::path(next()).string().c_str());}
+        else if(a==L"--missing")flow::spoilFiles(fs::path(next()).string(),"");
+        else if(a==L"--damaged")flow::spoilFiles("",fs::path(next()).string());
+        else if(a==L"--cut"){const int percent=_wtoi(next().c_str());flow::shortenFiles(percent,fs::path(next()).string());}
+        else if(a==L"--frames")args.frames=_wtoi(next().c_str());
+        else if(a==L"--profile")args.profile=next();
+        else if(a==L"--shots"){args.shotEvery=_wtoi(next().c_str());args.shots=next();std::error_code e;fs::create_directories(args.shots,e);}
+        else if(a==L"--press"){
+            Press p{};
+            const auto text=next();
+            if(swscanf_s(text.c_str(),L"%d-%d:%u",&p.from,&p.to,&p.bits)!=3)return false;
+            args.presses.push_back(p);
+        }else if(a==L"--repeat"){      // first-last:period:bits, three frames each time
+            Press p{};
+            auto text=next();
+            // CName+first-last:... counts from where that screen first opens, -CName:period:bits ends there.
+            if(const auto end=text.find_first_of(L"+:");end!=text.npos&&(text[0]==L'C'||text[0]==L'-')){
+                p.until=text[0]==L'-';
+                p.screen=fs::path(text.substr(p.until,end-p.until)).string();
+                text=p.until?L"0-1"+text.substr(end):text.substr(end+1);
+            }
+            if(swscanf_s(text.c_str(),L"%d-%d:%d:%u",&p.from,&p.to,&p.period,&p.bits)!=4||p.period<1)return false;
+            args.presses.push_back(p);
+        }else return false;
+    }
+    LocalFree(v);
+    return true;
+}
+/** The folder of the EXE. */
+fs::path here(){wchar_t p[MAX_PATH]{};GetModuleFileNameW(nullptr,p,MAX_PATH);return fs::path(p).parent_path();}
+
+/**
+ * Opens the whole catalog of songs. Called once, after the lists are loaded.
+ *
+ * The program runs as region 2, the English version of the menus. The original hides songs without a licence overseas
+ * there, and some songs name music files for Hong Kong only.
+ */
+void openCatalog(){
+    for(int i=0;i<Avatars()->songCount;++i){
+        auto& song=Avatars()->songs[i];
+        song.overseas=1;
+        delete[] song.text9C;song.text9C=new char[1]();
+    }
+}
+/**
+ * Reads the settings and makes window, fonts, movies, input and the song manager: `0063C360` and `0063CD60`.
+ * @return False when the window or Direct3D could not be made.
+ */
+bool start(){
+    srand(unsigned(time(nullptr)));
+    SeedRandom(GetTickCount());        // the original uses the network address
+    Config()->Load();
+    Options()->Exp()->Load();
+    Options()->Tests()->Load();
+    Options()->Screen()->Load();
+    if(!flow::openScreen(args.headless,args.full))return false;
+    auto font=[](const char* name){
+        char path[MAX_PATH]{};
+        const char* root=getenv("GC471_GAME_DIR");
+        sprintf_s(path,"%s/data/font/%s",root?root:".",name);
+        AddFontResourceExA(path,FR_PRIVATE|FR_NOT_ENUM,nullptr);
+    };
+    for(auto* f:{"7barP.TTF","7barSP.TTF","7barSPBd.TTF","topspeed1.ttf","topspeed2.ttf","InfinityFont_midiam_dot.ttf",
+                 "InfinityFont_midiam_n_dot.ttf","InfinityFont_small_dot.ttf"})font(f);
+    Models()->Create(512,512);
+    StartMovieManager();
+    CreateTalker();
+    Inputs()->SetMusicDelay(Config()->musicDelay);
+    Inputs()->SetDelay(Config()->inputDelay);
+    flow::createTune();
+    flow::defaultStates();
+    return true;
+}
+/**
+ * Starts the game, a step per call: `0063C860`, then `00638EC0`. The number of the step is #boot.
+ * @return True once the game itself runs.
+ */
+bool step(){
+    switch(boot){
+    case 0:
+        if(!StartSoundManager()){                                      // loads a little on every call
+            static int tries=0;
+            if(++tries<1200)break;
+            flow::note("The sounds did not load");
+        }
+        TaskPlace(100,100,"CLoopFirstTask").Start(new CLoopFirstTask);
+        TaskPlace(2000,2000,"CLoopLastTask").Start(new CLoopLastTask);
+        flow::session=new CNesysCommTask;
+        TaskPlace(900,900,"CNesysCommTask").Start(flow::session);
+        Options()->CreateSettings();
+        ++boot;
+        break;
+    case 1:
+        if(Options()->LoadSettings()==1){
+            GuideVoice()->SetVolume(2,float(Rule()->unknown30[1])/100);
+            for(int kind:{0,1,3})GuideVoice()->SetVolume(kind,float(Rule()->unknown30[2])/100);
+            ++boot;
+        }
+        break;
+    case 2:
+        if(Avatars()->Load()){
+            openCatalog();
+            flow::checkSongs();
+            ListGuides();
+            MakeItemPictures();
+            ++boot;
+        }
+        break;
+    case 3:
+        if(ItemPicturesLoaded()&&flow::balloonLoaded())++boot;
+        break;
+    case 4:
+        flat=new CCommon2DTask;
+        TaskPlace(800,800,"CCommon2DTask").Start(flat);
+        scene=new CCommon3DTask;
+        TaskPlace(700,700,"CCommon3DTask").Start(scene);
+        ++boot;
+        break;
+    case 5:
+        if(flat->State()==2&&scene->State()==2)++boot;
+        break;
+    case 6:
+        if(CurrentSession()->Reset()!=1)break;
+        flat->ShowHead();
+        flat->ShowFoot();
+        TaskPlace(200,200,"CGameTotalTask").Start(new CGameTotalTask);
+        background=D3DCOLOR_XRGB(Config()->fadeColor[0],Config()->fadeColor[1],Config()->fadeColor[2]);
+        ++boot;
+        flow::note("Started");
+        break;
+    default:return true;
+    }
+    return false;
+}
+/** Frees everything at the end, like `0063C5B0`. */
+void stop(){
+    if(boot<7)flow::note("Ended while starting, step %d, %d %d",boot,flat?flat->State():0,scene?scene->State():0);
+    flow::endTasks();
+    flow::closeTune();
+    DropItemPictures();
+    Avatars()->Free();
+    flow::closeMovies();
+    flow::closeFiles();
+    flow::closeScreen();
+}
+}
+#undef timeGetTime
+#undef GetTickCount
+void flow::fail(const std::string& why){if(failure.empty()){failure=why;note("Failed: %s",why.c_str());}}
+unsigned long gameTime(){return args.fast?100000+(unsigned long)(frame*50ll/3):timeGetTime();}
+void flow::note(const char* format,...){
+    if(!logFile)return;
+    va_list v;
+    va_start(v,format);
+    fprintf(logFile,"%6d ",frame);
+    vfprintf(logFile,format,v);
+    fputc('\n',logFile);
+    va_end(v);
+    fflush(logFile);
+}
+/**
+ * The whole program, from the command line to the end.
+ * @return The exit code: 0 for a normal end, 1 for a bad command line, 12 without game data, 13 without Direct3D, 14
+ *         after flow::fail().
+ */
+int run();
+/**
+ * Where Windows starts the program. Runs run() and logs an exception that nobody caught.
+ * @return What run() returns, or 1 after an exception.
+ */
+int WINAPI WinMain(HINSTANCE,HINSTANCE,PSTR,int){
+    try{return run();}
+    catch(const std::exception& e){flow::note("Stopped: %s",e.what());flow::joinWorkers();return 1;}
+}
+int run(){
+    if(!arguments())return 1;
+    if(args.profile.empty())args.profile=here()/"test-profile";
+    std::error_code e;
+    fs::create_directories(args.profile,e);
+    logFile=_wfsopen((args.profile/"arcade.log").c_str(),L"w",_SH_DENYWR);
+    flow::watchCrashes();
+    if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)))return 1;
+    SetProcessDPIAware();
+    if(!flow::hasFile("data/system.cfg")||!flow::hasFile("data/boot/stage_param.dat")){
+        flow::note("No game data");
+        if(!args.headless)MessageBoxW(nullptr,L"The 4.71 game data was not found. Start the game with Play.exe, which asks for its folder.",
+                                      L"Groove Coaster",MB_OK|MB_ICONERROR);
+        return 12;
+    }
+    flow::openSaves(args.profile.c_str());
+    if(!start()){
+        if(!args.headless)MessageBoxW(nullptr,L"Direct3D 9 could not be started.",L"Groove Coaster",MB_OK|MB_ICONERROR);
+        return 13;
+    }
+    timeBeginPeriod(1);
+    LARGE_INTEGER rate,now;
+    QueryPerformanceFrequency(&rate);
+    QueryPerformanceCounter(&now);
+    long long due=now.QuadPart;
+    const long long began=due;
+    int late=0;                            // times the game fell a quarter of a second behind and gave up on it
+    int main=0;
+    std::string phases;                    // of one frame, for the log
+    auto order=[&](const char* phase){if(main==100||main==101)phases+=std::string(phases.empty()?"":" ")+phase;};
+    for(bool running=true;running;++frame){
+        MSG m;
+        while(PeekMessageW(&m,nullptr,0,0,PM_REMOVE)){
+            if(m.message==WM_QUIT)running=false;
+            TranslateMessage(&m);
+            DispatchMessageW(&m);
+        }
+        if(!running||(args.frames&&frame>=args.frames))break;
+        if(!args.presses.empty()||args.headless||args.automatic){
+            unsigned bits=args.automatic&&boot==7?(args.wild?flow::wander():flow::autoplay(args.guest)):0;
+            for(auto& p:args.presses)if(!p.screen.empty()&&p.opened<0){
+                if(flow::hasTask(p.screen.c_str())){p.opened=main;p.from=p.until?0:p.from+main;p.to=p.until?-1:p.to+main;}
+                else if(p.until&&main%p.period<3)bits|=p.bits;
+            }else if(main>=p.from&&main<=p.to&&(!p.period||(main-p.from)%p.period<3))bits|=p.bits;
+            flow::pressForTest(bits);
+        }
+        // The order of a frame is the original's (00458B70): devices, tasks, then buttons, card reader and the steps of
+        // the program (0063C860, 00638EC0, 0066CB60), then drawing (00458BB0). So a task sees the buttons of the frame
+        // before, and the judge too. The original's settings for its input delay count on that.
+        if(!flow::replaying()){flow::readControls();order("devices");}
+        flow::finishFiles(args.fast);
+        if(!failure.empty())break;
+        if(args.fast)flow::finishMovies();
+        if(args.wild)flow::joinWorkers();      // the frames would run away from the song list's thread, which has the lowest priority
+        flow::updateTasks();
+        order("tasks");
+        if(flow::replaying()){                 // what is held in the frame that is judged next
+            if(flow::replayInput()!=~0u)flow::pressForTest(flow::replayInput());
+            flow::readControls();
+        }
+        if(boot==7){Inputs()->Update();order("buttons");}
+        flow::cardReaderFrame(flow::hasTask("CStartTask"));
+        order("card");
+        if(step())++main;
+        order("step");
+        if(flow::musicStuck())flow::fail(std::string("The music of this song is missing or cannot be used:\ndata/stage/sound/")+Avatars()->Song(Options()->stageId)->folder);
+        if(!failure.empty())break;
+        if(flow::saveProblem()){
+            flow::note("The player is told that saving failed");
+            if(!args.headless)MessageBoxW(flow::window,(L"Your card could not be saved in\n"+std::wstring(flow::savePath())+
+                L"\n\nYou can go on, but new scores are lost when the game closes unless a later save works.\nIs the folder read only, or the disk full?").c_str(),
+                L"Groove Coaster",MB_OK|MB_ICONWARNING);
+        }
+        if(flow::replaying()&&!flow::replay())running=false;
+        if(args.tour[1]&&!flow::tour(args.tour[0],args.tour[1],args.tour[2]))running=false;
+        if(flow::beginFrame(background)){
+            flow::drawTasks();
+            order("draw");
+            flow::endFrame();
+            order("show");
+        }
+        flow::moviesFrame();
+        if(main==101&&!phases.empty()){flow::note("One frame: %s",phases.c_str());phases.clear();}
+        if(traced&&flow::hasTask("CGameMainTask"))flow::traceTune();
+        if(args.shotEvery&&frame%args.shotEvery==0){
+            char name[32];
+            sprintf_s(name,"%06d.bmp",frame);
+            flow::capture((args.shots/name).string().c_str());
+        }
+        if(args.fast)continue;     // the music follows the frames, so a whole song may run at any speed
+        // The game counts frames, so it always gets 60 a second.
+        due+=rate.QuadPart/60;
+        QueryPerformanceCounter(&now);
+        if(now.QuadPart-due>rate.QuadPart/4){due=now.QuadPart;++late;}
+        while(now.QuadPart<due){
+            const auto ms=(due-now.QuadPart)*1000/rate.QuadPart;
+            Sleep(ms>1?DWORD(ms-1):0);
+            QueryPerformanceCounter(&now);
+        }
+    }
+    QueryPerformanceCounter(&now);
+    flow::note("%.1f s for %d frames, fell behind %d times",double(now.QuadPart-began)/rate.QuadPart,frame,late);
+    unsigned word=0;
+    _controlfp_s(&word,0,0);
+    flow::note("Calculated with %d bits",(word&_MCW_PC)==_PC_24?24:(word&_MCW_PC)==_PC_53?53:64);
+    stop();
+    flow::note("Ended");
+    timeEndPeriod(1);
+    CoUninitialize();
+    if(!failure.empty()&&!args.headless)
+        MessageBoxA(nullptr,(failure+"\n\nThe game has to close. Finished songs are saved.").c_str(),"Groove Coaster",MB_OK|MB_ICONERROR);
+    if(logFile)fclose(logFile);
+    return failure.empty()?0:14;
+}

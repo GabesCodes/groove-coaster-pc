@@ -1,0 +1,24 @@
+/* What the site adds to the Doxygen Awesome theme. */
+:root {
+    --status-good: #1a7f37;
+    --status-other: #9a6700;
+    --status-none: #6e7781;
+}
+html.dark-mode {
+    --status-good: #4ac26b;
+    --status-other: #d4a72c;
+    --status-none: #8b949e;
+}
+.address { font-family: var(--font-family-monospace); white-space: nowrap; }
+.status {
+    border: 1px solid currentColor;
+    border-radius: 10px;
+    padding: 0 8px;
+    font-size: 0.85em;
+    white-space: nowrap;
+    color: var(--status-none);
+}
+.status.matched { color: var(--status-good); }
+.status.equivalent, .status.stubbed, .status.drafted { color: var(--status-other); }
+#filter { width: min(420px, 100%); padding: 6px 10px; font: inherit; border-radius: 6px;
+    border: 1px solid var(--separator-color); background: var(--page-background-color); color: var(--page-foreground-color); }

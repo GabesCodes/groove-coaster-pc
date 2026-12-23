@@ -1,0 +1,67 @@
+# Settings of the documentation site. decomp/tools/docs.py fills in the paths and runs Doxygen.
+PROJECT_NAME           = "Groove Coaster 4MAX"
+PROJECT_NUMBER         = 4.71
+PROJECT_BRIEF          = "Decompiled source"
+OUTPUT_LANGUAGE        = English
+
+# What is read. The headers are copies with address and match status added, see docs.py.
+FILE_PATTERNS          = *.h *.hpp *.cpp *.md
+MAX_INITIALIZER_LINES  = 0
+EXTENSION_MAPPING      = h=C++
+JAVADOC_AUTOBRIEF      = YES
+MARKDOWN_SUPPORT       = YES
+BUILTIN_STL_SUPPORT    = NO
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = YES
+EXTRACT_STATIC         = YES
+EXTRACT_ANON_NSPACES   = YES
+SORT_MEMBER_DOCS       = NO
+SORT_BRIEF_DOCS        = NO
+SHOW_INCLUDE_FILES     = NO
+SHOW_USED_FILES        = NO
+GENERATE_TODOLIST      = NO
+ENABLE_PREPROCESSING   = YES
+# Types with __declspec(align(16)) would be missed.
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = YES
+PREDEFINED             = "__declspec(x)="
+SEARCH_INCLUDES        = NO
+
+# Commands of our own, see docs/guide/style.md.
+ALIASES                = "callers=@par Called by^^"
+ALIASES               += "effects=@par Side effects^^"
+ALIASES               += "original=@par Original^^"
+ALIASES               += "quirk=@xrefitem quirk \"Arcade quirk\" \"Arcade quirks\""
+ALIASES               += "unsure=@par Not certain^^"
+
+# No pages with source code.
+SOURCE_BROWSER         = NO
+VERBATIM_HEADERS       = NO
+
+# docs.py checks what these do not.
+QUIET                  = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_NO_PARAMDOC       = NO
+WARN_IF_DOC_ERROR      = YES
+WARN_IF_INCOMPLETE_DOC = NO
+WARN_FORMAT            = "$file:$line: $text"
+
+GENERATE_LATEX         = NO
+GENERATE_XML           = YES
+XML_PROGRAMLISTING     = NO
+GENERATE_HTML          = YES
+HTML_COLORSTYLE        = LIGHT
+HTML_COPY_CLIPBOARD    = NO
+HTML_DYNAMIC_SECTIONS  = NO
+GENERATE_TREEVIEW      = YES
+DISABLE_INDEX          = NO
+ALPHABETICAL_INDEX     = NO
+FULL_SIDEBAR           = NO
+TOC_INCLUDE_HEADINGS   = 3
+
+# Everything on disk, nothing from the internet.
+SEARCHENGINE           = YES
+SERVER_BASED_SEARCH    = NO
+USE_MATHJAX            = NO
+HAVE_DOT               = NO
+CLASS_GRAPH            = TEXT

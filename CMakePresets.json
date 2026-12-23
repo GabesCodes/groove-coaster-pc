@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "configurePresets": [
+    {
+      "name": "Win32",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "Win32",
+      "binaryDir": "${sourceDir}/build/Win32"
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "Win32",
+      "configurePreset": "Win32",
+      "configuration": "Release"
+    }
+  ]
+}

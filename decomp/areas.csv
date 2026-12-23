@@ -1,0 +1,4900 @@
+address,area,purpose
+00401280,library,
+004013e0,library,
+00401410,shell,
+00401430,shell,deleting destructor
+00401460,library,
+00401480,library,
+004014a0,library,
+004014d0,library,
+00401500,network,
+00401530,network,
+00401560,library,
+00401620,library,
+00401690,library,
+004016d0,library,
+00401fa0,library,
+00402040,library,
+00402060,library,
+00402080,library,
+004020a0,library,
+004020c0,library,
+00402100,library,
+00402120,library,
+00402160,library,
+004021a0,library,
+004021c0,library,
+00402240,library,
+004023d0,library,
+00402470,library,
+004024b0,library,
+00402520,library,
+00402580,library,
+00402690,library,
+004026f0,library,
+00402770,library,
+004027e0,library,
+00402a70,library,
+00402a90,library,
+00402af0,library,
+00402b20,library,
+00402b80,library,
+00402ba0,library,
+00402c20,library,
+00402c90,library,
+00402cb0,library,
+00402d00,library,
+00402d20,library,
+00402d60,library,
+00402d80,library,
+00402da0,library,
+00402e10,library,
+00402e30,library,
+00402ee0,library,
+00402f00,library,
+00402f30,library,
+00402f50,library,
+00402fa0,library,
+00403030,library,
+00403060,library,
+004030c0,library,
+00403110,library,
+00403160,library,
+00403380,library,
+004033d0,library,
+00403410,library,
+00403450,library,
+004034f0,library,
+00403530,library,
+004035d0,library,
+00403720,library,
+00403740,library,uses: bad cast
+00403830,library,
+00403870,library,
+004038a0,library,
+00403910,library,
+00403940,library,
+00403960,library,
+004039c0,dead,
+00403a20,dead,
+00403a90,library,uses: ios_base::badbit set; ios_base::failbit set
+00403c20,library,
+00403c40,library,
+00403c80,library,
+00403cb0,library,
+00403d50,helper,
+00403d80,library,
+00403da0,library,
+00403dc0,library,
+00403e10,library,
+00403ea0,library,
+00403ed0,library,
+00403ef0,library,
+00403f40,library,
+00403ff0,library,
+00404100,library,
+00404130,library,
+00404150,library,
+00404190,library,
+004041d0,library,
+004041e0,library,
+00404300,library,
+00404370,library,
+00404400,library,
+00404420,library,
+00404470,library,
+004044a0,library,
+00404530,library,
+00404560,library,
+00404660,library,
+00404680,library,
+004046a0,shell,
+004046c0,helper,deleting destructor
+004046f0,helper,
+00404710,shell,
+00404790,library,
+004047c0,helper,
+00404810,helper,
+00404830,helper,
+00404850,library,"engine: gw::GWSystemEventDXReset, the list of those told about a lost display"
+00404870,library,"engine: gw::GWSystemEventDXReset, the list of those told about a lost display"
+004048a0,library,"engine: gw::GWSystemEventDXReset, the list of those told about a lost display"
+004049b0,library,
+004049d0,helper,
+00404a80,library,
+00404ab0,library,
+00404af0,library,
+00404b30,library,
+00404b70,library,
+00404ce0,library,
+00404d50,library,
+00404dc0,helper,
+00404e40,helper,
+00404ea0,library,
+00404ed0,library,
+00404f20,dead,
+00404f50,library,
+00404f80,library,"engine: gw::GWSystemEventDXReset, the list of those told about a lost display"
+00405760,library,
+004057a0,library,
+00405880,helper,
+004058a0,library,"engine: gw::GWSystemEventDXReset, the list of those told about a lost display"
+004058d0,library,"engine: gw::GWSystemEventDXReset, the list of those told about a lost display"
+00405980,library,"engine: gw::GWSystemEventDXReset, the list of those told about a lost display"
+00405a50,library,"engine: gw::GWSystemEventDXReset, the list of those told about a lost display"
+00405ab0,library,
+00405ae0,helper,
+00405b20,shell,
+00405b60,helper,
+00405c80,helper,
+00405ca0,helper,
+00405cc0,library,
+00405ce0,helper,
+00405cf0,helper,
+00405d10,library,
+00405d30,library,
+00405da0,library,
+00405dd0,helper,
+00405df0,library,
+00405e30,library,
+00405ec0,library,
+00405f00,library,
+00405f30,helper,
+00405f70,library,
+00405f90,library,
+00405ff0,dead,
+00406050,helper,
+00406090,dead,
+00406100,library,
+00406110,library,
+00406120,shell,
+00406250,library,
+00406260,helper,
+00406280,library,
+004062b0,library,
+00406480,library,
+004064b0,library,
+00406580,helper,
+004065a0,library,
+004065c0,library,
+004065e0,library,
+00406610,library,
+004066b0,library,
+004066e0,library,
+00406720,library,
+00406750,library,
+004067a0,dead,
+004067d0,library,
+00406950,library,
+004069f0,library,
+00406a20,library,
+00406ae0,helper,
+00406b20,library,
+00406b40,library,
+00406b60,library,
+00406b90,library,
+00406ba0,library,
+00406be0,library,
+00406c60,helper,
+00406c80,developer,calls InterlockedExchange
+00406ca0,developer,"calls GetACP, GetLocaleInfoA, GetThreadLocale"
+00406d30,developer,calls GetVersionExA
+00406db0,library,"engine: gw::GWMTFwCommandBuffer, gives one command of the draw list"
+00406e10,helper,
+00406e50,network,
+00406e60,network,
+00406eb0,library,
+00406ec0,library,
+00406fa0,network,
+00406fc0,shell,deleting destructor
+00406ff0,network,
+00407020,network,
+00407040,network,
+00407060,test,uses: SYSTEMSETTING
+00407070,helper,deleting destructor
+004070c0,helper,
+00407110,helper,
+00407190,helper,
+004071f0,helper,
+00407230,helper,
+004072b0,helper,
+00407350,helper,
+00407390,helper,
+004073d0,helper,
+00407400,helper,
+004077d0,helper,
+004077f0,server,
+00407810,server,
+00407890,helper,
+00407900,helper,
+00407950,helper,
+00407990,helper,
+004079c0,helper,
+004079f0,helper,
+00407a60,helper,
+00407ab0,helper,
+00407b10,helper,
+00407bd0,helper,
+00407c00,helper,
+00407c50,helper,
+00407c80,helper,
+00407cd0,helper,
+00407cf0,helper,
+00407d30,helper,
+00407d50,helper,
+00407db0,helper,
+00407e00,helper,
+00407e60,helper,
+00407ea0,helper,
+00407f60,helper,
+00407f90,helper,
+00407fd0,helper,
+004081c0,helper,deleting destructor
+00408320,helper,deleting destructor
+00408350,helper,
+004083c0,helper,
+004083e0,helper,
+00408400,helper,
+00408430,helper,
+004084b0,helper,
+00408510,helper,
+00408550,helper,
+004085d0,helper,
+00408670,helper,
+004086f0,helper,
+00408770,helper,
+004087b0,helper,
+004087d0,helper,
+00408800,helper,
+00408c80,helper,
+00408ca0,helper,
+00408ce0,helper,
+00408d30,helper,
+00408d60,helper,
+00408d80,helper,
+00408e00,helper,
+00408e70,helper,
+00408ec0,helper,
+00408f00,helper,
+00408f30,helper,
+00408f60,helper,
+00408fd0,helper,
+00409020,helper,
+00409080,helper,
+00409140,helper,
+00409170,helper,
+004091c0,helper,
+004091f0,helper,
+00409240,helper,
+00409260,helper,
+004092a0,helper,
+004092c0,helper,
+00409320,helper,
+00409370,helper,
+004093d0,helper,
+00409410,helper,
+004094d0,helper,
+00409550,helper,
+004095b0,helper,
+004095f0,helper,
+00409610,helper,
+00409690,helper,
+00409730,helper,
+00409b20,helper,
+00409b60,helper,
+00409b80,helper,
+00409ba0,helper,
+00409bd0,helper,
+00409c50,helper,
+00409cc0,helper,
+00409cf0,helper,
+00409d40,helper,
+00409da0,helper,
+00409df0,helper,
+00409e40,helper,
+00409ea0,helper,deleting destructor
+00409ed0,network,
+00409ef0,hardware,deleting destructor
+00409f20,helper,
+00409f40,library,
+00409fb0,library,
+0040a000,library,
+0040a060,movietex,deleting destructor
+0040a090,network,calls EnterCriticalSection
+0040a0b0,library,
+0040a0e0,library,
+0040a100,movietex,
+0040a140,library,
+0040a170,library,
+0040a1a0,library,
+0040a1b0,library,
+0040a1f0,library,
+0040a240,library,deleting destructor
+0040a270,library,
+0040a3e0,library,
+0040a400,library,calls VirtualFree
+0040a930,movietex,
+0040a980,library,
+0040aa30,movietex,
+0040ab90,library,
+0040abb0,library,
+0040abd0,movietex,
+0040ac90,movietex,
+0040ade0,movietex,
+0040ae50,movietex,
+0040b3e0,movietex,
+0040b4d0,movietex,gives field +0x188
+0040b4f0,movietex,
+0040b670,dead,
+0040b6a0,dead,
+0040b6f0,dead,
+0040b710,movietex,deleting destructor
+0040b740,library,smart pointer of the engine: lets go of a Direct3D object
+0040b770,movietex,
+0040b7c0,movietex,
+0040b810,movietex,
+0040b850,movietex,
+0040b880,movietex,
+0040b8b0,movietex,
+0040b8e0,movietex,
+0040b910,library,deleting destructor
+0040b930,library,deleting destructor
+0040b940,library,
+0040b950,library,deleting destructor
+0040b960,library,
+0040b970,library,
+0040b990,library,
+0040b9a0,library,
+0040b9c0,library,
+0040b9d0,library,
+0040b9f0,movietex,
+0040ba00,helper,deleting destructor
+0040ba30,helper,
+0040bac0,helper,
+0040baf0,helper,
+0040bb90,helper,
+0040bbb0,helper,
+0040bbd0,helper,
+0040bbf0,dead,deleting destructor
+0040bc20,helper,
+0040bc50,helper,
+0040bc70,helper,
+0040bc90,helper,
+0040bce0,helper,
+0040bd40,helper,
+0040be00,library,
+0040bea0,helper,
+0040bee0,helper,
+0040c240,helper,
+0040c260,helper,
+0040c2a0,helper,
+0040c2c0,helper,
+0040c2f0,helper,
+0040c360,library,
+0040c3d0,helper,
+0040c400,helper,
+0040c430,helper,
+0040c4a0,helper,
+0040c4f0,library,
+0040c530,helper,
+0040c580,helper,
+0040c5b0,helper,
+0040c600,helper,
+0040c620,helper,
+0040c640,helper,
+0040c680,helper,
+0040c6c0,hardware,
+0040c720,helper,
+0040c760,helper,
+0040c790,helper,
+0040c7b0,helper,
+0040c7d0,helper,
+0040c7f0,library,
+0040c820,library,
+0040c840,helper,
+0040c8d0,helper,
+0040c900,helper,
+0040c980,helper,deleting destructor
+0040c9c0,helper,deleting destructor
+0040ca40,network,
+0040cad0,network,
+0040cb30,library,C library header: _tcsicmp
+0040cb70,library,
+0040cb90,helper,deleting destructor
+0040cbc0,helper,
+0040cc60,helper,
+0040cc80,helper,
+0040cca0,helper,
+0040ccc0,helper,
+0040ccf0,library,
+0040cd30,library,
+0040cde0,helper,
+0040ce10,helper,
+0040d0d0,helper,deleting destructor
+0040d100,helper,deleting destructor
+0040d130,helper,
+0040d150,helper,
+0040d180,helper,
+0040d1f0,helper,
+0040d210,helper,
+0040d230,helper,
+0040d2b0,helper,
+0040d310,helper,
+0040d390,helper,
+0040d3d0,helper,
+0040d410,helper,
+0040d430,helper,
+0040d470,helper,
+0040d4b0,helper,
+0040d530,helper,
+0040d5b0,helper,
+0040d630,helper,
+0040d670,helper,
+0040d6f0,helper,
+0040d760,helper,
+0040d7a0,helper,
+0040d820,helper,
+0040d840,helper,
+0040d860,helper,
+0040d880,helper,
+0040d8b0,helper,
+0040dcb0,helper,
+0040dce0,helper,
+0040e0c0,library,
+0040e0d0,helper,
+0040e210,helper,uses: list<T> too long
+0040e2b0,server,
+0040e2f0,helper,
+0040e350,helper,
+0040e3a0,helper,
+0040e3f0,helper,
+0040e470,helper,
+0040e4c0,helper,
+0040e510,helper,
+0040e550,helper,
+0040e580,helper,
+0040e5b0,helper,
+0040e620,helper,
+0040e660,helper,
+0040e690,helper,
+0040e6c0,helper,
+0040e730,helper,
+0040e7f0,helper,
+0040e8b0,helper,
+0040e8e0,helper,
+0040e930,helper,
+0040e960,helper,
+0040e9c0,helper,
+0040e9f0,helper,
+0040ea40,helper,
+0040ea70,helper,
+0040eac0,helper,
+0040eae0,helper,
+0040eb00,helper,
+0040eb20,helper,
+0040eb40,helper,
+0040eb60,helper,
+0040eb80,helper,
+0040ec80,helper,
+0040ecc0,helper,
+0040ece0,helper,
+0040ed40,helper,
+0040edc0,helper,
+0040edd0,helper,
+0040ee50,helper,
+0040ee60,helper,
+0040ee90,helper,
+0040eec0,helper,
+0040eee0,helper,
+0040ef40,helper,
+0040ef70,helper,
+0040ef90,helper,
+0040f050,helper,
+0040f1a0,helper,
+0040f1b0,helper,deleting destructor
+0040f1c0,helper,deleting destructor
+0040f200,helper,
+0040f220,helper,deleting destructor
+0040f280,boot,uses: SERVICESWLOG
+0040f290,boot,uses: ERRORLOG
+0040f2a0,test,uses: PLAYLOG
+0040f2d0,test,
+0040f2f0,hardware,"deleting destructor of the vibration motors, only 0065a680 calls it"
+0040f320,helper,
+0040f340,helper,
+0040f3c0,helper,
+0040f440,helper,
+0040f4b0,helper,
+0040f4d0,helper,
+0040f640,helper,
+0040f670,helper,
+0040f6e0,helper,
+0040f700,helper,
+0040f730,helper,
+0040f780,helper,
+0040f800,helper,
+0040f870,helper,
+0040f890,helper,
+0040f8c0,helper,uses: vector<T> too long
+0040f940,helper,
+0040f960,helper,
+0040f990,helper,
+0040f9d0,helper,
+0040fa20,helper,
+0040fa50,library,
+0040fa70,dead,
+0040fa90,dead,
+0040fb50,dead,
+0040fbf0,dead,
+0040fc60,dead,
+00410010,helper,
+00410050,dead,
+00410090,library,
+004100c0,dead,
+00410130,dead,
+00410160,dead,
+00410190,dead,
+00410200,dead,
+00410250,dead,
+004102a0,dead,
+004102f0,dead,
+00410320,dead,
+00410370,dead,
+00410390,dead,
+004103b0,dead,
+00410400,dead,
+00410440,dead,
+004104a0,dead,
+004104e0,dead,
+00410530,dead,
+004105e0,helper,deleting destructor
+00410610,helper,
+00410640,helper,
+00410660,helper,
+00410690,helper,
+004106f0,helper,
+00410720,helper,
+00410780,helper,
+00410840,helper,
+004108e0,helper,
+004109e0,helper,
+00410a60,helper,
+00410b00,helper,
+00410eb0,helper,
+00410f50,helper,
+00410f80,helper,
+00411370,helper,
+004113b0,helper,
+004113f0,helper,
+00411430,library,
+00411460,helper,
+00411480,helper,
+00411500,helper,
+00411570,helper,
+004115e0,helper,
+00411610,helper,
+00411640,helper,
+004116b0,helper,
+00411720,helper,
+00411760,helper,
+00411790,helper,
+00411800,helper,
+00411870,helper,
+004118c0,helper,
+004118f0,helper,
+00411950,library,
+004119a0,helper,
+004119f0,helper,
+00411a20,helper,
+00411a70,helper,
+00411ad0,helper,
+00411b00,helper,
+00411b60,helper,
+00411bb0,helper,
+00411c70,helper,
+00411cd0,helper,
+00411cf0,helper,
+00411d30,helper,
+00411d50,helper,
+00411db0,helper,
+00411dd0,helper,
+00411e30,helper,
+00411e80,helper,
+00411ed0,helper,
+00411f30,helper,
+00411f60,helper,
+00411fc0,helper,
+00412080,helper,
+004120a0,helper,
+00412160,helper,deleting destructor
+004121f0,helper,
+00412210,hardware,
+00412290,hardware,
+00412340,helper,
+00412360,helper,
+00412380,helper,
+004123a0,hardware,deleting destructor
+004123d0,hardware,
+00412400,hardware,
+00412420,hardware,
+00412440,hardware,
+00412470,hardware,
+004124a0,hardware,deleting destructor
+004124d0,helper,
+00412540,helper,
+00412560,hardware,
+004126e0,helper,
+00412710,helper,
+00412790,helper,
+00412800,helper,
+00412820,helper,
+004128a0,helper,
+004128c0,helper,
+004128e0,helper,
+00412960,helper,
+004129e0,helper,
+00412a50,helper,
+00412ad0,helper,
+00412b50,helper,
+00412b90,helper,
+00412f40,library,
+00412fe0,helper,
+00413060,hardware,
+00413090,helper,
+00413480,library,
+004134a0,helper,
+004134d0,library,
+004134f0,helper,
+00413540,helper,
+00413560,helper,
+004135a0,helper,
+004135f0,network,
+004136e0,helper,
+00413740,helper,
+00413790,hardware,
+004137c0,helper,
+00413810,helper,
+00413840,library,
+004138b0,hardware,
+004138f0,helper,
+00413920,helper,
+00413950,helper,
+004139c0,library,
+00413a10,helper,
+00413a50,library,
+00413aa0,network,
+00413ad0,helper,
+00413b90,helper,
+00413bf0,helper,
+00413c40,hardware,
+00413c70,helper,
+00413cc0,helper,
+00413cf0,helper,
+00413d50,helper,
+00413d80,network,
+00413de0,helper,
+00413e00,hardware,
+00413e20,helper,
+00413e50,helper,
+00413f40,helper,
+00413f80,hardware,
+00413fc0,helper,
+00414040,hardware,
+00414050,hardware,
+00414080,helper,
+004140b0,helper,
+004140d0,helper,
+004140f0,network,
+004141f0,helper,
+00414210,library,
+00414230,helper,
+004142f0,hardware,
+00414480,helper,
+004144b0,helper,
+00414860,helper,
+004148c0,helper,
+00414900,helper,
+004149a0,helper,
+004149c0,hardware,
+00414a30,hardware,
+00414a60,helper,
+00414a90,helper,
+00414ae0,hardware,
+00414b40,hardware,
+00414ba0,helper,
+00414bd0,helper,
+00414bf0,hardware,
+00414c30,hardware,
+00414cf0,helper,
+00414d30,helper,
+00414d70,helper,
+00414dc0,helper,deleting destructor
+00414df0,helper,
+00414e60,helper,
+00414e80,helper,
+00414ea0,helper,
+00414ec0,helper,
+00414f30,helper,
+00414f50,helper,
+00414fc0,helper,
+00414fe0,helper,
+00415050,helper,
+00415070,helper,
+004150e0,helper,
+00415100,helper,
+00415170,helper,
+00415190,helper,
+00415200,helper,
+00415220,helper,
+004152b0,helper,
+00415330,helper,
+004153b0,helper,
+00415430,helper,
+004154b0,helper,
+00415530,helper,
+004155b0,helper,
+00415620,helper,
+004156a0,helper,
+00415720,helper,
+004157a0,helper,
+00415830,helper,
+004158b0,helper,
+00415940,helper,
+004159c0,helper,
+00415a40,helper,
+00415ac0,helper,
+00415ae0,helper,
+00415b10,helper,
+00415b30,helper,
+00415b60,helper,
+00415b90,helper,
+00415bb0,helper,
+00415be0,helper,
+00415c00,helper,
+00415c20,helper,
+00415c50,helper,
+00415c70,helper,
+00415c90,helper,
+00415cb0,helper,
+00415ce0,helper,
+00415d00,helper,
+00415d20,helper,
+00415d50,helper,
+00415d70,helper,
+00415d90,demo,
+00415dc0,helper,
+00415de0,helper,
+00415e00,helper,
+00415e30,helper,
+00415e50,helper,
+00415e70,helper,
+00415ea0,helper,
+00415ed0,helper,
+00415f00,helper,
+00415f30,helper,
+00415f60,helper,
+00415f90,helper,
+00415fc0,helper,
+00415ff0,helper,
+00416030,helper,
+00416090,helper,
+004160d0,helper,
+00416110,helper,
+00416150,helper,
+004161a0,helper,
+004161e0,helper,
+00416230,helper,
+00416280,helper,
+004162c0,helper,
+00416310,helper,
+00416350,helper,
+004163b0,demo,
+004163f0,helper,
+00416450,helper,
+00416490,helper,
+004164e0,helper,
+00416530,helper,
+00416560,helper,
+00416590,helper,
+004165c0,helper,
+004165f0,helper,
+00416620,helper,
+00416650,helper,
+00416680,demo,
+004166b0,helper,
+004166e0,helper,
+00416700,helper,
+00416720,helper,
+00416730,helper,
+00416740,helper,
+00416770,helper,
+004167a0,helper,
+004167c0,helper,
+00416840,helper,
+00416870,helper,
+004168b0,helper,
+004168e0,helper,
+00416900,helper,
+00416910,helper,
+00416940,helper,
+00416960,helper,
+004169e0,helper,
+00416a10,helper,
+00416a50,helper,
+00416a80,helper,deleting destructor through another base
+00416a90,network,
+00416ab0,network,
+00416ad0,network,
+00416af0,network,
+00416bd0,helper,
+00416bf0,helper,
+00416c30,helper,
+00416c90,helper,
+00416cc0,helper,
+00416d20,helper,
+00416d50,helper,
+00416e50,helper,
+00416e70,helper,
+00416ee0,helper,
+00416fe0,helper,
+004170a0,helper,
+004170c0,helper,
+004170f0,helper,
+00417190,helper,
+00417290,helper,
+00417330,helper,
+004173d0,helper,
+004177c0,helper,
+00417860,helper,
+004178e0,helper,
+00417d70,helper,
+00417db0,helper,
+004181a0,helper,
+004181e0,helper,
+00418220,helper,
+00418240,helper,
+00418280,helper,
+004182a0,helper,
+004182c0,helper,
+00418300,helper,
+00418400,helper,
+00418430,helper,
+004184b0,helper,
+004184e0,helper,
+00418550,helper,
+004185c0,helper,
+00418630,helper,
+00418660,helper,
+00418690,helper,
+00418700,helper,
+00418770,helper,
+004187a0,helper,
+004187d0,helper,
+00418840,helper,
+00418870,helper,
+004188a0,helper,
+00418910,helper,
+00418960,helper,
+004189b0,helper,
+00418a00,helper,
+00418a50,helper,
+00418a80,helper,
+00418ae0,helper,
+00418b40,helper,
+00418ba0,helper,
+00418c00,helper,
+00418c60,helper,
+00418cb0,helper,
+00418ce0,helper,
+00418d40,helper,
+00418d60,helper,
+00418dc0,helper,
+00418e10,helper,
+00418e40,helper,
+00418e90,helper,
+00418ee0,helper,
+00418f10,helper,
+00418f70,helper,
+00419030,helper,
+004190f0,helper,
+004191b0,helper,
+00419210,helper,
+00419230,helper,
+004193c0,helper,
+004193e0,helper,
+00419570,helper,
+00419590,helper,
+004195f0,helper,
+00419650,helper,
+00419690,helper,
+004196d0,helper,
+00419710,helper,
+00419800,helper,
+00419840,helper,
+00419880,helper,
+004198a0,helper,
+00419900,helper,
+004199f0,helper,
+00419a30,helper,
+00419af0,helper,
+00419b70,helper,
+00419ba0,helper,
+00419c20,helper,
+00419c50,helper,
+00419ca0,helper,
+00419cc0,helper,
+00419d20,helper,
+00419d60,helper,
+00419d80,helper,
+00419de0,helper,
+00419e00,helper,
+00419ec0,helper,
+00419ee0,helper,
+00419fe0,helper,
+0041a100,helper,
+0041a120,helper,
+0041a140,helper,
+0041a1c0,helper,
+0041a240,helper,
+0041a300,helper,
+0041a320,helper,
+0041a360,helper,
+0041a3c0,helper,
+0041a460,helper,
+0041a920,helper,
+0041a960,helper,
+0041a9a0,helper,
+0041a9e0,helper,
+0041aa20,helper,
+0041aa40,helper,
+0041aac0,helper,
+0041ab30,helper,
+0041ab60,helper,
+0041ab90,helper,
+0041ac00,helper,
+0041ac50,helper,
+0041aca0,helper,
+0041ad00,helper,
+0041ad50,helper,
+0041ad80,helper,
+0041add0,helper,
+0041ae90,helper,
+0041af50,helper,
+0041af70,helper,
+0041af90,library,
+0041afb0,helper,
+0041aff0,helper,
+0041b010,helper,
+0041b070,helper,
+0041b0c0,helper,
+0041b110,library,
+0041b150,helper,
+0041b1b0,helper,
+0041b1f0,helper,
+0041b2e0,network,
+0041b300,network,
+0041b320,network,
+0041b340,network,
+0041b360,network,
+0041b380,network,
+0041b3a0,network,
+0041b3c0,network,
+0041b3e0,network,
+0041b400,network,
+0041b420,network,
+0041b440,network,
+0041b460,network,
+0041b480,network,
+0041b4a0,network,
+0041b4c0,helper,
+0041b4f0,helper,
+0041b550,network,
+0041b590,helper,
+0041b5b0,helper,
+0041b600,helper,
+0041b650,helper,
+0041b680,helper,
+0041b6e0,network,
+0041b730,helper,
+0041b750,helper,
+0041b7a0,helper,
+0041b800,helper,
+0041b850,helper,
+0041b870,helper,
+0041b8c0,network,
+0041b900,helper,
+0041b920,helper,
+0041b970,helper,
+0041b9a0,helper,
+0041ba20,helper,
+0041ba80,helper,
+0041bb00,helper,
+0041bbc0,helper,
+0041bc30,helper,
+0041bd30,helper,
+0041bd50,helper,
+0041bdd0,helper,
+0041bed0,helper,
+0041bf70,helper,
+0041bfa0,network,
+0041c060,helper,
+0041c100,network,
+0041c1c0,helper,
+0041c260,helper,
+0041c2a0,network,
+0041c360,helper,
+0041c3e0,helper,
+0041c480,helper,
+0041c4c0,helper,
+0041c500,helper,
+0041c580,helper,
+0041c5c0,helper,
+0041c9a0,helper,
+0041c9e0,helper,
+0041ca00,helper,
+0041ca80,helper,
+0041cb00,helper,
+0041cb80,helper,
+0041cbc0,helper,
+0041cc00,helper,
+0041cc40,helper,
+0041cc80,helper,
+0041ccc0,helper,
+0041d0b0,network,
+0041d520,network,
+0041d8e0,helper,
+0041d910,helper,
+0041d9b0,network,
+0041de20,helper,
+0041de40,helper,
+0041de80,helper,
+0041dea0,server,
+0041ded0,helper,
+0041e340,helper,
+0041e360,helper,
+0041e3e0,helper,
+0041e400,helper,
+0041e420,helper,
+0041e440,helper,
+0041e460,helper,
+0041e4b0,helper,
+0041e500,server,
+0041e540,helper,
+0041e580,helper,
+0041e5c0,network,
+0041e600,network,
+0041e640,network,
+0041e680,network,
+0041e6c0,helper,
+0041e7c0,helper,
+0041e7f0,helper,
+0041e820,helper,
+0041e840,helper,
+0041e8c0,helper,
+0041e940,helper,
+0041e9c0,helper,
+0041e9e0,server,
+0041ea00,helper,
+0041ea30,helper,
+0041ea60,helper,
+0041eae0,helper,
+0041eb60,server,
+0041ebe0,helper,
+0041ec10,helper,
+0041ec80,helper,
+0041ecf0,helper,
+0041ed60,helper,
+0041edd0,helper,
+0041ee20,helper,
+0041ee70,helper,
+0041eee0,helper,
+0041ef30,helper,
+0041ef60,helper,
+0041ef90,helper,
+0041f000,network,
+0041f030,network,
+0041f060,network,
+0041f0d0,network,
+0041f100,network,
+0041f130,network,
+0041f1a0,helper,
+0041f210,helper,
+0041f240,helper,
+0041f270,network,
+0041f2a0,network,
+0041f2d0,network,
+0041f340,helper,
+0041f370,helper,
+0041f3c0,server,
+0041f400,helper,
+0041f430,helper,
+0041f460,helper,
+0041f4d0,helper,
+0041f520,helper,
+0041f570,network,
+0041f5c0,network,
+0041f610,helper,
+0041f640,helper,
+0041f6a0,helper,
+0041f700,helper,
+0041f760,helper,
+0041f7c0,helper,
+0041f820,helper,
+0041f8e0,helper,
+0041f940,helper,
+0041fa00,helper,
+0041fa50,helper,
+0041fb10,helper,
+0041fb60,helper,
+0041fb90,helper,
+0041fbf0,network,
+0041fc40,network,
+0041fc70,network,
+0041fcc0,network,
+0041fd10,network,
+0041fd40,network,
+0041fd90,helper,
+0041fdf0,helper,
+0041fe40,helper,
+0041fe70,network,
+0041fec0,network,
+0041fef0,network,
+0041ff40,helper,
+0041ff90,helper,
+0041ffc0,helper,
+00420080,server,
+004200b0,helper,
+00420100,helper,
+00420130,helper,
+00420180,helper,
+00420240,network,
+00420300,network,
+004203c0,helper,
+00420420,helper,
+00420440,network,
+00420460,network,
+00420480,helper,
+004204a0,helper,
+004204c0,helper,
+00420650,helper,
+00420670,helper,
+004206d0,helper,
+00420790,helper,
+004207d0,helper,
+00420810,helper,
+00420850,helper,
+00420890,helper,
+004208a0,helper,
+00420900,helper,
+004209f0,helper,
+00420a30,network,
+00420a50,network,
+00420ab0,network,
+00420ad0,network,
+00420b30,helper,
+00420b70,helper,
+00420b90,network,
+00420bb0,network,
+00420c10,helper,
+00420c30,helper,
+00420c90,helper,
+00420d10,network,
+00420d60,network,
+00420db0,helper,
+00420e00,helper,
+00420e50,helper,
+00420e80,helper,
+00420ed0,helper,
+00420ef0,network,
+00420f50,network,
+00420f90,network,
+00420ff0,network,
+00421030,helper,
+00421090,helper,
+004210d0,network,
+00421130,network,
+00421170,server,
+004211d0,helper,
+00421210,helper,
+00421230,network,
+004212f0,network,
+004213b0,helper,
+00421470,network,
+00421530,helper,
+00421650,helper,
+004216b0,helper,
+00421750,demo,
+004217c0,demo,
+00421820,demo,
+00421860,helper,
+00421880,helper,
+004218b0,helper,
+00421910,helper,
+004219b0,helper,
+00421a20,helper,
+00421a80,helper,
+00421ac0,network,deleting destructor
+00421af0,network,
+00421b10,network,
+00421b50,network,
+00421b70,network,
+00421b90,network,deleting destructor
+00421bc0,network,deleting destructor
+00421bf0,network,deleting destructor
+00421c20,network,
+00421c40,network,
+00421c60,network,
+00421c80,network,
+00421ca0,network,
+00421cf0,network,
+00421d10,network,
+00421d30,network,
+00421d50,network,
+00421d70,server,
+00421d90,network,
+00421db0,network,deleting destructor
+00421de0,network,
+00421e30,network,
+00421e80,network,
+00421f40,network,
+00421f80,network,
+00422440,network,
+00422460,network,
+004224a0,network,
+004224e0,network,
+00422560,network,
+00422590,network,
+004225c0,network,
+00422630,network,
+00422680,network,
+004226d0,network,
+00422700,network,
+00422750,network,
+00422810,network,
+00422830,network,
+00422850,network,
+004228b0,network,
+00422900,network,
+00422960,network,
+004229a0,network,
+00422a70,network,deleting destructor
+00422aa0,network,deleting destructor
+00422ad0,network,deleting destructor
+00422b00,network,
+00422b20,network,
+00422b40,network,
+00422b80,network,deleting destructor
+00422bb0,network,
+00422bd0,network,
+00422bf0,network,
+00422c10,network,
+00422c50,network,
+00422c90,network,
+00422cb0,network,
+00422cd0,network,
+00422cf0,network,
+00422d10,network,
+00422d30,network,deleting destructor
+00422d60,network,
+00422db0,helper,
+00422e00,network,
+00422ec0,helper,
+00422ee0,helper,
+00422f20,network,
+004233e0,helper,
+00423400,demo,
+00423440,network,
+00423480,helper,
+00423500,network,
+00423530,network,
+00423560,network,
+004235d0,network,
+00423620,network,
+00423670,network,
+004236a0,network,
+004236f0,network,
+004237b0,network,
+004237d0,network,
+004237f0,network,
+00423850,network,
+004238a0,demo,
+00423900,network,
+00423940,network,
+00423960,network,
+00423980,network,
+004239a0,network,deleting destructor
+004239d0,network,deleting destructor
+00423a00,network,
+00423a30,network,
+00423a80,network,
+00423ac0,network,
+00423ae0,network,deleting destructor
+00423b10,network,deleting destructor
+00423b40,network,
+00423b60,network,deleting destructor
+00423b90,network,
+00423bd0,network,
+00423c20,network,
+00423ce0,network,
+00423d20,network,
+004241b0,network,
+004241d0,network,
+00424210,network,
+00424250,network,
+004242d0,network,
+00424300,network,
+00424330,network,
+004243a0,network,
+004243f0,network,
+00424440,network,
+00424470,network,
+004244c0,network,
+00424580,network,
+004245a0,network,
+004245c0,network,
+00424620,network,
+00424670,network,
+004246d0,network,
+00424710,network,
+004247d0,network,
+004247f0,network,deleting destructor
+004248a0,network,
+004248c0,library,
+00424c70,helper,
+00424cf0,network,
+00424d40,developer,deleting destructor
+00424d70,developer,deleting destructor through another base
+00424d80,developer,deleting destructor through another base
+00424dc0,network,
+00424de0,network,
+00424e00,network,
+00424e20,network,
+00424e50,network,
+00424eb0,network,calls DeleteCriticalSection
+00424f10,helper,deleting destructor
+00424f70,helper,deleting destructor through another base
+00424f80,helper,deleting destructor through another base
+00424f90,demo,ConfigPath: its settings file
+00425090,demo,deleting destructor
+004250c0,demo,
+00425250,demo,
+004252c0,demo,
+004252e0,demo,
+00425340,demo,
+00425370,demo,deleting destructor through another base
+00425380,demo,deleting destructor through another base
+00425390,server,ConfigPath: its settings file
+004253d0,server,deleting destructor
+00425400,server,
+00425450,dead,
+00425500,helper,
+00425520,helper,
+004255a0,helper,
+004255c0,helper,
+004255f0,library,
+00425630,server,
+00425660,helper,
+00425690,helper,
+004256d0,helper,
+00425740,library,
+00425790,server,
+004257f0,helper,
+00425820,demo,
+004258f0,server,deleting destructor through another base
+00425900,server,deleting destructor through another base
+00425910,dead,deleting destructor
+00425940,dead,
+004259d0,helper,
+004259f0,helper,
+00425a10,library,
+00425ae0,dead,deleting destructor through another base
+00425af0,dead,deleting destructor through another base
+00425b40,news,deleting destructor
+00425b70,helper,
+00425c50,network,
+00425cd0,library,
+00425cf0,library,
+00425d30,library,
+00425d70,library,
+00425da0,news,deleting destructor through another base
+00425db0,news,deleting destructor through another base
+00425e70,notice,ConfigPath: its settings file
+00425ea0,notice,deleting destructor
+00425ed0,notice,deleting destructor through another base
+00425ee0,notice,deleting destructor through another base
+00425ef0,linked,
+00425f10,server,ConfigPath: its settings file
+00425f40,server,deleting destructor
+00425f70,server,
+00425fe0,server,
+00426000,server,
+00426050,server,
+004260d0,server,
+004261d0,server,
+004262d0,server,
+00426460,server,
+004264a0,server,
+004264c0,server,
+00426540,server,
+004265d0,server,
+00426650,server,
+00426690,helper,uses: invalid vector<T> subscript
+00426710,server,
+00426750,server,
+00426770,server,
+004267d0,server,
+00426800,server,
+00426cc0,server,
+00426ce0,server,
+00426d00,server,
+00426d50,server,
+00426df0,server,
+00426e20,server,
+00426ea0,server,
+00426ed0,server,
+00426f40,server,
+00426f70,server,
+00426fc0,server,
+00427000,server,
+00427030,server,
+00427060,server,
+004270d0,server,
+00427130,server,
+00427190,server,
+004271f0,server,
+00427250,server,
+00427310,server,
+00427340,server,
+00427390,server,
+004273c0,server,
+00427410,server,
+00427430,server,
+00427470,server,
+00427540,server,
+00427560,server,
+004275c0,server,
+00427610,server,
+00427650,server,deleting destructor through another base
+00427660,server,deleting destructor through another base
+00427670,linked,ConfigPath: its settings file
+004276b0,linked,deleting destructor
+004276e0,linked,deleting destructor through another base
+004276f0,linked,deleting destructor through another base
+00427700,signature,ConfigPath: its settings file
+00427730,signature,deleting destructor
+00427760,signature,deleting destructor through another base
+00427770,signature,deleting destructor through another base
+004277c0,helper,deleting destructor
+004277f0,helper,deleting destructor through another base
+00427800,helper,deleting destructor through another base
+00427810,helper,deleting destructor
+004278a0,helper,deleting destructor
+004278d0,helper,
+00427a30,helper,
+00427ab0,helper,
+00427ad0,helper,
+00427af0,helper,
+00427b20,server,
+00427ba0,helper,
+00427bc0,server,
+00427c20,helper,
+00427c60,helper,
+00427ca0,helper,
+00427ce0,helper,
+00427d50,helper,
+00427d80,helper,
+00427db0,helper,
+00427de0,helper,
+00427e10,helper,
+00427e30,helper,
+00427e80,helper,
+00427ea0,helper,
+00427ef0,helper,
+00427f30,helper,
+00427f50,helper,
+00427f70,helper,
+00427fd0,helper,
+00428040,helper,
+00428060,helper,
+004280a0,helper,
+004280c0,helper,
+00428100,helper,
+00428250,helper,deleting destructor
+00428280,helper,
+004282b0,helper,
+004282e0,helper,
+00428300,helper,
+00428320,helper,
+004283e0,helper,
+00428460,helper,
+00428480,helper,
+004284b0,helper,
+00428580,helper,
+004285c0,helper,
+004285f0,helper,
+00428610,helper,
+00428640,server,
+004289f0,helper,
+00428af0,library,
+00428b10,library,
+00428b30,helper,
+00428b90,library,
+00428bd0,library,
+00428ca0,helper,
+00428cd0,library,
+00428ce0,server,
+00428d50,library,
+00428d60,helper,
+00428d90,helper,
+00428dd0,helper,
+00428e00,helper,
+00428e40,helper,
+00428e70,library,
+00428ef0,library,
+00428f40,helper,
+00428f60,helper,
+00428fe0,helper,
+00429000,helper,
+00429030,helper,deleting destructor
+00429110,helper,deleting destructor
+00429140,helper,
+00429160,helper,
+00429180,helper,
+004291a0,helper,
+004291c0,helper,
+00429240,helper,
+004292b0,helper,
+00429310,helper,
+00429350,helper,
+004293d0,helper,
+00429470,helper,
+004294a0,helper,
+00429520,helper,
+00429560,helper,
+00429960,helper,
+004299a0,helper,
+004299f0,helper,
+00429a40,helper,
+00429ab0,helper,
+00429af0,helper,
+00429b40,helper,
+00429b70,helper,
+00429ba0,helper,
+00429c10,helper,
+00429c70,helper,
+00429ca0,helper,
+00429d60,helper,
+00429db0,helper,
+00429de0,helper,
+00429e30,helper,
+00429e80,helper,
+00429ea0,helper,
+00429ec0,helper,
+00429f00,helper,
+00429f20,helper,
+00429f80,helper,
+0042a000,helper,
+0042a010,helper,
+0042a040,helper,
+0042a0a0,helper,
+0042a0d0,helper,
+0042a190,helper,deleting destructor
+0042a1c0,helper,deleting destructor through another base
+0042a1d0,helper,deleting destructor through another base
+0042a210,helper,deleting destructor
+0042a240,helper,deleting destructor through another base
+0042a250,helper,deleting destructor through another base
+0042a260,network,
+0042a340,helper,deleting destructor
+0042a370,helper,
+0042a3c0,helper,
+0042a420,helper,deleting destructor through another base
+0042a430,helper,deleting destructor through another base
+0042a460,helper,deleting destructor
+0042a490,helper,deleting destructor through another base
+0042a4a0,helper,deleting destructor through another base
+0042a4b0,server,ConfigPath: its settings file
+0042a520,server,deleting destructor
+0042a550,server,deleting destructor through another base
+0042a560,server,deleting destructor through another base
+0042a570,network,
+0042a620,network,
+0042a6f0,server,
+0042a7d0,server,
+0042a830,helper,
+0042a850,helper,
+0042a890,linked,ConfigPath: its settings file
+0042a8c0,helper,
+0042a8e0,linked,
+0042af00,linked,
+0042afd0,linked,
+0042aff0,test,
+0042b010,linked,deleting destructor
+0042b040,linked,deleting destructor through another base
+0042b050,linked,deleting destructor through another base
+0042b0a0,library,
+0042b0f0,helper,deleting destructor
+0042b120,helper,deleting destructor through another base
+0042b130,helper,deleting destructor through another base
+0042b140,reward,ConfigPath: its settings file
+0042b190,reward,draws the pictures of songs and titles into the movie
+0042b510,reward,
+0042b5e0,reward,
+0042b600,reward,deleting destructor
+0042b630,reward,
+0042b670,helper,
+0042b770,reward,
+0042b790,helper,
+0042b7e0,helper,
+0042b8e0,helper,
+0042ba70,reward,
+0042bb30,helper,
+0042bbb0,helper,
+0042bbf0,helper,
+0042bc30,helper,
+0042bcd0,helper,
+0042bd30,helper,
+0042c110,network,
+0042c140,helper,
+0042c1b0,helper,
+0042c200,network,
+0042c240,helper,
+0042c300,helper,
+0042c350,network,
+0042c380,helper,
+0042c3e0,reward,deleting destructor through another base
+0042c3f0,reward,deleting destructor through another base
+0042c400,server,ConfigPath: its settings file
+0042c430,server,
+0042c5f0,server,
+0042c610,server,
+0042c630,server,
+0042c720,server,
+0042c7b0,server,
+0042c800,server,
+0042c830,server,
+0042c850,server,
+0042c8c0,server,passes on to 5f74a0 
+0042c8e0,server,
+0042c900,server,
+0042ca10,server,
+0042ca40,server,
+0042ca60,server,
+0042caf0,server,
+0042cb10,server,
+0042cb30,server,
+0042cb50,server,
+0042cb70,server,
+0042cbb0,server,passes on to 42cb50 
+0042cbd0,server,
+0042cc20,server,
+0042ccb0,server,
+0042ce30,server,
+0042ce60,server,
+0042cee0,server,deleting destructor
+0042cf10,server,passes on to 5f74a0 
+0042cf30,server,
+0042d050,server,
+0042d110,server,passes on to 5b2950 CSelectMusicInformation::Loaded
+0042d130,server,
+0042d170,server,
+0042d1f0,server,passes on to 406050 
+0042d210,server,passes on to 5f7610 
+0042d230,server,uses: [Song]
+0042d260,server,deleting destructor
+0042d290,server,uses: data/2d_boost/navigator/128x128/img_
+0042d3d0,server,
+0042d440,server,passes on to 631a90 MenuPicture::Loaded
+0042d460,server,
+0042d4a0,server,
+0042d530,server,passes on to 406050 
+0042d550,server,passes on to 5f75e0 
+0042d570,server,
+0042d5c0,server,uses: [Navigator]
+0042d5f0,server,deleting destructor
+0042d620,server,
+0042d6e0,server,
+0042d710,server,gives a constant or variable
+0042d720,server,
+0042d760,server,
+0042d7b0,server,passes on to 5f75b0 
+0042d7d0,server,uses: [Avatar]
+0042d800,server,deleting destructor
+0042d830,server,
+0042d960,server,
+0042d990,server,
+0042d9e0,server,
+0042da30,server,passes on to 5f7570 
+0042da60,server,
+0042dab0,server,
+0042dae0,server,deleting destructor
+0042db10,server,
+0042dc10,server,
+0042dc40,server,
+0042dc80,server,
+0042dce0,server,passes on to 406050 
+0042dd00,server,passes on to 5f74d0 
+0042dd20,server,
+0042dd70,server,
+0042dda0,server,deleting destructor
+0042ddd0,server,uses: data/2d_boost/menu/coin.dds
+0042de70,server,
+0042df50,server,
+0042e2a0,server,
+0042e320,server,
+0042e340,server,
+0042e360,server,
+0042e390,server,
+0042e3e0,server,
+0042e440,server,
+0042e480,server,
+0042e620,server,
+0042e6e0,server,
+0042e710,server,
+0042e810,server,deleting destructor
+0042e840,server,
+0042e880,server,
+0042e8e0,server,
+0042e920,server,
+0042ea80,server,
+0042ead0,server,
+0042eb10,server,
+0042eb50,server,
+0042ed50,server,
+0042ed80,server,
+0042edb0,server,
+0042ede0,server,uses: imc_un_frame_focus_base/frame_type_t
+0042ee10,server,
+0042ee30,server,uses: imc_un_catselect_main/imc_un_catsele
+0042ee90,server,
+0042ef40,server,
+0042ef70,server,
+0042efe0,server,uses: jf_un_catselect_cantfocus_%02d
+0042f000,server,uses: jf_un_catselect_focus_%02d_start
+0042f020,server,uses: jf_un_catselect_unfocus_%02d
+0042f040,server,
+0042f080,server,deleting destructor
+0042f0a0,server,
+0042f0d0,server,uses: jf_mc_un_arrow_UPDN; jf_mc_un_arrow_stop
+0042f120,server,deleting destructor
+0042f140,server,
+0042f170,server,uses: imc_un_info_getkey_cnt
+0042f1e0,server,deleting destructor
+0042f200,server,
+0042f240,server,
+0042f310,server,uses: imc_scroll
+0042f350,server,
+0042f3e0,server,
+0042f450,server,
+0042f540,server,
+0042f580,server,
+0042f5a0,server,
+0042f6c0,server,
+0042f6e0,server,
+0042f710,server,
+0042f750,server,
+0042f7e0,server,
+0042f810,server,
+0042f830,server,
+0042f850,server,
+0042f880,server,
+0042f8a0,server,
+0042f8e0,server,
+0042f900,server,
+0042f960,server,
+0042f990,server,deleting destructor
+0042f9c0,server,passes on to 5f74a0 
+0042f9e0,server,
+0042fa10,server,
+0042fa30,server,
+0042fab0,server,
+0042fad0,server,
+0042fb40,server,
+0042fb90,server,
+0042fbe0,server,
+0042fc20,server,
+0042fc50,server,deleting destructor
+0042fc70,server,gives a constant or variable
+0042fc80,server,gives a constant or variable
+0042fc90,server,
+0042fcc0,server,uses: imc_un_setumei_base/imc_un_setumei_t
+0042fd40,server,deleting destructor
+0042fd60,server,gives a constant or variable
+0042fd70,server,gives a constant or variable
+0042fd80,server,
+0042fdb0,server,uses: imc_un_reward_base/imc_un_reward_tex
+0042fe20,server,
+0042ff20,server,
+0042ff40,server,deleting destructor
+0042ff60,server,gives a constant or variable
+0042ff70,server,gives a constant or variable
+0042ff80,server,
+0042ffb0,server,uses: imc_un_gctrans_base/imc_un_gctrans_t; imc_un_gctrans_base/imc_un_gctrans_t
+00430080,server,deleting destructor
+004300b0,server,deleting destructor
+004300d0,server,uses: jf_mc_un_gctrans2_fi
+004300e0,server,uses: jf_mc_un_gctrans2_fo
+004300f0,server,
+00430120,server,uses: imc_un_gctrans_base2/imc_un_gctrans_; imc_un_gctrans_base2/imc_un_gctrans_
+004301f0,server,
+00430220,server,
+00430240,server,
+004302b0,server,
+00430300,server,
+004303b0,server,
+00430490,server,
+004304d0,server,
+00430520,server,uses: jf_unlock_start
+004306a0,server,uses: imc_un_title; imc_un_navi
+00430750,server,uses: data/2d_boost/menu/unlock_reward.dds
+00430950,server,
+004309d0,server,
+00430a30,server,
+00430a60,server,
+00430c00,server,
+00431080,server,uses: SE_MOVE
+00431100,server,uses: SE_MOVE
+00431180,server,
+004311f0,server,
+00431260,server,
+004312a0,server,
+004312f0,server,
+00431380,server,uses: SE_ERROR_FIX; SE_KETTEI
+00431510,server,
+004315a0,server,
+004315c0,server,
+004315f0,server,deleting destructor
+00431620,server,
+00431660,helper,
+00431680,server,
+004316a0,helper,
+004316f0,helper,
+00431750,helper,
+00431790,server,
+004317c0,server,
+00431820,server,
+00431890,library,
+004318c0,helper,
+00431920,library,
+00431970,server,deleting destructor through another base
+00431980,server,deleting destructor through another base
+00431b70,library,
+00431b90,server,
+00431bd0,server,
+00431c00,server,
+00431c30,server,
+00431c80,server,
+00431cd0,server,
+00431d20,server,
+00431d70,server,
+00432280,server,
+00432320,library,
+00432340,library,
+00432360,server,
+00432380,helper,deleting destructor
+004323b0,helper,
+004323e0,helper,
+004324e0,helper,
+00432530,helper,
+00432550,helper,
+004325b0,helper,
+004325f0,helper,deleting destructor through another base
+00432660,helper,
+00432680,helper,deleting destructor
+004326b0,helper,deleting destructor
+004326e0,helper,deleting destructor
+00432750,helper,deleting destructor
+004328b0,helper,
+004329a0,network,
+004329c0,network,
+004329d0,network,
+004329f0,network,
+00432fe0,helper,deleting destructor
+00433040,helper,
+004330e0,helper,deleting destructor
+00433cb0,helper,deleting destructor
+00433d10,helper,
+00433d30,helper,deleting destructor
+00435780,helper,deleting destructor
+00435800,helper,
+00435820,helper,deleting destructor
+00435850,helper,
+004358a0,helper,
+004358f0,helper,
+004359a0,helper,
+00435c50,helper,
+00435ca0,helper,
+00435cc0,helper,
+00435d00,helper,
+00435d20,helper,deleting destructor
+00435d30,helper,deleting destructor
+00435f50,helper,deleting destructor
+00435f80,helper,deleting destructor through another base
+00436050,library,
+004360c0,helper,
+004360e0,helper,
+004361a0,helper,
+00436260,helper,
+00436290,helper,
+004363f0,helper,
+004367a0,news,
+004367c0,helper,
+004368f0,helper,
+004369d0,helper,deleting destructor
+00436a00,helper,
+00436a60,helper,
+00436aa0,helper,
+00436ab0,helper,
+00436ae0,helper,
+00436b00,helper,
+00436b20,helper,
+00436c80,helper,
+00436ca0,helper,
+00436d00,helper,deleting destructor
+00436d30,helper,deleting destructor
+00436d60,helper,
+00436e50,helper,
+00436eb0,helper,
+00436f30,helper,
+00436fa0,helper,
+00436fd0,helper,
+00437000,helper,
+00437030,helper,
+004370b0,helper,
+00437130,library,
+00437170,helper,
+00437270,helper,
+004372b0,helper,
+004372d0,helper,
+00437310,helper,
+00437340,helper,
+00437370,helper,
+00437390,helper,
+00437480,helper,
+004374a0,helper,
+00437720,helper,
+00437770,helper,
+004377a0,helper,
+004377d0,helper,
+00437810,helper,
+00437860,helper,
+00437940,helper,
+00437970,helper,
+004379d0,helper,
+00437a00,helper,
+00437ac0,helper,
+00437b30,helper,
+00437be0,helper,
+00437c30,helper,
+00437ca0,helper,
+00437d10,helper,
+00437d50,helper,
+00438120,helper,deleting destructor
+00438290,helper,
+00438340,helper,deleting destructor
+004383b0,helper,deleting destructor
+00438420,helper,
+00438450,helper,
+00438480,helper,
+004385c0,helper,
+004386b0,helper,
+00438700,helper,
+00438720,helper,
+004387e0,helper,
+00438850,helper,
+00438870,helper,
+00438890,helper,
+004388c0,helper,
+00438940,helper,
+004389a0,helper,
+004389d0,helper,
+00438b00,helper,
+00438ff0,helper,
+004390b0,helper,
+004390f0,helper,
+00439130,helper,
+004391b0,helper,
+00439250,helper,
+004392d0,helper,
+00439350,helper,
+00439390,helper,
+004393d0,helper,
+00439410,helper,
+00439430,helper,
+00439520,helper,
+004395c0,helper,
+004396a0,helper,
+00439740,library,
+00439760,helper,
+00439780,helper,
+004397b0,helper,
+00439ba0,helper,
+00439bc0,helper,
+00439be0,helper,
+00439c00,helper,
+00439c20,helper,
+00439c60,helper,
+00439c80,helper,
+00439cb0,helper,
+00439d30,helper,
+00439d70,helper,
+00439dc0,helper,
+00439e10,helper,
+0043a040,library,
+0043a060,helper,
+0043a080,helper,
+0043a0b0,helper,
+0043a0d0,helper,
+0043a140,helper,
+0043a1e0,helper,
+0043a200,helper,
+0043a220,helper,uses: deque<T> too long
+0043a2a0,helper,
+0043a320,helper,
+0043a3b0,helper,
+0043a440,helper,
+0043a4d0,helper,
+0043a520,helper,
+0043a590,helper,
+0043a5e0,helper,
+0043a620,helper,
+0043a650,helper,
+0043a680,helper,
+0043a6f0,helper,
+0043a740,hardware,
+0043a7a0,library,
+0043a7f0,library,
+0043a830,library,
+0043a880,helper,
+0043a8c0,helper,
+0043a8e0,helper,
+0043a960,helper,
+0043a9e0,helper,
+0043aa20,helper,
+0043aa80,helper,
+0043ab40,library,
+0043ab70,helper,
+0043aba0,helper,
+0043abf0,helper,
+0043ac20,helper,
+0043ac70,helper,
+0043acc0,helper,
+0043ace0,helper,
+0043ad00,helper,
+0043ad20,helper,
+0043ad40,helper,
+0043ad60,helper,
+0043ad90,helper,
+0043ae30,helper,
+0043aea0,helper,
+0043af20,helper,
+0043af70,helper,
+0043af90,helper,
+0043aff0,helper,
+0043b050,helper,
+0043b090,helper,
+0043b0b0,helper,
+0043b110,helper,
+0043b190,helper,
+0043b1a0,helper,
+0043b1d0,helper,
+0043b210,helper,
+0043b230,helper,
+0043b250,helper,
+0043b2b0,helper,
+0043b310,helper,
+0043b370,helper,
+0043b3a0,helper,
+0043b460,helper,
+0043b480,helper,
+0043b4a0,network,
+0043b8c0,helper,
+0043b900,helper,
+0043b940,helper,
+0043b960,helper,
+0043b9c0,helper,
+0043bb60,helper,
+0043bea0,helper,deleting destructor
+0043bed0,helper,
+0043bef0,helper,deleting destructor
+0043bf20,helper,deleting destructor
+0043bf50,helper,
+0043bf80,helper,
+0043c020,helper,
+0043c040,helper,
+0043c060,helper,
+0043c080,helper,
+0043c3e0,helper,
+0043c410,helper,
+0043c440,helper,
+0043c470,helper,
+0043c4a0,helper,
+0043c4d0,helper,
+0043c550,helper,
+0043c5d0,helper,
+0043c650,helper,
+0043c6d0,helper,
+0043c770,helper,
+0043c7d0,helper,
+0043ccf0,helper,
+0043cd20,helper,
+0043cd40,helper,
+0043cdb0,helper,
+0043cdd0,helper,
+0043ce00,helper,
+0043ce30,helper,
+0043ce90,helper,
+0043ceb0,helper,
+0043cee0,helper,
+0043cf40,helper,
+0043cf60,helper,
+0043cfe0,helper,
+0043d000,helper,
+0043d0c0,helper,
+0043d0f0,network,
+0043d1f0,network,
+0043d210,helper,
+0043d380,helper,
+0043d3a0,helper,
+0043d3e0,helper,
+0043d460,helper,
+0043d480,helper,
+0043d4a0,helper,
+0043d4d0,helper,
+0043d4f0,helper,
+0043d5f0,helper,
+0043d690,helper,
+0043d710,helper,
+0043d810,helper,
+0043d8b0,helper,
+0043d930,helper,
+0043d9b0,helper,
+0043da20,library,
+0043da60,helper,
+0043dad0,helper,
+0043db10,helper,
+0043db30,helper,
+0043dbb0,network,
+0043dc40,helper,
+0043dc70,network,
+0043dcf0,helper,
+0043dd30,helper,
+0043dd70,helper,
+0043dd90,helper,
+0043ddf0,helper,
+0043de40,helper,
+0043de90,helper,
+0043dec0,helper,
+0043e2b0,helper,
+0043e2e0,helper,
+0043e6d0,helper,
+0043ebb0,helper,
+0043ebe0,library,
+0043ec30,helper,
+0043ec80,helper,
+0043ecc0,helper,
+0043ed10,helper,
+0043ed50,helper,
+0043ed90,helper,
+0043edd0,helper,
+0043edf0,helper,
+0043ee10,helper,
+0043ee90,helper,
+0043eec0,network,
+0043eef0,helper,
+0043ef20,helper,
+0043ef90,helper,
+0043f000,helper,
+0043f040,helper,
+0043f090,helper,
+0043f0f0,helper,
+0043f130,helper,
+0043f160,helper,
+0043f190,helper,
+0043f200,helper,
+0043f240,helper,
+0043f270,helper,
+0043f2a0,helper,
+0043f310,helper,
+0043f340,library,
+0043f370,helper,
+0043f3a0,helper,
+0043f3d0,helper,
+0043f440,helper,
+0043f490,helper,
+0043f4e0,helper,
+0043f530,helper,
+0043f580,network,
+0043f5e0,helper,
+0043f630,helper,
+0043f690,helper,
+0043f6f0,helper,
+0043f720,helper,
+0043f7e0,helper,
+0043f810,helper,
+0043f860,helper,
+0043f890,helper,
+0043f8e0,helper,
+0043f910,helper,
+0043f960,helper,
+0043f990,helper,
+0043f9f0,helper,
+0043fa20,helper,
+0043fa70,helper,
+0043fac0,helper,
+0043faf0,helper,
+0043fb40,helper,
+0043fc00,helper,
+0043fcc0,helper,
+0043fd80,helper,
+0043fdd0,helper,
+00440150,helper,
+00440170,helper,
+00440190,helper,
+004401b0,helper,
+004401d0,helper,
+004401f0,helper,
+00440380,helper,
+004403a0,helper,
+004403c0,helper,
+00440420,helper,
+004404c0,helper,
+004404e0,helper,
+00440500,helper,
+00440540,helper,
+00440580,helper,
+004405a0,helper,
+00440600,helper,
+004406f0,helper,
+00440730,helper,
+00440820,helper,
+00440860,helper,
+004408c0,helper,
+00440940,helper,
+00440950,helper,
+004409d0,helper,
+004409e0,helper,
+00440a50,helper,
+00440a80,helper,
+00440b00,helper,
+00440b10,helper,
+00440b40,helper,
+00440b70,helper,
+00440ba0,helper,
+00440c00,helper,
+00440c60,helper,
+00440c90,helper,
+00440cb0,helper,
+00440cf0,helper,
+00440d70,network,
+00440e40,helper,
+00440f00,helper,
+00440f20,helper,
+00440f60,helper,
+00441060,helper,
+004410d0,helper,
+00441110,shader,destructor of a renderer
+00441310,network,
+00441340,shader,destructor of a renderer
+00441370,shader,destructor of a renderer
+004413a0,shader,destructor of a renderer
+004413d0,shader,destructor of a renderer
+00441400,shader,destructor of a renderer
+00441430,shader,destructor of a renderer
+00441460,shader,destructor of a renderer
+004414f0,helper,
+00441520,helper,
+00441550,helper,
+004415d0,helper,
+00441690,helper,
+004416c0,helper,
+00441770,helper,
+004417a0,helper,
+00441820,helper,deleting destructor
+00441850,helper,deleting destructor
+00441860,helper,deleting destructor
+00441890,helper,deleting destructor
+004418a0,helper,deleting destructor
+004418d0,helper,deleting destructor
+004418e0,helper,deleting destructor
+00441910,helper,deleting destructor
+00441920,helper,deleting destructor
+00441950,helper,deleting destructor
+00441960,helper,deleting destructor
+00441990,helper,deleting destructor
+004419a0,helper,deleting destructor
+004419d0,helper,deleting destructor
+004419e0,helper,deleting destructor
+00441a10,helper,deleting destructor
+00441a20,helper,deleting destructor
+00441a50,helper,deleting destructor
+00441a60,helper,deleting destructor
+00441a90,helper,deleting destructor
+00441aa0,helper,deleting destructor
+00441ad0,helper,deleting destructor
+00441ae0,helper,
+00441b30,helper,
+00441b50,helper,
+00441ba0,helper,deleting destructor
+00441bd0,helper,deleting destructor
+00441c00,helper,
+00441c70,helper,
+00441d70,hardware,
+00441ef0,library,
+00441f10,helper,
+00441f90,hardware,
+00442140,library,
+00442160,helper,deleting destructor
+00442190,helper,
+004421c0,helper,
+00442230,helper,
+00442250,helper,
+004422a0,helper,
+00442310,helper,
+00442370,helper,
+00442470,helper,
+00442490,helper,
+00442510,helper,
+00442610,helper,
+00442790,helper,
+00442830,helper,
+00442880,helper,
+004428c0,helper,
+004428f0,helper,
+00442920,helper,
+00442990,helper,
+00442a00,helper,
+00442a30,helper,
+00442a50,helper,
+00442b70,helper,
+00442bd0,helper,
+00442c30,helper,
+00442c70,helper,
+00442cc0,helper,
+00442d10,helper,
+00442fc0,helper,
+00443020,helper,
+00443050,helper,
+00443080,helper,
+00443140,helper,
+00443200,helper,
+00443250,helper,
+004432b0,helper,
+004432e0,helper,
+004433e0,helper,
+00443400,helper,
+00443480,helper,
+004434c0,helper,
+004435b0,helper,
+00443600,helper,
+00443680,helper,
+004436d0,helper,
+004437c0,helper,
+00443810,helper,
+00443880,helper,
+00443910,helper,
+00443980,helper,
+004439e0,helper,deleting destructor through another base
+004439f0,helper,deleting destructor through another base
+00443a30,library,
+00443a50,helper,deleting destructor
+00443a80,helper,deleting destructor through another base
+00443a90,helper,deleting destructor through another base
+00443aa0,server,deleting destructor
+00443ad0,server,deleting destructor through another base
+00443ae0,server,deleting destructor through another base
+00443af0,server,ConfigPath: its settings file
+00443b20,server,deleting destructor
+00443b50,helper,
+00443bc0,server,
+00443c10,helper,
+00443c90,helper,
+00443d90,server,
+00443f20,server,
+00443f70,server,
+00443f90,server,
+00443fe0,helper,
+00444160,helper,
+004441a0,helper,
+00444220,server,
+00444280,server,
+00444300,server,
+00444340,helper,
+004443a0,helper,
+00444770,helper,
+00444790,server,
+00444830,helper,
+00444880,server,
+004448f0,server,
+00444920,helper,
+00444950,helper,
+00444980,helper,
+004449d0,server,
+00444a30,helper,
+00444a90,server,
+00444ad0,helper,
+00444b20,helper,
+00444b60,server,deleting destructor through another base
+00444b70,server,deleting destructor through another base
+00444b80,linked,ConfigPath: its settings file
+00444bb0,linked,
+00444f60,reward,deleting destructor
+00444fa0,linked,
+00445070,linked,
+00445090,helper,deleting destructor
+004450c0,linked,deleting destructor
+004450f0,linked,deleting destructor through another base
+00445100,linked,deleting destructor through another base
+00445120,helper,
+00445150,helper,
+00445180,helper,
+004451a0,helper,
+004451d0,helper,
+00445200,library,
+00445220,library,
+004452a0,helper,deleting destructor
+004452d0,helper,deleting destructor through another base
+004452e0,helper,deleting destructor through another base
+004452f0,helper,deleting destructor
+00445320,helper,deleting destructor
+00445350,helper,
+004454b0,helper,
+00445500,helper,
+00445580,helper,
+004456e0,helper,
+00445740,helper,
+00445760,helper,
+004457c0,helper,
+004457e0,helper,
+00445860,helper,
+00445890,helper,
+004458d0,server,
+004458f0,helper,
+00445910,helper,
+004459b0,helper,
+004459e0,helper,
+00445a20,helper,
+00445a80,helper,
+00445ac0,helper,
+00445ec0,helper,
+00445ef0,server,
+00445f10,server,
+00445f90,helper,
+00445fd0,helper,
+00446020,helper,
+00446050,helper,
+00446080,helper,
+004460c0,helper,
+00446110,helper,
+00446180,helper,
+004461c0,helper,
+004461f0,helper,
+00446220,helper,
+00446290,helper,
+004462e0,helper,
+00446310,helper,
+00446330,helper,
+00446430,helper,
+00446450,helper,
+004464a0,helper,
+004464f0,helper,
+00446520,helper,
+004465e0,helper,
+00446640,helper,
+00446670,helper,
+004466c0,helper,
+00446700,helper,
+00446750,helper,
+00446810,helper,
+00446830,helper,
+00446850,helper,
+00446af0,helper,
+00446b50,helper,
+00446b80,helper,
+00446bb0,helper,
+00446bd0,helper,
+00446bf0,helper,
+00446c50,helper,
+00446cb0,helper,
+00446d10,helper,
+00446e00,helper,
+00446e20,helper,
+00446eb0,helper,
+00446ef0,helper,
+00447000,helper,
+00447010,helper,
+00447070,helper,
+004470d0,helper,
+00447150,helper,
+004471c0,helper,
+004472c0,helper,
+00447310,helper,
+00447380,helper,
+00447440,helper,
+004474e0,helper,
+00447550,helper,
+004475b0,helper,deleting destructor
+00448470,helper,deleting destructor
+00448710,helper,deleting destructor
+00448740,helper,
+00448770,helper,
+00448870,helper,
+00448890,helper,
+004489f0,helper,
+00448a10,helper,
+00448ba0,helper,
+00448c20,helper,
+00448d20,helper,
+00448da0,helper,
+00448e10,network,
+00448e30,helper,
+00448e80,helper,
+00448ed0,helper,
+00448f00,helper,
+00448f30,helper,
+00448f60,helper,
+00449210,helper,
+00449230,helper,
+00449280,helper,
+004492d0,helper,
+00449310,helper,
+00449340,helper,
+00449350,helper,
+00449390,helper,
+004493b0,helper,
+004493d0,helper,
+00449430,helper,
+00449470,helper,
+00449490,helper,deleting destructor through another base
+004494a0,helper,deleting destructor through another base
+004494e0,server,ConfigPath: its settings file
+00449580,server,deleting destructor
+004495b0,server,deleting destructor through another base
+004495c0,server,deleting destructor through another base
+004495d0,helper,deleting destructor
+00449600,trophy,ConfigPath: its settings file
+00449630,trophy,deleting destructor
+00449660,helper,
+00449760,trophy,deleting destructor through another base
+00449770,trophy,deleting destructor through another base
+00449780,name,
+004497a0,name,
+00449820,name,
+004498c0,helper,deleting destructor
+004498f0,helper,deleting destructor through another base
+00449900,helper,deleting destructor through another base
+00449910,network,deleting destructor
+00449940,network,calls LeaveCriticalSection
+00449960,network,calls InitializeCriticalSection
+00449980,network,deleting destructor
+004499b0,network,
+004499f0,library,C library header: strstr
+00449a10,network,
+00449a30,network,
+00449a50,network,
+00449a70,network,
+00449a90,network,
+00449ac0,network,
+00449ae0,network,
+00449b00,network,
+00449b20,network,
+00449b40,network,
+00449b70,network,
+00449b90,network,
+00449bb0,network,
+00449bd0,network,
+00449bf0,network,
+00449c10,network,
+00449c30,network,
+00449c50,network,
+00449c70,network,
+00449c90,network,
+00449cb0,network,deleting destructor
+00449ce0,network,deleting destructor
+00449d10,network,deleting destructor
+00449d40,network,deleting destructor
+00449d70,network,deleting destructor
+00449da0,network,deleting destructor
+00449dd0,network,deleting destructor
+00449e00,helper,deleting destructor
+00449e30,dead,deleting destructor
+00449e60,dead,deleting destructor
+00449ed0,dead,
+00449ef0,dead,
+00449f10,dead,
+00449f30,helper,
+00449f50,dead,
+00449f70,dead,
+0044a020,helper,
+0044a050,dead,
+0044a070,dead,
+0044a110,dead,
+0044a130,dead,deleting destructor
+0044a160,dead,
+0044a180,dead,
+0044a1c0,helper,deleting destructor
+0044a1f0,helper,deleting destructor
+0044a220,helper,deleting destructor
+0044a250,dead,deleting destructor
+0044a280,dead,deleting destructor
+0044a2e0,helper,
+0044a300,helper,
+0044a380,helper,
+0044a3b0,helper,
+0044a3f0,helper,
+0044a420,dead,deleting destructor
+0044a450,helper,deleting destructor
+0044a520,dead,deleting destructor
+0044a550,dead,deleting destructor
+0044a580,dead,deleting destructor
+0044a5b0,dead,
+0044a5d0,dead,
+0044a5f0,dead,
+0044a660,helper,
+0044a680,helper,
+0044a6a0,dead,
+0044a6d0,dead,
+0044a740,dead,
+0044a7b0,dead,
+0044a7f0,dead,
+0044a850,dead,
+0044a880,dead,
+0044a8d0,dead,
+0044a8f0,dead,
+0044a930,dead,
+0044a940,dead,
+0044a970,dead,deleting destructor
+0044a9a0,dead,deleting destructor
+0044a9d0,dead,deleting destructor
+0044aa30,helper,
+0044aa50,library,
+0044aac0,dead,deleting destructor
+0044aaf0,helper,
+0044ab60,dead,
+0044ab80,dead,
+0044abe0,dead,
+0044ac80,dead,
+0044acf0,dead,
+0044ad20,dead,
+0044ad90,dead,
+0044add0,helper,
+0044ade0,dead,
+0044ae40,dead,
+0044ae70,dead,
+0044aeb0,dead,deleting destructor
+0044aee0,dead,deleting destructor
+0044af10,dead,deleting destructor
+0044af40,dead,deleting destructor
+0044af70,dead,deleting destructor
+0044afa0,dead,deleting destructor
+0044afd0,dead,deleting destructor
+0044b000,dead,deleting destructor
+0044b030,dead,deleting destructor
+0044b060,dead,deleting destructor
+0044b090,dead,deleting destructor
+0044b0c0,dead,deleting destructor
+0044b0f0,dead,deleting destructor
+0044b120,dead,deleting destructor
+0044b150,dead,deleting destructor
+0044b180,dead,deleting destructor
+0044b1b0,dead,deleting destructor
+0044b1e0,dead,deleting destructor
+0044b210,dead,deleting destructor
+0044b240,helper,deleting destructor
+0044b270,helper,deleting destructor
+0044b2a0,helper,deleting destructor
+0044b2d0,hardware,
+0044b2f0,hardware,
+0044b320,hardware,
+0044b350,test,deleting destructor
+0044b370,test,
+0044b390,hardware,uses: GAMEUNIQUE
+0044b3a0,hardware,uses: tmlog; TestModeFile\GameUnique\Log
+0044b3f0,test,deleting destructor
+0044b420,test,
+0044b440,test,
+0044b590,hardware,uses: tmlog; TestModeFile\ServiceSwLog\Log
+0044b5e0,test,deleting destructor
+0044b620,test,
+0044b660,test,
+0044b6d0,test,
+0044b710,test,
+0044b730,test,
+0044b890,hardware,uses: tmlog; TestModeFile\ErrorLog\Log
+0044b8e0,test,deleting destructor
+0044b910,test,
+0044b930,test,uses: DAILYPLAYLOG
+0044b940,hardware,uses: tmlog; TestModeFile\DailyPlayLog\Log
+0044b990,test,deleting destructor
+0044b9d0,test,
+0044b9f0,test,uses: WEEKLYPLAYLOG
+0044ba00,hardware,uses: tmlog; TestModeFile\WeeklyPlayLog\Log
+0044ba50,test,deleting destructor
+0044ba80,test,
+0044baa0,hardware,uses: tmlog; TestModeFile\PlayLog\Log
+0044baf0,test,deleting destructor
+0044bb20,test,
+0044bb40,hardware,uses: HighScore
+0044bb50,hardware,uses: tmlog; TestModeFile\HighScore\Log
+0044bba0,hardware,
+0044bbc0,test,deleting destructor
+0044bbf0,test,
+0044bc20,hardware,uses: tmlog; TestModeFile\SystemSetting\Log
+0044be30,hardware,
+0044bf00,library,
+0044bf30,library,
+0044c0f0,library,
+0044c190,test,
+0044c1c0,test,
+0044c1f0,test,
+0044c270,test,
+0044c330,test,
+0044c400,test,
+0044c4b0,test,
+0044c500,test,
+0044c540,test,
+0044c580,test,
+0044c5b0,test,
+0044c5f0,test,
+0044c610,test,
+0044c640,test,
+0044c6b0,test,
+0044c6e0,test,
+0044c710,test,
+0044c740,test,
+0044c770,test,
+0044c790,test,
+0044c7d0,test,
+0044c800,test,
+0044c830,test,
+0044c860,test,
+0044c890,test,
+0044c8c0,dead,
+0044c8f0,test,
+0044c920,test,
+0044c950,dead,
+0044c980,test,
+0044c9b0,test,
+0044c9e0,test,
+0044ca20,test,
+0044ca60,test,
+0044ca80,test,
+0044cab0,test,
+0044cb20,test,
+0044cb60,test,
+0044cb90,test,
+0044cbc0,test,
+0044cc00,test,
+0044cc30,test,
+0044cc60,test,
+0044cc90,test,
+0044ccb0,dead,
+0044cce0,dead,
+0044cd60,dead,
+0044cd90,test,
+0044cdc0,test,
+0044cdf0,test,
+0044ce20,test,
+0044ce50,test,
+0044ce90,test,
+0044ceb0,test,
+0044cef0,test,
+0044cf10,test,
+0044cf30,test,
+0044cf50,test,
+0044cf70,test,
+0044cf90,test,
+0044cfb0,test,
+0044cfd0,test,
+0044d030,test,
+0044d070,test,
+0044d0a0,test,
+0044d0d0,test,
+0044d100,dead,
+0044d220,test,
+0044d240,helper,
+0044d270,helper,
+0044d330,helper,
+0044d360,helper,
+0044d390,helper,
+0044d560,helper,
+0044d600,helper,
+0044d620,helper,
+0044d650,library,
+0044d670,helper,
+0044dc90,helper,
+0044dcc0,helper,uses: map/set<T> too long
+0044e140,helper,
+0044e160,helper,
+0044e180,helper,
+0044e1a0,library,
+0044e1b0,helper,
+0044e1d0,helper,
+0044e220,helper,
+0044e240,helper,
+0044e2d0,shell,
+0044e400,helper,
+0044e4e0,helper,
+0044e520,library,"engine: gw::GWSystemEventDXReset, the list of those told about a lost display"
+0044e560,library,
+0044e5b0,helper,
+0044e5e0,network,
+0044e640,network,
+0044e680,network,
+0044e6a0,network,
+0044e6c0,network,
+0044e6e0,network,
+0044e700,network,
+0044e740,network,
+0044e770,network,
+0044e790,network,
+0044e7b0,network,
+0044e7d0,network,
+0044e7f0,network,
+0044e810,network,
+0044e830,network,
+0044e850,network,
+0044e870,network,
+0044e890,network,
+0044e8b0,network,
+0044e8d0,network,
+0044e910,network,
+0044e960,network,
+0044e990,network,
+0044e9c0,network,
+0044e9e0,network,
+0044ea00,network,
+0044ea20,network,
+0044ea40,network,
+0044ea60,network,
+0044ea80,network,
+0044eac0,network,
+0044eae0,network,
+0044eb00,network,
+0044eb20,network,
+0044eb40,network,
+0044eb60,network,
+0044eb80,network,
+0044ebb0,network,
+0044ebe0,network,
+0044ec10,network,
+0044ec40,network,
+0044ec70,network,
+0044ec90,network,
+0044ecb0,network,
+0044ece0,network,
+0044ed00,network,
+0044ed20,network,
+0044ed40,network,
+0044ed60,network,
+0044ed80,network,
+0044eda0,network,
+0044edc0,network,
+0044ede0,network,
+0044ee00,network,
+0044ee20,network,
+0044ee40,network,
+0044ee60,network,
+0044ee80,network,
+0044eea0,network,
+0044eec0,network,
+0044eee0,network,
+0044ef00,network,
+0044ef20,network,
+0044ef40,network,
+0044ef70,network,
+0044efa0,network,
+0044efc0,network,
+0044eff0,network,
+0044f020,network,
+0044f040,network,
+0044f060,network,
+0044f090,network,
+0044f0c0,network,
+0044f0e0,network,
+0044f120,network,
+0044f140,network,
+0044f160,network,
+0044f190,network,
+0044f1b0,network,
+0044f1d0,network,
+0044f1f0,network,
+0044f210,network,
+0044f230,network,
+0044f250,hardware,
+0044f290,helper,deleting destructor
+0044f320,network,
+0044f450,network,"calls FindClose, FindFirstFileA, FindNextFileA"
+0044fdf0,helper,deleting destructor
+00450a70,helper,deleting destructor
+00450df0,dongle,
+00450e10,dongle,deleting destructor
+00450e40,hardware,deleting destructor
+00450e70,hardware,
+00450e90,network,
+00450f00,network,
+00450f20,library,
+00450f40,dead,
+00450f50,dead,
+00450f60,network,uses: System
+00450f90,library,
+00450fa0,dead,
+00450fb0,dead,
+00450fc0,network,uses: Timer
+00451000,library,
+00451010,network,uses: System Info
+004510d0,library,
+00451170,network,uses: System Info
+00451210,library,
+004512e0,developer,uses: Screen; Adapter
+004515c0,network,
+004515f0,developer,deleting destructor
+00451620,developer,
+00451640,developer,
+00451650,network,uses: Timer(CPU); Timer(GPU)
+004517d0,library,
+00451870,network,uses: Line Graph
+00451910,library,
+00451a70,network,uses: Timer Main
+00451b30,library,
+00451bd0,network,
+00451c70,library,
+00451d40,developer,uses: CPU(Now); %10.6f ms
+00453950,library,deleting destructor
+00453ca0,library,
+00453cb0,library,
+00453cc0,library,
+0045ae50,library,engine: puts the default render target back
+0045bd90,library,engine: deleting destructor
+0045c7c0,library,
+0045c7d0,library,passes on to 45c1b0 
+0045c800,library,passes on to 45c250 
+0045c870,library,
+00461f70,library,gives field +4 address
+00461fb0,dead,deleting destructor
+00488300,library,deleting destructor
+00488cc0,library,
+0049adf0,library,deleting destructor
+0049b320,library,
+004b8280,developer,deleting destructor
+004b8590,developer,deleting destructor
+004b8680,developer,deleting destructor
+004b8710,developer,
+004ba7a0,library,engine: frees the shaders of a device
+004ba820,library,engine: deleting destructor
+004bffe0,library,empty
+004bfff0,library,deleting destructor
+004c2010,test,
+004c2050,test,
+004c2080,test,
+004c2340,test,
+004c2410,dead,
+004c2430,test,
+004c2490,test,
+004c2560,test,
+004c25f0,test,
+004c2630,dead,
+004c2660,test,
+004c2680,test,
+004c2700,dead,
+004c2720,dead,
+004c2740,test,
+004c27b0,test,
+004c2820,test,
+004c2850,dead,
+004c2860,dead,
+004c2870,dead,
+004c2880,dead,
+004c2890,test,
+004c28a0,test,
+004c28b0,dead,
+004c28c0,test,
+004c28d0,test,
+004c28e0,test,
+004c28f0,dead,
+004c2900,test,
+004c2910,dead,
+004c2920,dead,
+004c2930,dead,
+004c2940,dead,
+004c2980,test,
+004c2a00,test,
+004c2b40,dead,
+004c2c20,test,
+004c2c90,test,
+004c2cb0,dead,
+004c2d80,test,
+004c2dd0,test,
+004c2de0,test,
+004c2df0,test,
+004c2e40,test,
+004c2f20,test,
+004c3010,test,
+004c3060,test,
+004c3150,test,
+004c3170,test,
+004c32d0,test,
+004c3330,test,
+004c3370,test,
+004c3470,test,
+004c34a0,test,
+004c34f0,test,
+004c3530,test,
+004c36a0,dead,
+004c36c0,test,
+004c36e0,dead,
+004c3700,test,
+004c3750,test,
+004c3770,test,
+004c37c0,test,
+004c37e0,test,
+004c3830,test,
+004c3850,test,
+004c38a0,test,
+004c38c0,test,
+004c3910,test,
+004c3930,test,
+004c3980,test,
+004c39a0,test,
+004c39c0,test,
+004c39e0,test,
+004c3a00,test,
+004c3a20,test,
+004c3a60,test,
+004c3a80,test,"calls GlobalAlloc, GlobalFree"
+004c3b70,dead,"calls GlobalAlloc, GlobalFree"
+004c3c20,test,"calls GlobalAlloc, GlobalFree"
+004c3d60,dead,
+004c3d80,test,
+004c3da0,dead,"calls GlobalAlloc, GlobalFree"
+004c3e50,dead,
+004c3e70,test,
+004c3e90,dead,
+004c3eb0,test,
+004c3ed0,test,
+004c3ef0,dead,
+004c3f10,test,
+004c3f30,dead,
+004c3fb0,dead,
+004c3fd0,dead,
+004c3ff0,test,
+004c4010,dead,
+004c4030,test,
+004c4050,test,
+004c4070,test,
+004c40d0,test,"calls GlobalAlloc, GlobalFree"
+004c4240,dead,"calls GlobalAlloc, GlobalFree"
+004c4400,dead,"calls GlobalAlloc, GlobalFree"
+004c45e0,dead,"calls GlobalAlloc, GlobalFree"
+004c4800,dead,
+004c4820,test,
+004c4840,test,
+004c4860,test,"calls GlobalAlloc, GlobalFree"
+004c48e0,dead,
+004c4900,dead,"calls GlobalAlloc, GlobalFree"
+004c4990,test,"calls GlobalAlloc, GlobalFree"
+004c4a20,test,
+004c4a40,test,
+004c4a60,test,
+004c4a80,dead,
+004c4aa0,test,
+004c4ac0,test,
+004c4ae0,test,"calls GlobalAlloc, GlobalFree"
+004c4ba0,test,"calls GlobalAlloc, GlobalFree"
+004c4c70,test,"calls GlobalAlloc, GlobalFree"
+004c4d40,dead,"calls GlobalAlloc, GlobalFree"
+004c4e80,dead,"calls GlobalAlloc, GlobalFree"
+004c4fc0,dead,
+004c50e0,dead,
+004c5200,dead,
+004c52d0,test,
+004c5390,test,
+004c5460,dead,
+004c5520,test,
+004c5540,test,
+004c5560,dead,
+004c5580,dead,
+004c55a0,test,
+004c55c0,dead,
+004c55e0,dead,
+004c5600,test,
+004c5620,dead,
+004c5640,test,
+004c5660,test,
+004c5680,test,
+004c56a0,test,
+004c56c0,test,
+004c56e0,dead,
+004c5700,dead,uses: 2.83 2017/11/07
+004c5720,dead,
+004c5740,test,
+004c5760,dead,
+004c5780,dead,
+004c57a0,dead,
+004c57c0,dead,
+004c57e0,dead,
+004c5800,dead,
+004c5820,test,
+004c5840,test,
+004c5860,dead,
+004c5890,dead,
+004c58b0,dead,
+004c58e0,dead,
+004c5900,test,
+004c5920,test,
+004c5930,test,
+004c5960,dead,
+004c5990,test,
+004c5a60,dead,
+004c5b30,test,
+004c5b60,test,
+004c5e90,test,uses: 2.83 2017/11/07
+004c5ea0,test,
+004c5eb0,dead,
+004c5ec0,dead,
+004c5ed0,test,
+004c5ef0,test,
+004c5f10,dead,
+004c5f20,test,
+004c5f40,dead,
+004c5f50,dead,
+004c5f70,dead,
+004c5f80,test,
+004c5fa0,test,
+004c5fc0,test,
+004c5fe0,dead,
+004c5ff0,test,
+004c6000,test,
+004c6020,dead,
+004c6030,test,
+004c6040,test,
+004c6060,test,
+004c6080,test,
+004c6090,test,
+004c60b0,dead,
+004c60d0,dead,
+004c60f0,dead,
+004c6100,dead,
+004c6120,test,
+004c6130,test,
+004c6150,test,
+004c6160,test,
+004c6180,test,
+004c6190,dead,
+004c6200,dead,
+004c6210,test,
+004c6220,dead,
+004c6230,dead,
+004c6240,dead,
+004c6250,dead,
+004c6260,dead,
+004c6280,test,
+004c62e0,dead,
+004c6340,dead,
+004c6360,test,
+004c6370,dead,
+004c6380,test,"calls EnterCriticalSection, LeaveCriticalSection"
+004c63d0,test,"calls GlobalAlloc, GlobalFree"
+004c6e70,dead,
+004c6ea0,test,
+004c6f00,test,calls GlobalFree
+004c7300,test,
+004c7320,test,"calls EnterCriticalSection, LeaveCriticalSection, Sleep"
+004c7400,test,"calls GlobalAlloc, GlobalFree, ReleaseMutex"
+004c7b00,test,"calls CloseHandle, ReleaseMutex, WaitForSingleObject"
+004c7c10,test,
+004c7c20,test,"calls ReleaseMutex, WaitForSingleObject"
+004c7cb0,test,"calls ReleaseMutex, WaitForSingleObject"
+004c7d40,test,"calls ReleaseMutex, WaitForSingleObject"
+004c7df0,test,
+004c7e10,test,
+004c7e30,test,"calls ReleaseMutex, WaitForSingleObject"
+004c7ec0,dead,"calls GlobalAlloc, GlobalFree, ReleaseMutex"
+004c7fc0,test,"calls ReleaseMutex, WaitForSingleObject"
+004c8050,dead,
+004c8070,test,"calls ReleaseMutex, WaitForSingleObject"
+004c8100,test,"calls ReleaseMutex, WaitForSingleObject"
+004c81e0,dead,"calls ReleaseMutex, WaitForSingleObject"
+004c82c0,dead,"calls GlobalAlloc, GlobalFree, ReleaseMutex"
+004c83d0,dead,"calls GlobalAlloc, GlobalFree, ReleaseMutex"
+004c84e0,test,"calls GlobalAlloc, GlobalFree, ReleaseMutex"
+004c85e0,test,
+004c8600,test,"calls ReleaseMutex, WaitForSingleObject"
+004c8690,test,
+004c86e0,test,"calls ReleaseMutex, WaitForSingleObject"
+004c8770,dead,"calls ReleaseMutex, WaitForSingleObject"
+004c8800,dead,"calls ReleaseMutex, WaitForSingleObject"
+004c88d0,test,"calls ReleaseMutex, WaitForSingleObject"
+004c8960,test,
+004c89d0,test,uses: nesys_games; \\.\pipe\
+004c8c00,test,"calls FormatMessageA, GetLastError"
+004c9480,test,
+004c9500,test,
+004c9540,dead,calls CreateMutexA
+004c9590,dead,"calls CloseHandle, WaitForSingleObject"
+004c95c0,dead,"calls ReleaseMutex, WaitForSingleObject"
+004c9620,dead,"calls ReleaseMutex, WaitForSingleObject"
+004c9680,dead,"calls ReleaseMutex, WaitForSingleObject"
+004c96e0,dead,"calls ReleaseMutex, WaitForSingleObject"
+004c97c0,dead,"calls ReleaseMutex, WaitForSingleObject"
+004c9860,dead,
+004c9880,dead,
+004c9890,dead,"calls CryptCreateHash, CryptDeriveKey, CryptHashData"
+004c9920,dead,"calls CryptDestroyHash, CryptDestroyKey"
+004c9960,dead,"calls CryptEncrypt, GetLastError"
+004c99b0,dead,"calls CryptDecrypt, GetLastError"
+004c9a00,dead,"calls CloseHandle, WaitForSingleObject"
+004c9a40,dead,
+004c9a50,dead,
+004c9a60,dead,
+004c9a70,dead,
+004c9a80,dead,
+004c9ab0,test,"calls CertCloseStore, CertFindCertificateInStore, CertFreeCertificateContext"
+004c9c60,test,"calls CertCloseStore, CertFindCertificateInStore, CertFreeCertificateContext"
+004c9de0,dead,"calls ReleaseMutex, WaitForSingleObject"
+004c9ed0,dead,"calls ReleaseMutex, WaitForSingleObject"
+004c9fc0,dead,"calls CloseHandle, CryptDestroyHash, CryptDestroyKey"
+004ca040,dead,
+004ca070,dead,"calls CloseHandle, CreateFileA, CryptDecrypt"
+004ca2e0,dead,"calls CloseHandle, WaitForSingleObject"
+004ca320,dead,
+004ca350,dead,"calls CloseHandle, WaitForSingleObject"
+004ca380,dead,"calls CloseHandle, GetLastError, ReleaseMutex"
+004ca580,dead,
+004ca5a0,dead,calls GetLastError
+004ca5f0,dead,uses: Microsoft Enhanced Cryptographic Pro
+004ca710,test,calls InitializeCriticalSection
+004ca720,test,
+004ca750,test,
+004ca780,test,
+004ca790,test,"calls CloseHandle, GlobalFree, SetEvent"
+004ca8e0,dead,
+004ca960,test,
+004ca980,test,
+004ca9a0,test,
+004ca9c0,test,"calls EnterCriticalSection, GetLastError, GetOverlappedResult"
+004cae60,test,"calls CloseHandle, CreateEventA, EnterCriticalSection"
+004cb0e0,test,"calls CloseHandle, ConnectNamedPipe, CreateEventA"
+004cb320,test,"calls DisconnectNamedPipe, GetCurrentThreadId, Sleep"
+004cb400,test,
+004cb490,test,
+004cb500,test,"calls CreateEventA, CreateFileA, CreateNamedPipeA"
+004cb710,test,"calls GlobalAlloc, InitializeCriticalSection"
+004cb770,test,"calls DeleteCriticalSection, GlobalFree"
+004cb7d0,dead,
+004cb7f0,test,
+004cb810,dead,"calls EnterCriticalSection, GlobalFree, LeaveCriticalSection"
+004cb880,test,"calls EnterCriticalSection, GlobalFree, LeaveCriticalSection"
+004cb8e0,dead,
+004cb8f0,test,"calls EnterCriticalSection, GlobalAlloc, LeaveCriticalSection"
+004cb980,dead,"calls EnterCriticalSection, GlobalAlloc, LeaveCriticalSection"
+004cba10,test,
+004cc100,test,uses: noname
+004cc1d0,test,
+004cc1e0,test,
+004cc1f0,test,
+004cc200,test,
+004cc210,test,
+004ee7f0,library,deleting destructor
+0052fb80,network,deleting destructor
+0052fbb0,network,deleting destructor
+0052fbd0,network,
+0052fc80,network,deleting destructor
+0052fcb0,network,deleting destructor
+0052fff0,library,deleting destructor
+00530020,network,
+005300b0,network,deleting destructor
+00530160,network,passes on to 509bc0 
+00530220,network,deleting destructor
+00530260,network,
+00530290,network,
+00530490,network,deleting destructor
+005304c0,network,
+005305a0,network,
+00530760,network,deleting destructor
+00546ad0,library,
+00546c10,library,deleting destructor
+00546cc0,library,
+00546d00,library,deleting destructor
+00547040,library,
+005470a0,library,deleting destructor
+00547420,network,
+005474a0,network,deleting destructor
+00547650,library,
+00547680,library,gives field +0x18 address
+00547690,library,deleting destructor
+00547770,library,passes on to 505bfc 
+005478b0,network,
+00547900,network,deleting destructor
+005484e0,library,deleting destructor
+00548680,server,deleting destructor
+00548770,library,deleting destructor
+005487c0,network,deleting destructor
+005488c0,library,deleting destructor
+00548940,network,
+00548960,library,passes on to 505bfc 
+00548b80,network,deleting destructor
+00549630,network,deleting destructor
+0054b850,network,
+0054b920,network,deleting destructor
+0054c460,network,
+0054c470,network,
+0054c5c0,network,deleting destructor
+0054e020,hardware,"calls GetLastError, WideCharToMultiByte"
+0054e13c,hardware,calls DirectInput8Create
+0054e150,dongle,
+0054e190,hardware,calls WriteFile
+0054e1d0,dongle,"calls CryptDecrypt, CryptDestroyKey, CryptImportKey"
+0054e3a0,dongle,"calls CreateFileA, CryptExportKey, GetProcessHeap"
+0054e4b0,hardware,uses: Microsoft Base Cryptographic Provide; TypeXAppCrypt2
+0054e500,hardware,uses: Microsoft Base Cryptographic Provide; TypeXAppCrypt2
+0054e570,hardware,"calls CryptGenKey, CryptReleaseContext"
+0054e5e0,dongle,
+0054e620,dead,
+0054e6e0,dead,
+0054e770,dead,"calls OutputDebugStringA, wvsprintfA"
+0054e7c0,dead,calls GetTickCount
+0054ef70,hardware,
+0054efb0,hardware,
+0054f090,hardware,
+0054f0a0,hardware,"calls GetProcessHeap, HeapFree"
+0054f0e0,hardware,"calls GetProcessHeap, HeapAlloc"
+0054f130,hardware,
+0054f1f0,hardware,
+0054f250,hardware,"calls OutputDebugStringA, wvsprintfA"
+0054f2a0,hardware,"calls CloseHandle, CreateFileA, GetFileSize"
+0054f3b0,hardware,
+0054fa40,hardware,"calls CloseHandle, CreateFileA, GetFileSize"
+0054fb00,dead,"calls CloseHandle, GetProcessHeap, HeapAlloc"
+0054fbe0,hardware,
+0054fc00,hardware,
+0054fc20,hardware,
+0054fc40,hardware,"calls OutputDebugStringA, wvsprintfA"
+0054fc90,hardware,"calls CloseHandle, GetExitCodeThread, ResumeThread"
+0054fd70,hardware,uses: 6CHAMP4         VER 1.10
+00550dd0,dead,"calls GetTickCount, Sleep"
+00551140,hardware,calls SetThreadPriority
+00551230,hardware,
+00551260,hardware,
+005512f0,hardware,
+00551320,hardware,
+00551350,hardware,
+00551360,hardware,
+005513c0,hardware,
+00551440,hardware,
+005514c0,hardware,
+005514e0,hardware,
+00551500,hardware,
+00551520,hardware,calls ordinal
+00551570,hardware,calls ordinal
+005515c0,hardware,calls WaitForSingleObject
+00551600,hardware,"calls EnterCriticalSection, LeaveCriticalSection"
+00551640,hardware,calls WaitForSingleObject
+00551680,hardware,calls InitializeCriticalSection
+00551830,hardware,"calls OutputDebugStringA, wvsprintfA"
+00551880,hardware,
+00551b40,hardware,uses: VER 1.00; TAITO
+00551c50,dead,uses: VER 1.00; TAITO
+00551d20,dead,uses: TAITO; 6CH AMP4
+00552300,hardware,"calls CloseHandle, GetExitCodeThread, ResumeThread"
+005523f0,hardware,calls SetThreadPriority
+005524a0,hardware,
+005524e0,hardware,"calls EnterCriticalSection, LeaveCriticalSection, SetEvent"
+00552540,hardware,"calls EnterCriticalSection, LeaveCriticalSection, SetEvent"
+005526b0,hardware,
+005526e0,hardware,"calls EnterCriticalSection, LeaveCriticalSection"
+00552730,hardware,"calls EnterCriticalSection, LeaveCriticalSection, SetEvent"
+005528a0,hardware,"calls CloseHandle, GetExitCodeThread, ResumeThread"
+00552ad0,hardware,"calls CreateEventA, SetThreadPriority, ordinal"
+00552f20,hardware,calls DeleteCriticalSection
+00552f60,hardware,uses: IN_ADAU1701 : ERROR
+00552f70,hardware,uses: R5F21324C   : ERROR
+00552f80,hardware,uses: FT232R      : ERROR
+00552f90,hardware,uses: IN_ADAU1701  : UpdateStatus : %d
+00553120,hardware,uses: R5F21324C : UpdateStatus : %d
+005532b0,hardware,uses: FT232R    : UpdateStatus : %d
+00553410,hardware,uses: data/6CHAMP4/CPU.MOT; data/6CHAMP4/IN_DSP.BIN
+00553aa0,hardware,
+00553ac0,hardware,
+00553ae0,hardware,
+00553b00,hardware,
+00553bc0,hardware,
+00553c50,hardware,"calls OutputDebugStringA, wvsprintfA"
+00553ca0,hardware,uses: HPAMP           VER 1.00; 6CHAMP4         VER 2.00
+00553d00,dead,uses: HPAMP           VER 1.00; 6CHAMP4         VER 2.00
+00555240,network,"calls CloseHandle, GetExitCodeThread, ResumeThread"
+00555310,network,calls SetThreadPriority
+005553f0,network,
+00555420,network,
+005554c0,network,
+00555500,network,"calls Sleep, WSAGetLastError, inet_addr"
+00555620,network,"calls WSAGetLastError, inet_ntoa, recvfrom"
+00555710,network,"calls closesocket, recv, shutdown"
+005557b0,network,
+005557e0,network,calls WSACleanup
+00555820,network,calls WSAStartup
+00555890,network,calls WSACloseEvent
+00555940,network,calls WSACloseEvent
+00555b80,network,"calls WSACreateEvent, WSAEventSelect, WSAGetLastError"
+00555d10,network,"calls CloseHandle, WaitForSingleObject"
+00555d70,network,
+00555e20,network,"calls Sleep, WSAEnumNetworkEvents, WSAGetLastError"
+005564d0,network,"calls GetLastError, WSACreateEvent, WSAEventSelect"
+005566f0,network,
+00556890,network,
+005568a0,network,
+005569a0,network,
+005569b0,network,
+005569c0,network,"calls GetProcessHeap, HeapAlloc, HeapFree"
+00556b90,network,uses: %02X%02X%02X%02X%02X%02X
+00556d80,network,uses: %02X%02X%02X%02X%02X%02X
+00556f00,network,"calls GetProcessHeap, HeapAlloc, HeapFree"
+00557040,network,calls inet_ntoa
+00557070,network,calls inet_addr
+005570a0,network,"calls GetProcessHeap, HeapAlloc, HeapFree"
+00557220,network,uses: 0123456789abcdef; 456789abcdef
+005573e0,network,"calls GetProcessHeap, HeapFree"
+00557470,network,"calls GetProcessHeap, HeapAlloc, HeapFree"
+00557620,network,"calls GetProcessHeap, HeapAlloc"
+00557700,network,calls WinHttpCloseHandle
+00557770,network,"calls GetProcessHeap, HeapFree"
+00557830,network,
+00557b00,network,calls GetTickCount
+00557b90,network,
+00557c50,network,uses: %s_0x%08X
+00557ce0,network,"calls GetProcessHeap, HeapAlloc"
+00557e00,network,uses: -----%.8u
+00557e50,network,uses: WinHttpCrackUrl()
+005581f0,network,uses: WinHttpOpen(); WinHttpSetTimeouts()
+00558be0,network,calls WideCharToMultiByte
+00558f20,network,uses: &%s=%s
+00559590,network,uses: WinHttpReceiveResponse(); WinHttpQueryHeaders()
+00559e20,network,"calls CryptDestroyHash, CryptDestroyKey, CryptReleaseContext"
+00559e90,network,
+00559eb0,network,
+00559f00,network,"calls CryptDecrypt, GetLastError"
+00559f60,network,uses: Microsoft Enhanced Cryptographic Pro
+0055a060,network,
+0055a090,network,
+0055a110,network,
+0055a190,network,
+0055a1d0,network,"calls HeapDestroy, HeapFree"
+0055a230,network,
+0055a260,network,
+0055a2e0,network,
+0055a300,network,"calls HeapAlloc, HeapCreate"
+0055a420,network,
+0055a460,network,"calls GetProcessHeap, GetTickCount, HeapAlloc"
+0055a5d0,network,calls GetTickCount
+0055a5f0,network,calls GetTickCount
+0055a670,network,calls GetTickCount
+0055a6e0,network,
+0055a720,network,"calls GetProcessHeap, HeapFree"
+0055a740,network,
+0055a790,network,
+0055a950,network,
+0055a9d0,network,
+0055aa30,network,
+0055ac10,network,
+0055ac60,network,
+0055add0,network,
+0055ae00,network,
+0055af20,network,
+0055b010,network,
+0055b110,network,
+0055b210,network,
+0055b350,network,
+0055b450,network,
+0055b590,network,
+0055b6d0,network,
+0055b7e0,network,
+0055b8f0,network,
+0055ba30,network,
+0055bb50,network,
+0055bc40,network,
+0055bd20,network,
+0055be10,network,
+0055bef0,network,
+0055bf60,network,
+0055bfe0,network,
+0055c050,network,
+0055c130,network,
+0055c1b0,network,
+0055c230,network,
+0055c2b0,network,
+0055c320,network,
+0055c3c0,network,uses: 0.0.0.0
+0055c490,network,"calls GetProcessHeap, HeapFree"
+0055c4b0,network,
+0055c9a0,network,
+0055cd80,network,
+0055d250,network,
+0055d570,network,
+0055d5c0,network,"calls GetProcessHeap, HeapAlloc"
+0055d680,network,
+0055d770,network,
+0055d890,network,"calls GetProcessHeap, HeapAlloc"
+0055d970,network,"calls GetProcessHeap, HeapAlloc"
+0055da60,network,"calls GetProcessHeap, HeapAlloc"
+0055db70,network,"calls GetProcessHeap, HeapAlloc"
+0055dc60,network,"calls GetProcessHeap, HeapAlloc"
+0055dd50,network,"calls GetProcessHeap, HeapAlloc"
+0055de40,network,"calls GetProcessHeap, HeapAlloc"
+0055df30,network,"calls GetProcessHeap, HeapAlloc"
+0055e020,network,"calls GetProcessHeap, HeapAlloc"
+0055e110,network,"calls GetProcessHeap, HeapAlloc"
+0055e200,network,"calls GetProcessHeap, HeapAlloc"
+0055e2e0,network,"calls GetProcessHeap, HeapAlloc"
+0055e3c0,network,"calls GetProcessHeap, HeapAlloc"
+0055e4a0,network,"calls GetProcessHeap, HeapAlloc"
+0055e580,network,"calls GetProcessHeap, HeapAlloc"
+0055e650,network,"calls GetProcessHeap, HeapAlloc"
+0055e720,network,"calls GetProcessHeap, HeapAlloc"
+0055e7f0,network,"calls GetProcessHeap, HeapAlloc"
+0055e8c0,network,"calls GetProcessHeap, HeapAlloc"
+0055e990,network,"calls GetProcessHeap, HeapAlloc"
+0055ea60,network,"calls GetProcessHeap, HeapAlloc"
+0055eb30,network,"calls GetProcessHeap, HeapAlloc"
+0055ec00,network,"calls GetProcessHeap, HeapAlloc"
+0055ecd0,network,
+0055ecf0,network,
+0055edb0,network,
+0055ee10,network,
+0055eea0,network,
+0055eed0,network,
+0055ef90,network,
+0055f1d0,network,
+0055f200,network,
+0055f240,network,
+0055f270,network,
+0055f2a0,network,
+0055f2d0,network,
+0055f340,network,
+0055f3f0,network,
+0055f450,network,
+0055f4e0,network,
+0055f520,network,
+0055f7b0,network,
+0055f890,network,calls Sleep
+0055faa0,network,
+0055fab0,network,
+0055fac0,network,
+0055fad0,network,
+0055fae0,network,
+0055faf0,network,
+0055fb00,network,
+0055fb10,network,
+0055fb30,network,
+0055fb40,network,
+0055fb60,network,
+0055fb80,network,
+0055fb90,network,
+0055fba0,network,
+0055fbc0,network,
+0055fbe0,network,
+0055fc10,network,
+0055fc30,network,
+0055fc50,network,
+0055fc60,network,
+0055fc90,network,
+0055fcd0,network,calls GetTickCount
+0055fd20,network,
+0055fd70,network,
+0055fdc0,network,
+0055fe10,network,
+0055fec0,network,calls GetTickCount
+0055ff60,network,
+0055ffc0,network,
+00560020,network,
+005603a0,network,
+005604d0,network,
+005605b0,network,
+00560620,network,
+00560700,network,
+00560750,network,
+00560790,network,
+00560810,network,
+00560870,network,
+005609a0,network,
+00560a20,network,
+00560a70,network,calls GetTickCount
+00560b50,network,calls GetTickCount
+00560bb0,network,
+00560c10,network,
+00560c80,network,
+00560cc0,network,
+00560d10,network,
+00560d90,network,
+00560de0,network,
+00560e50,network,
+00560ef0,network,
+00560f90,network,
+00561080,network,
+005610e0,network,
+00561170,network,
+00561200,network,
+00561280,network,"calls CloseHandle, WaitForSingleObject"
+005612c0,network,
+00561350,network,uses: 0.0.0.0
+005613f0,network,calls GetTickCount
+005615a0,network,
+00561640,network,
+005616c0,network,
+00561910,network,
+00561a70,network,
+00561b10,network,
+00561bb0,network,
+00561c50,network,
+00561cf0,network,
+00561d70,network,
+00561db0,network,
+00561e20,network,
+00561ec0,network,
+00561f90,network,
+00562000,network,
+005620a0,network,
+00562110,network,
+00562140,network,
+005621d0,network,
+00562220,network,
+00562350,network,
+005623e0,network,
+00562510,network,
+005625c0,network,
+005626f0,network,
+00562790,network,
+00562aa0,network,
+00562b40,network,
+00562bd0,network,
+00562c80,network,
+00562db0,network,
+00562dd0,network,
+00562e60,network,
+00562ec0,network,
+00562f70,network,
+00562ff0,network,
+005630e0,network,
+00563520,network,
+005635d0,network,calls GetTickCount
+00563970,network,
+00563ac0,network,
+00563bb0,network,
+00563d10,network,
+00563d60,network,"calls GetTickCount, Sleep"
+00564c00,network,
+00564c20,network,
+00564c90,network,
+00564cd0,network,"calls GetProcessHeap, HeapAlloc, HeapFree"
+00564e10,network,"calls GetProcessHeap, HeapAlloc, HeapFree"
+00564f50,network,"calls GetProcessHeap, HeapAlloc, HeapFree"
+005650a0,network,"calls GetProcessHeap, HeapAlloc, HeapFree"
+005651f0,network,"calls GetProcessHeap, HeapAlloc, HeapFree"
+00565330,network,calls Sleep
+005654b0,network,
+00565560,network,
+005655e0,network,
+00565760,network,uses: 0.0.0.0; 169.254.
+00565930,dead,uses: 169.254.
+00565990,dead,uses: 169.254.
+00565ec0,network,
+00566010,network,
+00566150,network,
+00566220,network,
+005662f0,network,uses: 0.0.0.0
+005665a0,network,
+005667b0,network,"calls CloseHandle, WaitForSingleObject"
+00566880,network,
+005668b0,network,
+00566990,network,uses: 0.0.0.0
+005688e0,helper,hook of an item picture: deletes itself
+00568920,helper,"hook of an item picture, empty"
+00568930,helper,"hook of an item picture, empty"
+00568940,helper,hook of an item picture: constructor
+00568c20,test,
+00568c40,test,
+00568c70,test,
+00568c90,test,
+00568db0,test,
+00568e60,test,
+005692a0,test,
+00569320,test,
+00569530,test,
+00569550,test,
+00569680,dead,
+00569720,dead,
+00569750,dead,
+00569770,dead,uses: MYSELF
+00569ad0,test,
+00569b00,test,
+00569b60,test,uses: ---- ---- ---- ----
+00569be0,test,
+00569c30,test,
+00569c60,test,
+00569ca0,test,uses: ---- ---- ---- ----; ???? ???? ???? ????
+0056a140,test,
+0056a190,test,
+0056a370,test,
+0056a3b0,test,
+0056a3c0,test,
+0056a3d0,test,
+0056a470,test,
+0056a4c0,test,
+0056a4f0,test,
+0056a510,test,uses: 00/00/00; SystemBiosDate
+0056a760,test,
+0056a7e0,test,
+0056a9a0,test,
+0056a9e0,test,
+0056aa10,test,
+0056aa40,test,
+0056aa60,test,
+0056aaf0,test,
+0056ab50,test,calls OutputDebugStringA
+0056abe0,test,
+0056ac20,test,
+0056ad60,test,
+0056ae80,test,
+0056b050,test,
+0056b0c0,test,
+0056b230,test,
+0056b290,test,
+0056b440,test,
+0056b8e0,test,
+0056b940,test,
+0056ba60,test,
+0056bb20,test,
+0056bb40,test,uses: %s / %d [%s]
+0056c430,test,uses: MYSELF
+0056c7a0,test,calls GetTickCount
+0056c820,test,
+0056cbf0,test,
+0056cc10,test,deleting destructor
+0056d730,test,
+0056d7d0,test,
+0056d8d0,test,
+0056d8f0,test,
+0056d910,test,
+0056d930,test,
+0056d9b0,test,
+0056dac0,test,
+0056db30,test,
+0056dbe0,test,
+0056dee0,test,
+0056df10,test,
+0056e030,test,
+0056e050,test,
+0056e1f0,test,deleting destructor
+0056e480,test,
+0056e550,dead,
+0056e610,dead,
+0056e660,dead,
+0056e680,dead,
+0056e6f0,dead,
+0056e870,dead,
+0056e950,test,
+0056ea20,test,
+0056eb30,test,
+0056efe0,test,
+0056f020,test,
+0056f270,test,
+0056f2c0,test,
+0056f2e0,test,
+0056f920,test,
+0056fcd0,test,
+0056fcf0,test,
+0056fd10,test,uses: GROOVE COASTER; RHYTHMVADERS
+00570060,test,
+00570290,test,
+005702c0,test,
+005704f0,test,
+00570520,test,
+00570640,test,
+005707c0,test,uses: 
+00570e80,test,
+00570ef0,test,
+00570f10,test,
+005711f0,test,
+00571640,dead,
+00571660,dead,
+005716a0,dead,
+005716c0,test,
+005716e0,test,uses: %04d/%02d/%02d %02d:%02d
+00571950,test,
+00571970,test,
+00571c40,dead,
+00571d30,dead,
+00571de0,dead,
+00571e00,dead,
+00572110,dead,
+00572130,test,
+00572200,test,
+005722a0,test,
+005722c0,test,
+005725a0,test,
+005725c0,test,
+00572790,test,
+005727b0,test,uses: %04d/%02d/%02d %02d:%02d
+005729a0,test,
+005729c0,test,
+00572c90,test,
+00572cb0,test,
+00572ed0,test,
+00573150,test,
+00573190,test,
+005732c0,test,
+00573360,test,
+00573380,test,
+00573510,test,
+00573850,test,
+00573880,test,
+005738b0,test,
+005738e0,test,
+005738f0,test,
+00573970,test,
+00573990,test,
+005739f0,test,
+00573aa0,test,
+00573b30,test,
+00573b50,test,
+00573b90,test,
+00573bd0,test,
+00573c00,test,
+00573c30,test,
+00573c50,test,
+00573c60,test,uses: %s %02d %04d %02d:%02d:%02d
+00573ea0,test,uses: 18:12:31; Nov  9 2020
+00574630,test,
+00574700,test,deleting destructor
+00574870,test,
+00574890,test,
+00574950,test,
+00574970,test,
+005749f0,test,
+00574a10,test,
+00574af0,test,
+00574b10,test,
+00574b50,test,
+00574b70,test,
+00574bf0,test,
+00574c50,test,
+00574c80,test,
+00574d20,test,
+00574d40,test,
+00574dc0,test,
+00574e20,test,
+00574ed0,test,
+00574f00,test,
+00574f30,test,
+00574f80,test,
+00574fd0,test,
+00575040,test,
+00575070,test,
+005750b0,test,
+00575360,test,
+00575400,test,
+00575430,test,
+00575490,test,
+005754a0,test,
+00575520,test,
+00575570,test,
+00575600,test,
+005756b0,test,
+00575700,test,
+00575840,test,
+00575a60,test,
+00575f40,test,
+00576010,test,
+005760e0,test,calls GetLocalTime
+00576200,test,
+00576300,test,
+00576330,test,
+00576370,test,uses: [CATEGORY_START]
+00576470,test,uses: data/TestModeLaungage/Laungage_jpn_s; data/TestModeLaungage/Laungage_eng_s
+00576650,hardware,
+00576660,hardware,
+00576680,hardware,
+005766c0,hardware,
+00576700,hardware,
+00576810,hardware,
+00576900,hardware,
+00576920,hardware,
+00576940,hardware,
+00576a00,hardware,
+00576a30,hardware,
+00576a70,hardware,
+00576a90,hardware,
+00576b60,hardware,
+00576b80,hardware,
+00576ba0,hardware,
+00576bc0,hardware,
+00576c10,hardware,
+00576c20,hardware,
+00576c80,hardware,
+00576e50,hardware,
+00577180,hardware,
+005771d0,hardware,
+00578ad0,dead,
+00578b10,dead,
+00578b30,dead,
+00578b70,dead,
+00578c30,dead,
+00578c90,dead,
+00578d10,dead,
+00578d50,dead,
+00578db0,dead,
+00578e50,dead,
+00578e70,dead,
+00578f60,dead,
+00578fc0,dead,
+00579020,dead,
+005790f0,dead,
+00579150,dead,
+00579190,dead,
+00579e60,dead,
+00579ea0,dead,calls timeEndPeriod
+00579ec0,shell,the processor's clock
+00579f20,shell,"the time since a start, in ms"
+00579fc0,shell,constructor of the stopwatch
+00579fe0,shell,"constructor of the stopwatch, starts it"
+0057a330,shell,starts a stopwatch for developers
+0057a350,shell,stops a stopwatch for developers
+0057a3a0,shell,reads a stopwatch for developers
+0057a3f0,shell,a stopwatch for developers
+0057a430,shell,a stopwatch for developers
+0057a460,shell,averages of the stopwatches
+0057a580,shell,averages of the stopwatches
+0057a750,shell,stopwatch around the song
+0057a7e0,dead,"calls CloseHandle, TerminateThread"
+0057a820,dead,"calls EnterCriticalSection, LeaveCriticalSection, ResetEvent"
+0057a8c0,dead,"calls ResetEvent, WaitForSingleObject"
+0057a940,dead,"calls CreateEventA, CreateThread"
+0057a990,dead,
+0057b410,network,calls mixerSetControlDetails
+0057b450,network,
+0057b460,network,
+0057b470,network,"calls mixerGetControlDetailsA, mixerGetLineControlsA"
+0057b630,network,"calls mixerGetDevCapsA, mixerGetLineInfoA"
+0057b8d0,network,"calls mixerClose, mixerGetNumDevs, mixerOpen"
+0057bac0,network,"calls mixerClose, mixerOpen"
+0057bbe0,dead,
+0057bc00,dead,
+0057bc20,dead,
+0057bcd0,network,uses: 0123456789abcdef; 456789abcdef
+0057bdd0,network,
+0057be90,network,uses: Microsoft Enhanced Cryptographic Pro
+0057c080,network,calls HeapAlloc
+0057c230,network,
+0057c340,network,
+0057c390,network,calls HeapFree
+0057c430,network,
+0057c480,network,uses: NND_NG; NND_OK
+0057c910,network,calls HeapAlloc
+0057d1a0,network,
+0057d260,network,
+0057d2d0,network,calls HeapFree
+0057d4b0,network,
+0057d5d0,network,uses: NND_NG; NND_OK
+0057e2d0,network,
+0057e310,network,calls HeapAlloc
+0057e440,network,calls HeapAlloc
+0057e550,network,calls HeapAlloc
+0057e650,network,calls HeapAlloc
+0057e7d0,network,calls HeapAlloc
+0057ecb0,network,
+0057ed40,network,
+0057ed90,network,
+0057ee00,network,
+0057eef0,network,
+0057f110,network,
+0057f220,network,calls HeapAlloc
+0057f2e0,network,calls HeapAlloc
+0057f3a0,network,calls HeapAlloc
+0057f460,network,calls HeapAlloc
+0057f520,network,calls HeapAlloc
+0057f5e0,network,calls HeapAlloc
+0057f6a0,network,calls HeapAlloc
+0057f760,network,calls HeapAlloc
+0057f820,network,calls HeapAlloc
+0057f8e0,network,calls HeapAlloc
+0057f9a0,network,
+0057fa30,network,calls HeapFree
+0057ff10,network,
+00580160,network,uses: NND_NG; NND_OK
+00580176,network,uses: NND_NG; NND_OK
+005856b0,network,calls Sleep
+005856be,network,calls Sleep
+005857c0,network,
+00585810,network,
+00585850,network,calls HeapAlloc
+00585a70,network,calls HeapAlloc
+00585b30,network,calls HeapFree
+00585bf0,network,
+00585d10,network,uses: NND_NG; NND_OK
+005866d0,network,"calls HeapAlloc, HeapFree"
+00586880,network,"calls HeapAlloc, HeapFree"
+00586a00,network,"calls HeapAlloc, HeapFree"
+00586b80,network,"calls HeapAlloc, HeapFree"
+00586dc0,network,
+00586e10,network,
+00586e40,network,
+00586e70,network,
+00586f50,network,
+00586fa0,network,calls HeapAlloc
+00587050,network,calls HeapFree
+00587210,network,
+005872c0,network,uses: NND_NG; NND_OK
+00588690,network,
+005886b0,network,
+00588730,network,
+00588780,network,
+005887b0,network,
+00588820,network,uses: INCOME_STAGE_GAME_START; SetGameStatusAsync() %s
+00589390,network,
+005893e0,network,calls GetTickCount
+00589470,network,
+0058c170,network,
+0058c1f0,network,calls HeapFree
+0058c240,network,calls HeapAlloc
+0058c320,network,
+0058c370,network,
+0058c3c0,network,
+0058c480,network,
+0058c520,network,
+0058c5f0,network,
+0058c650,network,
+0058c670,network,
+0058c6a0,network,
+0058c700,network,uses: 0.0.0.0; 000000000000
+0058c980,network,
+0058c9d0,network,
+0058ca60,network,
+0058cb20,network,
+0058cb80,network,
+0058cbe0,network,
+0058cc50,network,
+0058cd30,network,
+0058cd70,network,
+0058cec0,network,
+0058cee0,network,calls GetTickCount
+0058cf70,network,uses: card_id; relay_addr
+0058d070,network,"calls AdjustTokenPrivileges, CloseHandle, GetCurrentProcess"
+0058d110,network,
+0058d3e0,network,
+0058d560,network,
+0058d680,network,
+0058d700,network,
+0058d780,network,
+0058d7d0,network,calls Sleep
+0058d850,network,calls Sleep
+0058d8f0,network,calls Sleep
+0058d970,network,calls Sleep
+0058da20,network,uses: dummy
+0058dca0,network,"calls CloseHandle, CreateFileA, GetProcessHeap"
+0058e1d0,network,
+0058e240,network,
+0058e270,network,calls HeapAlloc
+0058e4d0,network,uses: %04d-%02d-%02d; https://nesys.taito.co.jp:443/servic
+0058e8a0,network,uses: https://nesys.taito.co.jp:443/servic
+0058eb00,network,
+0058ec20,network,calls GetLastError
+0058edc0,network,
+0058eee0,network,calls GetLastError
+0058f090,network,
+0058f1b0,network,calls GetLastError
+0058f350,network,calls HeapFree
+0058f3c0,network,
+0058f410,network,
+0058f430,network,
+0058f4a0,network,uses: tenpo_id; current_step
+0058f890,network,uses: regular; param
+0058faf0,network,
+0058fe10,network,
+00590b60,network,
+00590c80,network,uses: event; telop
+005913b0,network,
+005917b0,network,calls GetTickCount
+00591bd0,network,"calls CloseHandle, CoUninitialize, WaitForSingleObject"
+00591d40,network,"calls CoInitializeEx, GetLastError"
+00591f80,network,calls GetLastError
+00592370,network,calls GetLastError
+005926d0,network,calls GetLastError
+005929b0,network,calls GetLastError
+00592c40,network,calls GetLastError
+00592ed0,network,calls GetLastError
+00593160,network,calls GetLastError
+005933e0,network,calls GetLastError
+00593660,network,calls GetLastError
+005938e0,network,calls GetLastError
+00593b70,network,calls GetLastError
+00593df0,network,calls GetLastError
+00594150,network,calls GetLastError
+005944b0,network,calls GetLastError
+00594810,network,calls GetLastError
+00594b60,network,calls GetLastError
+00594ec0,network,calls GetLastError
+00595210,network,calls GetLastError
+00595570,network,calls GetLastError
+005958c0,network,calls GetLastError
+00595c10,network,calls GetLastError
+00595f70,network,calls GetLastError
+005962c0,network,calls GetLastError
+00596610,network,calls GetLastError
+00596950,network,calls GetLastError
+00596d30,network,calls GetLastError
+005970b0,network,calls GetLastError
+00597340,network,calls GetLastError
+005975e0,network,calls GetLastError
+00597870,network,calls GetLastError
+00597b00,network,calls GetLastError
+00597d90,network,calls GetLastError
+00598020,network,calls GetLastError
+005982b0,network,calls GetLastError
+00598540,network,calls GetLastError
+005987e0,network,calls GetLastError
+00598a80,network,calls GetLastError
+00598d10,network,calls GetLastError
+00598fa0,network,calls GetLastError
+00599240,network,calls GetLastError
+005994e0,network,calls GetLastError
+00599780,network,calls GetLastError
+00599a20,network,calls GetLastError
+00599cc0,network,calls GetLastError
+00599f60,network,calls GetLastError
+0059a200,network,calls GetLastError
+0059a4a0,network,calls GetLastError
+0059a740,network,calls GetLastError
+0059a9e0,network,calls GetLastError
+0059ac80,network,calls GetLastError
+0059af20,network,calls GetLastError
+0059b1c0,network,calls GetLastError
+0059b460,network,calls GetLastError
+0059b700,network,calls GetLastError
+0059b9a0,network,calls GetLastError
+0059bc40,network,calls GetLastError
+0059bee0,network,calls GetLastError
+0059c180,network,calls GetLastError
+0059c420,network,calls GetLastError
+0059c6d0,network,calls GetLastError
+0059c970,network,calls GetLastError
+0059cd00,network,calls GetLastError
+0059cee0,network,calls GetLastError
+0059d0c0,network,calls GetLastError
+0059d340,network,calls GetLastError
+0059d5c0,network,calls GetLastError
+0059d840,network,uses: NETWORK; %04d/%02d/%02d %02d:%02d:%02d tenpo_
+0059dd60,network,
+0059dd80,network,
+0059e090,network,
+0059e0c0,network,uses: \\.\pipe\nesys_games; NesysService.exe -app
+0059e640,network,"calls GetLastError, GetProcessHeap, ResumeThread"
+0059e6f0,network,
+0059e730,network,
+0059ea40,network,
+0059eee0,network,calls HeapAlloc
+0059f160,network,calls HeapAlloc
+0059f3d0,network,calls HeapAlloc
+0059f640,network,"calls HeapAlloc, HeapFree"
+0059f8d0,network,
+0059f950,network,
+0059fa60,network,
+0059fb70,network,
+0059fcf0,network,calls HeapAlloc
+0059fda0,network,calls HeapAlloc
+0059fe40,network,calls HeapAlloc
+0059fef0,network,
+0059ff90,network,calls HeapFree
+005a0180,network,
+005a0330,network,uses: NND_NG; NND_OK
+005a31b0,network,sets a field
+005a31f0,network,
+005a3220,network,
+005a32b0,network,calls Sleep
+005a32e0,network,
+005a3320,network,
+005a33a0,network,"calls CloseHandle, WaitForSingleObject"
+005a3400,network,
+005a3430,network,uses: [info] CNesysBase::SetNesysParam(): 
+005a4eb0,name,lets go of the pictures of both hands
+005a4ed0,name,whether no letter was entered
+005a4ef0,name,gives the script the entered name
+005a4f10,name,whether Yes was chosen
+005a4f20,name,whether a choice was made
+005a4f30,name,forgets the choice of the question
+005a4f50,name,whether a card's data is taken over
+005a4f70,name,the letter at a column and row of the board
+005a4fa0,name,writes the letters of the board into the movie
+005a5040,name,fills in a name when time ran out
+005a5110,name,whether the name has forbidden words
+005a5130,name,whether the name is NO NAME or taken
+005a5150,name,lights or dims a letter of the board
+005a52a0,name,hides the help of the controls
+005a52c0,name,waits until the server took over the card's data
+005a5320,name,waits until the server stored the new card
+005a5380,name,sets up the board of letters and both hands
+005a5560,name,empties the name after an error
+005a55f0,name,sound of a window
+005a5610,name,sound of an error
+005a5630,name,sound of success
+005a5650,name,sound of cancel
+005a5670,name,sound of a decision
+005a5690,name,sound of a move
+005a56b0,name,moves a hand to another letter
+005a57d0,name,"enters a letter, deletes one, or finishes"
+005a59c0,name,navigator and help for the board
+005a5a10,name,navigator and help for the question
+005a5a60,name,asks the server to take over a card's data
+005a5ae0,name,asks the server to store the new card
+005a5b60,name,moves the hand up
+005a5c20,name,moves the hand down
+005a5cf0,name,moves the hand left
+005a5dc0,name,moves the hand right
+005a5e80,name,the question whether the name is right
+005a5f90,name,"one frame of the board: both boosters, time, buttons"
+005a6590,trophy,leaves the screen
+005a65b0,trophy,"waits for the navigator's voice, at most a while"
+005a6600,trophy,marks that there is another reward
+005a6620,trophy,marks the first pass
+005a6640,trophy,the voice has ended
+005a6650,trophy,NoChildren: whether everything has loaded
+005a6670,trophy,whether all rewards were shown
+005a66c0,trophy,name for the log
+005a66e0,trophy,starts the countdown and shows the help
+005a6770,trophy,destructor
+005a67a0,trophy,Term: lets go of what it used
+005a6820,trophy,Init: opens its settings and movie
+005a68d0,trophy,finds the rewards for the player's trophies
+005a6950,trophy,draws the picture of the reward
+005a6ad0,trophy,Draw
+005a6b80,trophy,OnFrameLabel: acts on labels of the movie
+005a6bd0,trophy,Update: starts its script
+005a6d40,trophy,gives the reward and fills the window
+005a6f90,trophy,waits for a button or the end of time
+005a70f0,trophy,the navigator speaks
+005a7760,server,
+005a7780,server,
+005a77a0,server,
+005a77c0,server,
+005a7800,server,"calls FileTimeToSystemTime, SystemTimeToFileTime"
+005a7a80,server,uses: imc_scard/imc_stamp%02d; jf_stamp_on_start
+005a7b00,server,name for the log
+005a7b20,server,
+005a7bb0,server,Term: lets go of what it used
+005a7bd0,server,
+005a7c10,server,passes on to 62f5f0 CSeqTaskBase::~CSeqTaskBase
+005a7c40,server,Init: opens its settings and movie
+005a7d00,server,
+005a7da0,server,Draw
+005a7e50,server,OnFrameLabel: acts on labels of the movie
+005a7e90,server,Update: starts its script
+005a8000,server,uses: imc_scard/imc_prsn%02d; jf_grc
+005a8390,server,uses: SE_KETTEI
+005a84e0,server,uses: imc_scard/imc_prsn%02d; jf_grc
+005ab93e,false,not a function: the inside of another one
+005ab95a,false,not a function: the inside of another one
+005ab990,false,not a function: the inside of another one
+005b0d10,false,not a function: the inside of another one
+005b68c0,false,jump table of 005b67f0
+005b8130,linked,gives a constant or variable
+005b8150,linked,NoChildren: whether everything has loaded
+005b8170,linked,
+005b81a0,linked,
+005b81c0,linked,
+005b81e0,linked,name for the log
+005b8200,linked,uses: jf_card_no
+005b8250,linked,
+005b8270,linked,Draw
+005b82a0,linked,passes on to 62f5f0 CSeqTaskBase::~CSeqTaskBase
+005b82d0,linked,Init: opens its settings and movie
+005b8410,linked,Update: starts its script
+005b85c0,linked,
+005b8610,linked,uses: jf_tx_guest_online; jf_tx_host
+005b8a30,linked,
+005b8a80,linked,uses: imc_pl%d/imc_gu_list/imc_event_ep_te; imc_pl%d/imc_gu_list/imc_event_rank_
+005b9200,linked,OnFrameLabel: acts on labels of the movie
+005b92f0,linked,Term: lets go of what it used
+005b9330,linked,
+005b93e0,linked,uses: jf_card_yes; SE_KETTEI
+005b95d0,linked,uses: SE_KETTEI; jf_tx_yn
+005b97a0,linked,
+005b99e0,server,
+005b9a00,server,passes on to 4458d0 
+005b9a40,server,passes on to 4458d0 
+005b9a70,server,passes on to 4458d0 
+005b9ab0,server,gives a constant or variable
+005b9ac0,server,passes on to 4458d0 
+005b9af0,server,sets a field
+005b9b10,server,sets a field
+005b9b30,server,name for the log
+005b9b50,server,
+005b9be0,server,passes on to 62f5f0 CSeqTaskBase::~CSeqTaskBase
+005b9c10,server,NoChildren: whether everything has loaded
+005b9c70,server,Term: lets go of what it used
+005b9dd0,server,uses: imc_er/imc_er_page/imc_er_page_text/; imc_er/imc_list%d/imc_list_a
+005ba260,server,
+005ba2e0,server,
+005ba400,server,Draw
+005ba4b0,server,Init: opens its settings and movie
+005ba570,server,OnFrameLabel: acts on labels of the movie
+005ba5b0,server,Update: starts its script
+005ba720,server,uses: jf_t_rankbonus; jf_t_pointbonus
+005bb0e0,server,uses: SE_KETTEI
+005bb220,server,
+005bb2c0,server,
+005bb2f0,server,
+005bb320,server,NoChildren: whether everything has loaded
+005bb360,server,name for the log
+005bb380,server,Draw
+005bb620,server,passes on to 62f5f0 CSeqTaskBase::~CSeqTaskBase
+005bb650,server,Init: opens its settings and movie
+005bb6e0,server,Term: lets go of what it used
+005bb730,server,Update: starts its script
+005bb9c0,server,uses: SE_KETTEI
+005bbb30,server,
+005c8b20,shader,destructor of a renderer
+005c8be0,shader,creates a renderer: compiles its shaders and finds their constants
+005c8e70,shader,destroys the only renderer of its kind
+005c8ec0,shader,makes the only renderer of its kind
+005c9750,shader,draws or prepares with a renderer
+005c9860,shader,creates a renderer: compiles its shaders and finds their constants
+005c9b60,shader,destroys the only renderer of its kind
+005c9bb0,shader,makes the only renderer of its kind
+005c9cc0,shader,destructor of a renderer
+005c9d70,shader,"creates a renderer: compiles its shaders and finds s_startColor, s_endColor, s_offset, s_WVS"
+005ca270,shader,destroys the only renderer of its kind
+005ca2c0,shader,makes the only renderer of its kind
+005ca350,shader,destructor of a renderer
+005ca3d0,shader,creates a renderer: compiles its shaders and finds their constants
+005ca7c0,shader,destroys the only renderer of its kind
+005ca810,shader,makes the only renderer of its kind
+005caf80,shader,destructor of a renderer
+005cafd0,shader,creates a renderer: compiles its shaders and finds their constants
+005cb0a0,shader,destroys the only renderer of its kind
+005cb0f0,shader,makes the only renderer of its kind
+005cb180,shader,draws or prepares with a renderer
+005cb400,shader,draws or prepares with a renderer
+005cb6d0,shader,destructor of a renderer
+005cb760,shader,creates a renderer: compiles its shaders and finds their constants
+005cb840,shader,draws or prepares with a renderer
+005cbb20,shader,destroys the only renderer of its kind
+005cbb70,shader,draws or prepares with a renderer
+005cbc90,shader,destructor of a renderer
+005cbcf0,shader,creates a renderer: compiles its shaders and finds s_WVS
+005cbf80,shader,destroys the only renderer of its kind
+005cbfd0,shader,makes the only renderer of its kind
+005cc930,shader,destructor of a renderer
+005cc9b0,shader,creates a renderer: compiles its shaders and finds s_WVS
+005cd100,shader,destructor of a renderer
+005cd180,shader,"creates a renderer: compiles its shaders and finds s_color, s_rad, s_WVS"
+005cd590,shader,destroys the only renderer of its kind
+005cd5e0,shader,makes the only renderer of its kind
+005d6020,network,
+005df130,helper,copies three numbers
+005e4da0,false,not a function: the inside of another one
+005f73b0,server,passes on to 505734 
+005f73d0,server,gives a constant or variable
+005f73e0,server,
+005f7400,server,
+005f7420,server,
+005f7440,server,
+005f7460,server,
+005f7480,server,
+005f7490,server,
+005f74a0,server,
+005f74d0,server,
+005f7510,server,name for the log
+005f7530,server,NoChildren: whether everything has loaded
+005f7570,server,
+005f75b0,server,
+005f75e0,server,
+005f7610,server,
+005f7640,server,passes on to 431510 
+005f7660,server,
+005f76e0,server,Draw
+005f77b0,server,passes on to 62f5f0 CSeqTaskBase::~CSeqTaskBase
+005f77e0,server,
+005f7800,server,
+005f78a0,server,Init: opens its settings and movie
+005f7960,server,
+005f79a0,server,
+005f79e0,server,
+005f7a50,server,OnFrameLabel: acts on labels of the movie
+005f7a70,server,Update: starts its script
+005f7c40,server,
+005f7c80,server,Term: lets go of what it used
+005f7d20,server,
+005f7d40,server,
+005f7e30,server,
+005f7f20,reward,"checks the condition of one of 3,497 titles, a table of small routines"
+005fb760,dead,sets a field
+005fd4bb,false,not a function: the inside of another one
+00600b70,reward,leaves the screen
+00600ba0,reward,hides the picture of the avatar
+00600bc0,reward,shows the picture of the avatar
+00600be0,reward,"opens the window of the coins, or skips it"
+00600cb0,reward,starts the countdown and shows the help
+00600d40,reward,plays the start with or without a new title
+00600da0,reward,name for the log
+00600dc0,reward,destructor
+00600df0,reward,NoChildren: whether everything has loaded
+00600e60,reward,fills the window of the new title
+00601030,reward,Init: opens its settings and movie
+006010f0,reward,draws the avatar
+00601140,reward,Draw
+00601210,reward,OnFrameLabel: acts on labels of the movie
+00601420,reward,Update: starts its script
+006015d0,reward,shows the three targets and their progress
+00601a70,reward,Term: lets go of what it used
+00601be0,reward,"counts the coins, then waits for a button"
+00601fb0,reward,waits for a button or the end of time
+006020f0,reward,opens the panels of the songs played
+00602290,reward,the navigator speaks
+006022e0,reward,collects the songs of this game and loads their pictures
+00602530,reward,"counts clears, ranks and chains, and finds new titles"
+00603920,reward,"fills in the songs, coins, new titles and targets"
+006064c0,linked,gives a constant or variable
+006064e0,linked,calls GetTickCount
+00606530,linked,gives a constant or variable
+00606540,linked,NoChildren: whether everything has loaded
+00606580,linked,
+006065b0,linked,
+006065f0,linked,uses: imc_rank%d/imc_panel2/imc_bonus_anim; jf_bonus_%s
+00606760,linked,uses: imc_rank%d/imc_panel2/imc_star_condi; jf_eval_%d
+00606980,linked,
+006069b0,linked,name for the log
+006069d0,linked,Draw
+00606a00,linked,passes on to 62f5f0 CSeqTaskBase::~CSeqTaskBase
+00606a30,linked,Init: opens its settings and movie
+00606b30,linked,Update: starts its script
+00606ce0,linked,
+00606d30,linked,uses: imc_rank%d/imc_panel2/imc_totalstar_; jf_total_star_mark_start
+00606f50,linked,
+00607160,linked,uses: imc_rank%d/imc_panel2/imc_totalscore; imc_rank%d/imc_panel2/imc_totalscore
+006072a0,linked,uses: imc_rank%d/imc_panel2/imc_totalscore; jf_start_totalscore_plus
+00607350,linked,uses: imc_rank%d/imc_panel2/imc_total_star; SE_VS_STAR
+00607450,linked,uses: imc_rank%d/imc_panel2/imc_star_condi; jf_stareval_start
+00607510,linked,
+00607530,linked,
+00607550,linked,uses: imc_tune/imc_tune_n_text/txt_tune_n; imc_tune/imc_tune_a_text/txt_tune_a
+006076a0,linked,OnFrameLabel: acts on labels of the movie
+006077e0,linked,Term: lets go of what it used
+00607860,linked,uses: imc_rank%d; jf_panel_tuen_c_r
+00607e70,linked,
+006080b0,linked,
+006081f0,linked,calls GetTickCount
+006082d0,linked,uses: jf_bar100; SE_LVUP
+006084d0,linked,uses: imc_ep/imc_ep_text/txt_ep; jf_ep_plus_on
+00608660,linked,uses: imc_rank%d/imc_panel2; jf_rank_%d
+00608830,linked,
+00608a90,linked,
+00608bb0,linked,calls GetTickCount
+00608cd0,linked,
+00608d50,linked,
+00608dd0,linked,
+00608e10,linked,passes on to 401260 Rule
+00608e30,linked,passes on to 401260 Rule
+00608e50,linked,
+00608f40,linked,
+00608fc0,linked,
+006091f0,linked,uses: jf_base_b; ase_b
+0060a730,linked,
+0060a990,server,gives a constant or variable
+0060a9b0,server,gives a constant or variable
+0060a9d0,server,calls GetTickCount
+0060aa20,server,gives a constant or variable
+0060aa30,server,NoChildren: whether everything has loaded
+0060aa70,server,
+0060aaa0,server,
+0060aae0,server,uses: imc_playresult/imc_startext_anim/imc
+0060abd0,server,name for the log
+0060abf0,server,passes on to 62f5f0 CSeqTaskBase::~CSeqTaskBase
+0060ac20,server,Init: opens its settings and movie
+0060acf0,server,OnFrameLabel: acts on labels of the movie
+0060ad10,server,Update: starts its script
+0060aec0,server,
+0060aee0,server,
+0060af00,server,Term: lets go of what it used
+0060af80,server,
+0060b100,server,uses: jf_tab_left; jf_tab_right
+0060b320,server,
+0060b3f0,server,
+0060b530,server,calls GetTickCount
+0060b610,server,uses: jf_bar100; SE_LVUP
+0060b800,server,uses: imc_playresult/imc_all/imc_ep_text/t; imc_playresult/imc_all/imc_ep_plus_s
+0060b940,server,uses: jf_info_simple; jf_info_normal
+0060bbc0,server,
+0060bcb0,server,calls GetTickCount
+0060bda0,server,
+0060bdf0,server,
+0060be50,server,
+0060beb0,server,
+0060bef0,server,
+0060bf30,server,Draw
+0060c000,server,
+0060c230,server,uses: jf_rs_x; jf_rs_e
+0060cc40,server,
+0060e0b0,false,not a function: the inside of another one
+00616b80,server,
+00616ba0,server,
+00616bd0,server,name for the log
+00616bf0,server,passes on to 62f5f0 CSeqTaskBase::~CSeqTaskBase
+00616c60,server,
+00616ed0,server,Draw
+00616f80,server,Term: lets go of what it used
+00617070,server,OnFrameLabel: acts on labels of the movie
+006178b0,server,Update: starts its script
+00617a20,server,uses: imc_ran/imc_rank%d; jf_base_1st
+00617e70,server,Init: opens its settings and movie
+00617f00,server,uses: jf_sh_z01; jf_sh_e02
+006184a0,news,next picture
+006184d0,news,fades out
+00618500,news,fades in
+00618530,news,whether there is another picture
+00618570,news,hides the call to insert a coin
+00618590,news,name for the log
+006185b0,news,destructor
+006185f0,news,NoChildren: whether everything has loaded
+00618660,news,Term: lets go of what it used
+00618700,news,Draw
+00618a50,news,Update: starts its script
+00618f30,news,Init: opens its settings and movie
+00618f90,news,the navigator speaks
+00618ff0,dead,gives a variable to the script of the movie demo
+00619000,dead,step of the movie demo's script
+00619030,dead,name for the log
+00619050,dead,Term: lets go of what it used
+00619080,dead,
+00619150,dead,Draw
+00619650,dead,Init: opens its settings and movie
+00619cb0,dead,Update: starts its script
+00619ee0,dead,step of the movie demo's script
+0061b200,network,"calls GetProcessHeap, HeapFree"
+0061b240,network,"calls GetProcessHeap, HeapAlloc"
+0061b2a0,network,
+0061b2d0,network,"calls CloseHandle, GetExitCodeThread, GetProcessHeap"
+0061b390,network,uses: tenpo_id; option_%d
+0061b820,network,"calls GetProcessHeap, HeapAlloc, HeapFree"
+0061b9d0,network,uses: Debug; AppMain
+0061ba80,network,
+0061bb60,network,uses: Debug; DebGameMain
+0061bd00,network,
+0061be00,network,uses: Debug; BoosterVerification
+0061bf30,network,
+0061c8f0,network,
+0061c910,network,
+0061caa0,network,
+0061cb50,network,
+0061cb90,network,uses: %04d_%02d_%02d_%02d_%02d_%02d
+0061cd20,network,
+0061ce10,network,
+0061cfe0,network,
+0061d1c0,network,uses: normal; stage_on
+0061f4a0,network,
+0061f4c0,network,
+0061f5a0,network,
+0061f600,network,
+0061fec0,network,
+0061fee0,network,
+0061ffc0,network,
+00620020,network,
+00620340,network,
+00620370,network,
+00620410,network,
+00620460,network,
+006211e0,network,
+00621310,network,"uses: D:/NesysQueue_Error_%04d_%02d_%02d_%; NesysBase : StatusCode = %d, ErrorCo"
+006244e0,network,
+00624510,network,
+00624540,network,
+006274dc,false,not a function: the inside of another one
+00627520,false,not a function: the inside of another one
+006287d0,false,not a function: the inside of another one
+00628830,network,
+00629740,dead,
+00629790,dead,
+006297e0,dead,
+00629840,hardware,
+00629890,hardware,
+006298e0,hardware,
+00629910,hardware,
+006299c0,hardware,
+00629a40,hardware,
+00629a90,hardware,
+00629f80,hardware,
+0062a100,hardware,
+0062ca90,hardware,
+0062ccf0,hardware,
+0062cdd0,hardware,
+0062e700,boot,passes on to 40f2b0 ScoreState::Chain
+0062e720,boot,passes on to 40f2b0 ScoreState::Chain
+0062e740,boot,
+0062e810,boot,uses: SystemBiosDate; SYSTEM\ControlSet001\Control\Biosinf
+0062fd70,false,not a function: the inside of another one
+006312b0,false,not a function: the inside of another one
+006312e0,boot,uses: EFGHIJKLMNOPQRSTUVWY EFGHIJKLMNOPQRS; %c:/country.dat
+006313c0,boot,"calls RegCloseKey, RegOpenKeyExA, RegQueryValueExA"
+00631460,boot,
+00631480,boot,uses: PerfHUD
+006314b0,boot,deleting destructor
+006314e0,boot,empty
+00631d40,helper,swprintf_s for a buffer of known size
+006328f0,dead,
+00632940,dead,
+00632a30,movietex,
+00632b70,movietex,
+00632cc0,movietex,empty
+00632cd0,dead,passes on to 40b6f0 
+00632d00,dead,passes on to 40b6a0 
+00632d30,dead,passes on to 40b670 
+00632d60,movietex,uses: Could not create texture renderer ob; Could not add renderer filter to gra
+00633010,movietex,
+006330a0,movietex,calls LeaveCriticalSection
+006330c0,movietex,calls EnterCriticalSection
+006330e0,movietex,sets a field
+00633110,hardware,sets a field
+00633140,hardware,passes on to 455e90 
+00633160,hardware,passes on to 455e50 
+00633180,hardware,passes on to 455de0 
+006331a0,hardware,passes on to 455d90 
+00633200,hardware,
+00633240,hardware,passes on to 455d50 
+00633260,hardware,passes on to 4560d0 
+00633280,hardware,passes on to 456090 
+006332a0,hardware,passes on to 456010 
+006332c0,hardware,passes on to 456050 
+006332e0,hardware,passes on to 4562a0 
+00633310,hardware,
+00633350,hardware,
+00633390,hardware,empty
+006333a0,hardware,
+006333f0,hardware,passes on to 633350 
+00633400,hardware,passes on to 633310 
+00633420,hardware,passes on to 633350 
+00633430,hardware,passes on to 633350 
+00633450,hardware,passes on to 633310 
+006336a0,hardware,
+00634040,hardware,gives field +4
+00634060,hardware,gives field +0
+00634080,hardware,
+00634150,hardware,passes on to 409ed0 
+006342b0,hardware,
+00634590,hardware,uses: SE_COIN_FIX; FREE PLAY
+00634a70,hardware,
+00634e20,hardware,
+00635010,hardware,empty
+00635020,hardware,
+00635070,hardware,
+00638990,shell,closes the battery memory
+006389a0,shell,destructor of the battery memory
+006389c0,shell,destructor of the program's base class
+006389e0,shell,a random choice by a table of odds
+00638a30,boot,uses: SeShutdownPrivilege
+00638ab0,shell,constructor of the program class
+00638be0,shell,"ends the program: tasks, lists, engine"
+0063aff0,shell,drops the states for pictures
+0063b040,shell,sets the states for pictures
+0063b0b0,shell,states for drawing pictures
+0063b1d0,shell,empty
+0063b1f0,shell,drops the states for a full screen
+0063b240,shell,sets the states for a full screen
+0063b310,shell,states for drawing a full screen
+0063b430,shell,drops the states and shape for text
+0063b5f0,shell,states and shape for drawing text
+0063b720,shell,"destructor of a draw call, empty"
+0063b770,shell,empty
+0063b780,shell,"gives the target texture, made when needed"
+0063b7c0,shell,empty
+0063b7f0,shell,empty
+0063b800,shell,draws into the target texture
+0063b8a0,shell,empty
+0063b950,shell,empty
+0063b960,shell,sets a field
+0063b980,shell,empty
+0063b9c0,shell,drops all states for drawing
+0063ba40,shell,makes all states for drawing
+0063ba70,shell,passes on to 63b9c0 
+0063bab0,shell,creates the draw list when it is needed
+0063bae0,shell,the clock in seconds
+0063bb50,shell,frees memory and counts it
+0063bbc0,shell,"takes memory, counts it and logs big pieces"
+0063bc50,shell,asks Windows for 256 MB of working memory
+0063bcc0,shell,delete[]
+0063bce0,shell,new[]
+0063bd00,shell,delete
+0063bd20,shell,new
+0063bd40,developer,"uses: total; %d, %d, %d, %d"
+0063d410,network,
+0063d490,network,
+0063d4e0,network,
+0063d520,network,
+0063d580,network,
+0063d5d0,dead,
+0063d610,dead,
+0063d630,dead,passes on to 573970 
+0063d650,test,
+0063d690,test,
+0063d6b0,network,passes on to 573970 
+0063d6d0,network,passes on to 573990 
+0063d700,test,
+0063d740,test,
+0063d7d0,network,passes on to 573970 
+0063d7f0,network,passes on to 573990 
+0063db60,network,uses: Z:\inf.dat
+0063dcd0,network,"calls HeapAlloc, HeapFree"
+0063ddb0,network,calls HeapFree
+0063de30,network,
+0063de70,network,uses: UPLOADCONFIG_STAGE_UPLOAD; UploadConfigAsync() %s
+0063e050,name,whether a name is NO NAME or on the list
+0063e190,dead,passes on to 40ce30 CompareText
+0063e210,name,whether a name has forbidden words
+00642570,false,not a function: the inside of another one
+0064930d,false,not a function: the inside of another one
+0064940d,false,not a function: the inside of another one
+00649780,false,not a function: the inside of another one
+0064da80,false,jump table of 0064a5d0
+00653f30,linked,
+00653f60,linked,name for the log
+00653f80,linked,Draw
+00653fa0,linked,passes on to 62f5f0 CSeqTaskBase::~CSeqTaskBase
+00654010,linked,Term: lets go of what it used
+00654050,linked,Init: opens its settings and movie
+006540d0,linked,
+006540f0,linked,uses: imc_vs/ihead_time_text/txt_head_time
+00654170,linked,passes on to 401260 Rule
+00654190,linked,passes on to 401260 Rule
+006541b0,linked,Update: starts its script
+00654350,dead,
+006543a0,linked,
+006543d0,notice,waits until the notice may close
+00654400,notice,name for the log
+00654420,notice,Draw
+00654440,notice,Term: lets go of what it used
+00654460,notice,destructor
+006544d0,notice,Update: starts its script
+00654640,notice,"the navigator speaks, one of two"
+00654680,notice,Init: opens its settings and movie
+00654730,network,
+006547d0,network,
+00654820,network,
+006548a0,network,calls timeGetTime
+00654a40,network,
+00654be0,network,
+00654d10,network,
+00654db0,network,
+00654e00,network,
+00654e80,network,calls timeGetTime
+00655260,network,
+00655300,network,
+00655350,network,
+006553d0,network,calls timeGetTime
+00655950,network,
+006559f0,network,
+00655a40,network,
+00655b40,network,
+00655c60,network,
+00655d00,network,
+00655d50,network,
+00655de0,network,
+00655ed0,network,
+00655f70,network,
+00655fc0,network,
+00656060,network,
+00656270,network,
+00656310,network,
+00656360,network,
+006563f0,network,
+006564e0,network,
+00656580,network,
+006565d0,network,
+006566d0,network,
+00658e80,dead,
+00658ec0,dead,
+00658f20,dead,passes on to 658e80 
+00658f40,dead,passes on to 658e80 
+00658f60,dead,passes on to 658ec0 
+00658f80,dead,passes on to 658ec0 
+00658fa0,dead,
+00659010,dead,
+0065a630,hardware,passes on to 552f20 
+0065a650,hardware,passes on to 551680 
+0065a680,hardware,
+0065aba0,shell,waits while the display is lost
+0065abe0,dead,
+0065ae30,dead,
+0065aec0,dead,
+0065afa0,dead,
+0065b010,dead,
+0065b0e0,dead,
+0065b180,dead,
+0065b250,dead,
+0065b290,dead,
+0065b2d0,dead,
+0065b4e0,dead,
+0065b5b0,dead,
+0065b670,dead,
+0065b6b0,dead,
+0065b710,dead,
+0065b740,dead,
+0065fe20,helper,destructor of the song's manager
+006651b0,server,NoChildren: whether everything has loaded
+00665230,server,
+00665660,server,
+006656c0,server,uses: imc_10/imc_rank04/imc_rank_text/tex_; imc_10/imc_rank05/imc_rank_text/tex_
+00665970,server,
+006659f0,server,name for the log
+00665a10,server,Draw
+00665ac0,server,passes on to 62f5f0 CSeqTaskBase::~CSeqTaskBase
+00665b30,server,OnFrameLabel: acts on labels of the movie
+00666180,server,Term: lets go of what it used
+006662c0,server,Update: starts its script
+00666430,server,
+00666460,server,uses: jf_nowplay_off; imc_10/imc_nowplayng02
+006664c0,server,uses: jf_nowplay_off; imc_10/imc_nowplayng03
+00666520,server,uses: jf_nowplay_on; imc_10/imc_nowplayng03
+00666570,server,
+00666b40,server,Init: opens its settings and movie
+00666bd0,server,
+00666c20,dead,
+00666ce0,dead,
+00666d40,dead,
+00666e80,dead,passes on to 44aa30 
+00666ea0,dead,passes on to 44a2e0 
+00666ec0,signature,name for the log
+00666ee0,signature,Draw
+00666f00,signature,destructor
+00666f30,signature,Init: opens its settings and movie
+00666fd0,signature,OnFrameLabel: acts on labels of the movie
+00667060,signature,Term: lets go of what it used
+00667080,signature,Update: starts its script
+006671f0,signature,lamps while a logo shows
+00667210,demo,name for the log
+00667230,signature,destructor
+00667260,demo,Init: opens its settings and movie
+00667300,demo,Update: starts its script
+00667470,demo,"catch phrases, voices and the end of the demo"
+006678c0,demo,"chooses the song of the demo, from the chart or the settings"
+00667b00,demo,Term: lets go of what it used
+00667b50,demo,loads the song for automatic play
+00667cb0,demo,NoChildren: whether everything has loaded
+00667cf0,demo,one frame of the demo
+00667d50,demo,"waits until the song is ready, then starts it"
+00667da0,demo,Draw
+00667dc0,developer,Draw
+00667de0,developer,Term: lets go of what it used
+00667e00,developer,passes on to 62f5f0 CSeqTaskBase::~CSeqTaskBase
+00667e30,developer,Init: opens its settings and movie
+00667e50,developer,passes on to 62f8c0 CSeqTaskBase::CSeqTaskBase
+00667e90,developer,Update: starts its script
+00667fa0,dead,passes on to 425500 
+00667fc0,network,uses: 1.2.5
+006681d0,dead,passes on to 406c60 
+006681f0,dead,
+00668220,dead,
+006683d0,dead,
+00668d20,dead,
+00668d50,dead,
+00668dc0,dead,
+00668ed0,dead,
+00668f50,dead,
+00668fa0,dead,
+0066a8c0,server,uses: jf_elist_a_extra; list_a_extra
+0066b820,linked,

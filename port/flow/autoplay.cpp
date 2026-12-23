@@ -1,0 +1,211 @@
+/**
+ * @file
+ * Test players: they press what the screens need, so whole games run without anybody at the controls.
+ *
+ * - `--auto` goes straight through a game, over and over.
+ * - `--tour` plays the beginning of every chart.
+ * - `--wild` presses anything, to find screens that hang, crash or lose memory.
+ */
+#include "flow.hpp"
+/**
+ * Opens the private fields of the game's classes to this file: it changes the step of the song and has the judge play
+ * by itself.
+ */
+#define private public
+#include "../../decomp/src/tune.h"
+#undef private
+#include <psapi.h>
+
+namespace flow {
+namespace {
+/** Buttons of the left booster, as for flow::pressForTest(). Those of the right one are 5 bits higher. */
+enum {
+    UP=1,                          ///< Stick up.
+    DOWN=2,                        ///< Stick down.
+    LEFT=4,                        ///< Stick to the left.
+    RIGHT=8,                       ///< Stick to the right.
+    BUTTON=16                      ///< The button on top.
+};
+/** One press at a fixed time. It lasts 3 frames. */
+struct Step {
+    int at;                        ///< When, in frames after the screen appeared.
+    unsigned bits;                 ///< What is pressed.
+};
+/** What gets the test player through a screen. */
+struct Screen {
+    const char* task;              ///< Name of the screen's task.
+    std::vector<Step> steps;       ///< Presses at fixed times, in order.
+    int again;                     ///< After them the button is pressed every so many frames. 0 for never.
+};
+/** The screens that autoplay() knows. If two are there at once, the earlier one here counts. */
+const Screen screens[]={
+    {"CTitleTask",{},60},
+    {"CStartTask",{{300,BUTTON}},90},   // the card is read without a press; then "use this card?"
+    {"CCustomTask",{},60},
+    {"CSelectGameTask",{{60,UP}},100}, // away from the tutorial, which comes first
+    {"CSelectMusicTask",{},0},         // see below
+    {"CDifficultyTask",{},120},
+    {"CResultTask",{},60},{"CRewardTask",{},60},{"CGameOverTask",{},60},{"CTrophyRewardTask",{},60},
+    {"CUnlockRewardTask",{},60},{"CEventRewardTask",{},60},{"CStampTask",{},60},
+};
+}
+/** Where the start screen is with the name entry: 0 not there, 1 the letters, 2 a question. In `autoname.cpp`. */
+int naming();
+namespace {
+/**
+ * Enters the name "AA": twice the first letter, then up and left to ENTER, then up to "yes".
+ * @param where  From naming(): 1 at the letters, 2 at the question.
+ * @return What to press in this frame.
+ */
+unsigned enterName(int where){
+    static int last=0,age=0;
+    if(where!=last){last=where;age=0;}
+    else ++age;
+    const Step board[]={{180,BUTTON},{200,BUTTON},{220,UP},{240,LEFT},{260,BUTTON}},question[]={{60,UP},{90,BUTTON}};
+    if(where==1){for(auto& s:board)if(age>=s.at&&age<s.at+3)return s.bits;}
+    else for(auto& s:question)if(age>=s.at&&age<s.at+3)return s.bits;
+    return 0;
+}
+}
+/**
+ * What the test player `--auto` presses in this frame. Call it once a frame.
+ *
+ * In a song it presses both buttons in turn, four times a second.
+ * @param guest  True plays without a card.
+ * @return The buttons, as for pressForTest().
+ */
+unsigned autoplay(bool guest);
+unsigned autoplay(bool guest){
+    if(const int where=naming())return enterName(where);
+    static const Screen* now=nullptr;
+    static int age=0;
+    static unsigned beat=0;
+    ++beat;
+    const Screen* found=nullptr;
+    for(auto& s:screens)if(hasTask(s.task)){found=&s;break;}
+    if(found!=now){now=found;age=0;}
+    else ++age;
+    if(!now){
+        // In a song: both buttons in turn, four times a second.
+        if(hasTask("CGameMainTask"))return beat%30<3?BUTTON:beat%30>=15&&beat%30<18?BUTTON<<5:0;
+        return 0;
+    }
+    if(guest&&!strcmp(now->task,"CStartTask"))return age%60==59?BUTTON:0;
+    // Down and press, again and again: opens a folder, then takes a song in it, however long the list took to load.
+    if(!strcmp(now->task,"CSelectMusicTask"))return age%180>=60&&age%180<63?DOWN:age%180>=120&&age%180<123?BUTTON:0;
+    int last=0;
+    for(auto& s:now->steps){
+        if(age>=s.at&&age<s.at+3)return s.bits;
+        last=s.at;
+    }
+    return now->again&&age>last+3&&(age-last)%now->again<3?BUTTON:0;
+}
+}
+
+namespace flow {
+/**
+ * The test `--tour`: from the first song of a game on, loads every chart in turn the way the game does and plays its
+ * beginning. Once a frame.
+ * @param part    Which part of the charts, from 0.
+ * @param parts   Into how many parts the charts are divided.
+ * @param frames  How many frames of each chart are played.
+ * @return False when all are done.
+ */
+bool tour(int part,int parts,int frames);
+bool tour(int part,int parts,int frames){
+    if(!hasTask("CGameMainTask"))return true;
+    auto* t=Tune();
+    if(t->step_==STEP_INTRO)t->step_=STEP_WAIT_START;  // no waiting on the help screen
+    if(t->step_!=STEP_PLAY||t->frame<frames)return true;
+    static std::vector<std::pair<int,int>> charts;
+    static size_t at=0;
+    if(charts.empty()){
+        const auto* all=Avatars();
+        int n=0;
+        for(int i=0;i<all->songCount;++i)for(int d=0;d<4;++d)
+            if(all->songs[i].chart[d]&&*all->songs[i].chart[d]&&n++%parts==part)charts.push_back({all->songs[i].id,d});
+        note("Tour: %u of %d charts",unsigned(charts.size()),n);
+    }else{
+        size_t notes=0;
+        for(auto c:t->stage->noteCounts)notes+=c;
+        note("Tour: song %d difficulty %d, %u notes, %.1f s",charts[at].first,charts[at].second,unsigned(notes),t->stage->duration);
+        ++at;
+    }
+    if(at==charts.size())return false;
+    t->Free();
+    Options()->stageId=charts[at].first;
+    Options()->difficulty=charts[at].second;
+    t->Start();
+    return true;
+}
+}
+
+namespace flow {
+/**
+ * What the test player `--wild` presses in this frame, as for pressForTest(). Call it once a frame.
+ *
+ * He goes through every screen, tab and list, plays some songs without a touch, some by hammering and some perfectly,
+ * with a card or as a guest. After every game the log says how much memory the program holds. A screen that is still
+ * there after 20,000 frames ends the program with fail().
+ */
+unsigned wander();
+/**
+ * Starts the random numbers of wander().
+ * @param seed  Any number. The same one gives the same presses.
+ */
+void startWandering(unsigned seed);
+namespace {
+/** State of roll(). */
+unsigned dice=0;
+/**
+ * A random number of the test player's own, so that he does not disturb the game's `rand()`.
+ * @param sides  How many results are possible.
+ * @return 0 to `sides` - 1.
+ */
+unsigned roll(unsigned sides){dice=dice*1664525+1013904223;return (dice>>8)%sides;}
+}
+void startWandering(unsigned seed){dice=seed*7919+1;}
+unsigned wander(){
+    static bool card=false;
+    if(const int where=naming())if(card)return enterName(where);
+    static const char* const names[]={"CNoticeTask","CTitleTask","CNameEntryTask","CStartTask","CCustomTask","CSelectGameTask","CSelectMusicTask","CDifficultyTask",
+        "CGameMainTask","CResultTask","CRewardTask","CTrophyRewardTask","CGameOverTask"};
+    static const char* now=nullptr;
+    static int age=0,left=0,games=0,style=0,songs=0;
+    static unsigned bits=0;
+    const char* found=nullptr;
+    for(auto* n:names)if(hasTask(n)){found=n;break;}
+    if(found!=now){
+        if(now&&!strcmp(now,"CGameOverTask")){
+            PROCESS_MEMORY_COUNTERS_EX m{sizeof m};
+            GetProcessMemoryInfo(GetCurrentProcess(),reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&m),sizeof m);
+            DWORD handles=0;
+            GetProcessHandleCount(GetCurrentProcess(),&handles);
+            note("Game %d is over: %d songs, %u KB, %u handles, %u GDI objects",++games,songs,unsigned(m.PrivateUsage>>10),unsigned(handles),
+                 unsigned(GetGuiResources(GetCurrentProcess(),GR_GDIOBJECTS)));
+        }
+        now=found;age=left=0;bits=0;
+        if(now&&!strcmp(now,"CGameMainTask")){style=int(roll(4));++songs;}
+        if(now&&!strcmp(now,"CStartTask"))card=roll(4)!=0;
+    }
+    // The longest song takes 200 seconds, the longest countdown 100.
+    if(++age==20000)fail(std::string("A screen does not end: ")+(now?now:"none"));
+    if(!now)return 0;
+    if(!strcmp(now,"CGameMainTask")){
+        auto* t=Tune();
+        if(t->step_!=STEP_PLAY)return age%60<3?BUTTON:0;
+        if(style==3&&!t->judges.empty()&&t->frame==5)t->judges.back()->SetAuto();
+        if(style==0||style==3)return 0;
+        if(left--<=0){left=int(roll(style==1?20:8));bits=roll(1024);}
+        return left?bits:0;
+    }
+    if(!strcmp(now,"CStartTask")&&card&&age<1500)return age>=300&&age%90<3?BUTTON:0;   // waits until the card is read, then takes it
+    if(left--<=0){
+        left=int(roll(roll(8)?12:90))+2;
+        const unsigned side=roll(2)?1:32,what=roll(16);
+        bits=what<5?BUTTON*side:what<13?(1u<<roll(4))*side:what<15?(1u<<roll(4))*33:0;
+        if(!strcmp(now,"CTitleTask")&&age>200)bits=BUTTON;
+    }
+    return left>1?bits:0;          // let go between two presses
+}
+}

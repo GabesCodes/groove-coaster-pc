@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 300" font-family="Segoe UI, Helvetica, Arial, sans-serif" text-anchor="middle">
+  <title>Default keys: W, A, S, D and Space for the left booster, arrow keys and right Ctrl for the right one</title>
+  <defs>
+    <g id="key"><rect width="56" height="52" rx="8" fill="#fff" stroke="#9aa3b5" stroke-width="2"/><path d="M8 50h40" stroke="#c9cfdb" stroke-width="3"/></g>
+  </defs>
+  <rect width="820" height="300" rx="14" fill="#f0f2f7"/>
+  <g>
+    <rect x="16" y="16" width="386" height="268" rx="10" fill="#fff"/>
+    <text x="209" y="48" font-size="20" font-weight="600" fill="#1a1f2b">Left booster</text>
+    <use href="#key" x="102" y="76"/><use href="#key" x="40" y="134"/><use href="#key" x="102" y="134"/><use href="#key" x="164" y="134"/>
+    <g font-size="20" fill="#1a1f2b"><text x="130" y="108">W</text><text x="68" y="166">A</text><text x="130" y="166">S</text><text x="192" y="166">D</text></g>
+    <text x="130" y="222" font-size="16" fill="#4a5265">Stick</text>
+    <circle cx="316" cy="118" r="38" fill="#1583e9"/>
+    <rect x="246" y="172" width="140" height="42" rx="8" fill="#fff" stroke="#9aa3b5" stroke-width="2"/>
+    <text x="316" y="199" font-size="18" fill="#1a1f2b">Space</text>
+    <text x="316" y="240" font-size="16" fill="#4a5265">Button</text>
+  </g>
+  <g>
+    <rect x="418" y="16" width="386" height="268" rx="10" fill="#fff"/>
+    <text x="611" y="48" font-size="20" font-weight="600" fill="#1a1f2b">Right booster</text>
+    <use href="#key" x="504" y="76"/><use href="#key" x="442" y="134"/><use href="#key" x="504" y="134"/><use href="#key" x="566" y="134"/>
+    <g fill="#1a1f2b"><path d="M532 90l11 18h-22z"/><path d="M532 170l11-18h-22z"/><path d="M459 160l18-11v22z"/><path d="M605 160l-18-11v22z"/></g>
+    <text x="532" y="222" font-size="16" fill="#4a5265">Stick</text>
+    <circle cx="718" cy="118" r="38" fill="#ea3a7b"/>
+    <rect x="648" y="172" width="140" height="42" rx="8" fill="#fff" stroke="#9aa3b5" stroke-width="2"/>
+    <text x="718" y="199" font-size="18" fill="#1a1f2b">Right Ctrl</text>
+    <text x="718" y="240" font-size="16" fill="#4a5265">Button</text>
+  </g>
+</svg>
