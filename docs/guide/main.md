@@ -53,6 +53,7 @@ Left out on purpose are the test menu, online play, play between linked cabinets
 | Page | What you find there |
 |---|---|
 | @ref guide_setup | What you need on your PC, how to build it, which game data works, and how to play |
+| @ref guide_gamefiles | How the folders of your own game files should look, and how to check them |
 | @ref guide_controls | The keys, and how to set up your own controller |
 | @ref guide_gameplay | How a game runs from screen to screen, and how a press becomes a score |
 | @ref addresses | Every function with its address in the original and how well it is proven |

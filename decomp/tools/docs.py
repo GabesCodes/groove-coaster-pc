@@ -568,7 +568,7 @@ def build():
     counts, missing = count(found, lambda f: f not in UNFINISHED)
     source = copies(functions, found)
     made = pages(functions, found, counts, {})
-    warnings = site(WORK / "site", "main.md", [made / "setup.md", made / "controls.md", GUIDE / "gameplay.md", GUIDE / "game.md", GUIDE / "judging.md", GUIDE / "quirks.md", made / "addresses.md",
+    warnings = site(WORK / "site", "main.md", [made / "setup.md", GUIDE / "gamefiles.md", made / "controls.md", GUIDE / "gameplay.md", GUIDE / "game.md", GUIDE / "judging.md", GUIDE / "quirks.md", made / "addresses.md",
                                                     GUIDE / "working.md", GUIDE / "style.md", made / "coverage.md"], source,
                     [f'HTML_EXTRA_FILES += "{p.as_posix()}"' for p in sorted((ROOT / "docs/images").iterdir())])
     # Now that Doxygen has chosen the pages, link the addresses to them.

@@ -100,6 +100,8 @@ The playable build is now in `build\My-Build`.
 - The files must already be readable. This project does not decrypt anything.
 - Only the files of one dump have been tested so far. `Play.exe` warns if the settings (`system.cfg`) or the song list (`stage_param.dat`) differ from those.
 
+How the folders should look, and checksums to compare yours with: [Game files](docs/guide/gamefiles.md).
+
 ### 4. Play
 
 1. Start `build\My-Build\Play.exe`.
