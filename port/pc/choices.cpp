@@ -6,6 +6,7 @@
 #include "../../decomp/src/flow.h"
 #include "../../decomp/src/voice.h"
 #include "finder.hpp"
+#include "free_play.hpp"
 #include "choices.hpp"
 #include "pages.hpp"
 #include "store.hpp"
@@ -51,6 +52,7 @@ void openOptions(){
             {L"Full screen",full()?L"On":L"Off",L"The same as F11. The game remembers it.",turn,[turn](int){turn();}},
             choice(L"Quick start",L"Starts with your card in the song list of Free Play.","start.quick",0),
             choice(L"Go to the last song",L"The song list opens where you left it.","list.open",1),
+            choice(L"Countdowns",L"The arcade's time limits in the menus. Free Play never has them.","menu.limits",0),
             choice(L"Pause when I leave",L"Pauses a song when you switch to another window.","song.away",0),
             {L"Controllers…",L"",L"Opens Controls.exe. New settings count from the next start.",setUpControls,{}},
             {L"Back",L"",L"",[]{closePage();},{}}};
@@ -76,6 +78,7 @@ void applyVolumes(){
 }
 bool beginsFull(){return setting("window.full",0)!=0;}
 bool opensLastFolder(){return setting("list.open",1)!=0;}
+bool noTimeLimits(){return freePlay()||!setting("menu.limits",0);}
 bool pausesAway(){return setting("song.away",0)!=0;}
 void neverQuit(){stays=true;}
 }

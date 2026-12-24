@@ -11,6 +11,18 @@
 #include "custom.h"
 #include <psapi.h>
 
+#ifdef PC_EDITION
+/** Seconds that a time limit loses in this frame. None at home, unless the player wants the limits. */
+#define LIMIT_SECONDS() (pc::noTimeLimits() ? 0.0f : AppTimer()->Seconds())
+/** Shows the clock of a time limit, if it counts. */
+#define SHOW_LIMIT(common) if (!pc::noTimeLimits()) common->time->Show()
+#else
+/** Seconds that a time limit loses in this frame. */
+#define LIMIT_SECONDS() AppTimer()->Seconds()
+/** Shows the clock of a time limit. */
+#define SHOW_LIMIT(common) common->time->Show()
+#endif
+
 // ---- Pictures
 
 /**
@@ -627,6 +639,9 @@ static void ResetGreeting(CSeq_Base* script)
 // FUNCTION: GC471 0x005c1b70
 static int KnowsBoosters(CSeq_Base* script)
 {
+#ifdef PC_EDITION                  // the page shows the cabinet's headphones and its boosters
+    return 1;
+#endif
     Session* session = CurrentSession();
     return session->GamesStarted() >= 5 ? 1 : 0;
 }
@@ -1625,7 +1640,7 @@ static int BeginChoosing(CSeq_Base* script)
     if (Rule()->alternate == 0) {
         timeLeft = 45.9f;
         Common2D()->time->Set((int)timeLeft, true, 5);
-        Common2D()->time->Show();
+        SHOW_LIMIT(Common2D());
     }
     decided = false;
     moving = false;
@@ -1656,7 +1671,7 @@ static int WaitBoosterHelp(CSeq_Base* script)
 {
     bool done = false;
     if (Rule()->alternate == 0 && timeLeft > 0.0f) {
-        timeLeft = max(timeLeft - AppTimer()->Seconds(), 0.0f);
+        timeLeft = max(timeLeft - LIMIT_SECONDS(), 0.0f);
         Common2D()->time->Set((int)timeLeft, false, 5);
         if (timeLeft <= 0.0f) {
             done = true;
@@ -1685,7 +1700,7 @@ static int ShowBoosterHelp(CSeq_Base* script)
     if (Rule()->alternate == 0) {
         timeLeft = 15.9f;
         Common2D()->time->Set((int)timeLeft, false, 5);
-        Common2D()->time->Show();
+        SHOW_LIMIT(Common2D());
     }
     Common2D()->ShowControls(4, 13, 0, 0, false);
     Session* session = CurrentSession();
@@ -1988,7 +2003,7 @@ static int Choosing(CSeq_Base* script)
     } else {
         bool decide = false;
         if (Rule()->alternate == 0 && timeLeft >= 0.0f) {
-            timeLeft = max(timeLeft - AppTimer()->Seconds(), 0.0f);
+            timeLeft = max(timeLeft - LIMIT_SECONDS(), 0.0f);
             Common2D()->time->Set((int)timeLeft, true, 5);
             if (timeLeft <= 0.0f) {
                 decide = true;

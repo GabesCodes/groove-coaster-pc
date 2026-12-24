@@ -18,6 +18,8 @@ void applyVolumes();
 bool beginsFull();
 /** Whether the song list opens the folder of the last song by itself. For `selectmusic.cpp`. */
 bool opensLastFolder();
+/** Whether the menus have no countdowns: always in Free Play, and elsewhere unless the player wants them. */
+bool noTimeLimits();
 /** Whether a song pauses when the player goes to another window. */
 bool pausesAway();
 /** For tests: "Quit the game" only closes the menu. */

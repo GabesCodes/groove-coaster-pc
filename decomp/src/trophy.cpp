@@ -6,6 +6,18 @@
 #include <stdio.h>
 #include "trophy.h"
 
+#ifdef PC_EDITION
+/** Seconds that a time limit loses in this frame. None at home, unless the player wants the limits. */
+#define LIMIT_SECONDS() (pc::noTimeLimits() ? 0.0f : AppTimer()->Seconds())
+/** Shows the clock of a time limit, if it counts. */
+#define SHOW_LIMIT(common) if (!pc::noTimeLimits()) common->time->Show()
+#else
+/** Seconds that a time limit loses in this frame. */
+#define LIMIT_SECONDS() AppTimer()->Seconds()
+/** Shows the clock of a time limit. */
+#define SHOW_LIMIT(common) common->time->Show()
+#endif
+
 /** The rewards to show, in the order of `trophy_reword.cfg`. Filled by FindRewards(), freed with the task. */
 // GLOBAL: GC471 0x00811750
 static std::vector<TrophyReward> rewards;
@@ -112,7 +124,7 @@ static int StartCountdown(CSeq_Base* script)
 {
     timeLeft = 5.9f;
     Common2D()->time->Set((int)timeLeft, false, 5);
-    Common2D()->time->Show();
+    SHOW_LIMIT(Common2D());
     Common2D()->ShowControls(4, 13, GUIDE_NONE, GUIDE_NONE, false);
     return 1;
 }
@@ -317,7 +329,7 @@ static int WaitButton(CSeq_Base* script)
 {
     bool done = false;
     if (timeLeft > 0.0f) {
-        timeLeft = max(timeLeft - AppTimer()->Seconds(), 0.0f);
+        timeLeft = max(timeLeft - LIMIT_SECONDS(), 0.0f);
         Common2D()->time->Set((int)timeLeft, false, 5);
         if (timeLeft <= 0.0f) {
             done = true;

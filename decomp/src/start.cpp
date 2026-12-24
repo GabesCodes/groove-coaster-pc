@@ -13,6 +13,18 @@
 #include "start.h"
 #include "coin.h"
 
+#ifdef PC_EDITION
+/** Seconds that a time limit loses in this frame. None at home, unless the player wants the limits. */
+#define LIMIT_SECONDS() (pc::noTimeLimits() ? 0.0f : AppTimer()->Seconds())
+/** Shows the clock of a time limit, if it counts. */
+#define SHOW_LIMIT(common) if (!pc::noTimeLimits()) common->time->Show()
+#else
+/** Seconds that a time limit loses in this frame. */
+#define LIMIT_SECONDS() AppTimer()->Seconds()
+/** Shows the clock of a time limit. */
+#define SHOW_LIMIT(common) common->time->Show()
+#endif
+
 // GLOBAL: GC471 0x007f21c4
 char nameEntered[9];
 // GLOBAL: GC471 0x007f21cd
@@ -132,7 +144,13 @@ int HasTimedOut(CSeq_Base* script)
 // FUNCTION: GC471 0x005a37d0
 void StartCountdown::Step()
 {
-    Pass(AppTimer()->Seconds());
+#ifdef PC_EDITION
+    if (loudFrom == 0) {               // the welcome has no button and ends by itself
+        Pass(AppTimer()->Seconds());
+        return;
+    }
+#endif
+    Pass(LIMIT_SECONDS());
 }
 
 /** Empties the name for the name entry of a new card. */
@@ -870,7 +888,7 @@ static void Begin(CSeq_Base* script)
     Countdown()->Set(kAnswerTime, -1);
     CCommon2DTask* commonNo = Common2D();
     if (commonNo != NULL) {
-        commonNo->time->Show();
+        SHOW_LIMIT(commonNo);
     }
     CCommon3DTask* back = Common3D();
     if (back != NULL) {

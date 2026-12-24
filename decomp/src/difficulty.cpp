@@ -12,6 +12,18 @@
 #include <stdio.h>
 #include "difficulty.h"
 
+#ifdef PC_EDITION
+/** Seconds that a time limit loses in this frame. None at home, unless the player wants the limits. */
+#define LIMIT_SECONDS() (pc::noTimeLimits() ? 0.0f : AppTimer()->Seconds())
+/** Shows the clock of a time limit, if it counts. */
+#define SHOW_LIMIT(common) if (!pc::noTimeLimits()) common->time->Show()
+#else
+/** Seconds that a time limit loses in this frame. */
+#define LIMIT_SECONDS() AppTimer()->Seconds()
+/** Shows the clock of a time limit. */
+#define SHOW_LIMIT(common) common->time->Show()
+#endif
+
 /** Width of the screen in pixels, 720. An engine function, our program answers it itself. */
 // EXTERN: GC471 0x00452fc0
 float ScreenRight();
@@ -799,10 +811,7 @@ static int Start(CSeq_Base* script)
     if (Rule()->alternate == 0) {
         timeLeft = 35.9f;
         Common2D()->time->Set((int)timeLeft, true, 5);
-#ifdef PC_EDITION
-        if (!pc::freePlay())
-#endif
-        Common2D()->time->Show();
+        SHOW_LIMIT(Common2D());
     }
     showChoices = true;
     moving = false;
@@ -1554,7 +1563,7 @@ static int Choose(CSeq_Base* script)
         } else
 #endif
         if (Rule()->alternate == 0 && timeLeft >= 0.0f) {
-            timeLeft = max(timeLeft - AppTimer()->Seconds(), 0.0f);
+            timeLeft = max(timeLeft - LIMIT_SECONDS(), 0.0f);
             Common2D()->time->Set((int)timeLeft, true, 5);
             if (timeLeft <= 0.0f) {
                 decided = true;

@@ -77,6 +77,47 @@ public:
         on.FillPath(&brush,&path);
     }
     /**
+     * Writes a line in the same style around a middle.
+     * @param text    The text.
+     * @param size    Size of the letters in pixels.
+     * @param color   Color of the letters.
+     * @param x       Its middle.
+     * @param middle  Middle of the capital letters.
+     */
+    void centered(const wchar_t* text,float size,Gdiplus::Color color,float x,float middle){
+        const Gdiplus::FontFamily wanted(L"Segoe UI");
+        Gdiplus::GraphicsPath path;
+        path.AddString(text,-1,wanted.IsAvailable()?&wanted:Gdiplus::FontFamily::GenericSansSerif(),Gdiplus::FontStyleBold,size,
+                       Gdiplus::PointF(0,0),Gdiplus::StringFormat::GenericTypographic());
+        Gdiplus::RectF box;
+        path.GetBounds(&box);
+        write(text,size,true,color,2.5f,x-box.Width/2,middle,false);
+    }
+    /**
+     * Draws a player's card in the middle, without the word "IC card": here it is a file.
+     * @param width   Width of the picture.
+     * @param height  Its height.
+     * @param w       Width of the card.
+     * @param ground  On a dark ground, else on nothing.
+     */
+    void playerCard(float width,float height,float w,bool ground){
+        if(ground)dark(width,height);
+        const float h=w*.63f,x=(width-w)/2,y=(height-h)/2,d=18;
+        Gdiplus::LinearGradientBrush fill(Gdiplus::PointF(x,y),Gdiplus::PointF(x+w,y+h),Gdiplus::Color(255,255,120,190),Gdiplus::Color(255,120,70,220));
+        Gdiplus::GraphicsPath path;
+        path.AddArc(x,y,d,d,180,90);path.AddArc(x+w-d,y,d,d,270,90);path.AddArc(x+w-d,y+h-d,d,d,0,90);path.AddArc(x,y+h-d,d,d,90,90);
+        path.CloseFigure();
+        on.FillPath(&fill,&path);
+        Gdiplus::Pen edge(Gdiplus::Color(255,255,255,255),3);
+        on.DrawPath(&edge,&path);
+        endless(x+w/2,y+h/2,w*.48f,w*.1f,255);
+    }
+    /** Fills the picture with a dark ground, brighter at the bottom. */
+    void dark(float width,float height){
+        Gdiplus::LinearGradientBrush ground(Gdiplus::PointF(0,0),Gdiplus::PointF(0,height),Gdiplus::Color(255,58,48,92),Gdiplus::Color(255,104,92,150));
+        on.FillRectangle(&ground,0.f,0.f,width,height);
+    }
+    /**
      * Draws the sign for "without end", a lying eight, as a band with two edges like the game's own signs.
      * @param x      Middle.
      * @param y      Middle.
@@ -488,8 +529,44 @@ Symbol& clipAround(MovieData& movie,const char* name){
 }
 /** The number of credits below the menus: always "FREE PLAY", which is the name of our own card. */
 void cleanCommon(MovieData& movie){hide(clipAround(movie,"imc_foot_credit"),"imc_foot_credit");}
-/** The start screen: places in the ranking of the server, and the news that the first game costs no coins. */
+/**
+ * Repaints a text of a menu.
+ * @param movie   The movie.
+ * @param number  Index of its picture.
+ * @param width   Width that the picture must have, to be sure that it is the right one.
+ * @param height  Its height, in the same way.
+ * @param lines   The new lines.
+ */
+void rewrite(MovieData& movie,size_t number,unsigned width,unsigned height,std::initializer_list<const wchar_t*> lines){
+    auto& picture=movie.images.at(number);
+    if(picture.width!=width||picture.height!=height)throw std::runtime_error("Another picture than expected");
+    std::fill(picture.bgra.begin(),picture.bgra.end(),std::uint8_t(0));
+    Canvas on(picture);
+    float y=float(height)/2-11*float(lines.size()-1);
+    for(auto* line:lines){on.centered(line,17.5f,kPurple,float(width)/2,y);y+=22;}
+}
+/**
+ * The start screen: what it says about scanning a card, places in the ranking of the server, and the news that the first
+ * game costs no coins.
+ */
 void cleanStart(MovieData& movie){
+    rewrite(movie,59,282,44,{L"Your card is opened by itself.",L"Just a moment."});
+    rewrite(movie,65,346,48,{L"To play as a guest without your card,",L"press a button."});
+    rewrite(movie,43,390,64,{L"There is no card here yet.",L"Create your card now?"});
+    rewrite(movie,73,378,28,{L"Play as a guest, without a card?"});
+    rewrite(movie,40,252,22,{L"Play with this card?"});
+    auto& reader=movie.images.at(60);
+    if(reader.width!=378||reader.height!=178)throw std::runtime_error("Another picture of the reader");
+    std::fill(reader.bgra.begin(),reader.bgra.end(),std::uint8_t(0));
+    Canvas(reader).playerCard(378,178,150,true);
+    for(size_t n:{61,62,63,64}){           // the cabinet's card, its glow, and the arrow to the reader
+        auto& picture=movie.images.at(n);
+        std::fill(picture.bgra.begin(),picture.bgra.end(),std::uint8_t(0));
+    }
+    auto& own=movie.images.at(31);
+    if(own.width!=198||own.height!=126)throw std::runtime_error("Another picture of the card");
+    std::fill(own.bgra.begin(),own.bgra.end(),std::uint8_t(0));
+    Canvas(own).playerCard(198,126,190,false);
     auto& card=clipWith(movie,"jf_card_team_off");
     hide(card,"imc_card_rank_rkt_text");
     hide(card,"imc_card_rank_wld_text");

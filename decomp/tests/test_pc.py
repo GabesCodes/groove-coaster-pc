@@ -35,7 +35,7 @@ from image import ROOT  # noqa: E402
 
 BUILD = ROOT / "build/Win32"
 # Decompiled files that the PC edition may change. None of them runs during a song.
-MENUS = {"selectgame", "selectmusic", "difficulty", "result", "reward", "credit"}
+MENUS = {"start", "custom", "trophy", "selectgame", "selectmusic", "difficulty", "result", "reward", "credit"}
 # Files of port/ with additions: menu movies, test players, command line.
 PORT = {"anim_movie", "movies", "autoplay", "main"}
 # Files of port/ that run during a song and may only get new functions. What was there has to stay the same.
@@ -199,10 +199,11 @@ def menus(exe, arcade):
 
     def lengths(name):
         """How many frames each screen lasts until the next begins. Without startup and song list: they wait for threads
-        that load files, and there the arcade program itself differs by a few frames from run to run."""
+        that load files, and there the arcade program itself differs by a few frames from run to run. Without the
+        customize screen, where the PC edition leaves out the page about the cabinet's headphones."""
         list_of = runs[name][2]
         list_of = list_of[[s for _, s in list_of].index("CNoticeTask"):]
-        return [(s, after - f) for (f, s), (after, _) in zip(list_of, list_of[1:]) if s != "CSelectMusicTask"]
+        return [(s, after - f) for (f, s), (after, _) in zip(list_of, list_of[1:]) if s not in ("CSelectMusicTask", "CCustomTask")]
 
     expect("solo", lengths("solo") == lengths("arcade") and len(lengths("solo")) > 20,
            f"{len(lengths('solo'))} screens and songs last exactly as long as in the arcade program")
@@ -269,6 +270,7 @@ def panels(exe):
     menu = ["--repeat", "CSelectMusicTask+30-33:100:1024"]         # the key for the menu
     item = ["--repeat", "CDifficultyTask+60-63:900:8", "--repeat", "CDifficultyTask+90-93:900:2"]
     many = "U" * 60
+    wait = ["--repeat", "-CSelectGameTask:60:16"]                  # presses until this screen is there, then nothing
     jobs = [("leave", exe, 30000, ["--free", "1", "--leave", "500", *item], card),
             ("restart", exe, 30000, ["--free", "1", "--restart", "500"], card),
             ("finder", exe, 6000, ["--quick", "--auto", "--list", "UUUUUUUUUUUU", *menu, "--panel", "DBmasakiDDDDDB"], card),
@@ -276,7 +278,9 @@ def panels(exe):
             ("measure", exe, 6000, ["--quick", "--auto", "--list", many, *menu, "--panel", "DDBBB" + "B" * 45], card),
             ("quick", exe, 6000, ["--auto", "--list", many], card, "start.quick=1"),
             ("quick-new", exe, 1500, ["--auto"], None, "start.quick=1"),
-            ("last", exe, 30000, ["--free", "1"], card)]
+            ("last", exe, 30000, ["--free", "1"], card),
+            ("patient", exe, 12000, wait, card),
+            ("limits", exe, 12000, wait, card, "menu.limits=1")]
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         runs = {r[0]: r for r in pool.map(play, jobs)}
 
@@ -315,6 +319,8 @@ def panels(exe):
     for name in ("quick", "quick-new"):
         expect(name, ("CSelectMusicTask" in [s for _, s in runs[name][2]]) == (name == "quick") and "The quick start ends" in runs[name][3] or
                name == "quick-new" and "The quick start" not in runs[name][3], "straight to the song list" if name == "quick" else "not without a card")
+    waited = {n: "CSelectGameTask" in [s for _, s in runs[n][2]] and runs[n][2][-1][1] == "CSelectGameTask" for n in ("patient", "limits")}
+    expect("patient", waited == {"patient": True, "limits": False}, "the menus wait for the player, and have the arcade's limits if he wants them")
     # The next start: the list opens with the song that was played last, in the tab where it was found.
     place = ini("last").get("list.place", "0 0 0").split()
     _, code, _, text = play(("last-again", exe, 6000, ["--quick", "--auto", "--list", "U"], card, f"list.place={' '.join(place)}"))

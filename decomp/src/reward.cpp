@@ -12,6 +12,18 @@
 #include "reward.h"
 #include "catalog.h"
 
+#ifdef PC_EDITION
+/** Seconds that a time limit loses in this frame. None at home, unless the player wants the limits. */
+#define LIMIT_SECONDS() (pc::noTimeLimits() ? 0.0f : AppTimer()->Seconds())
+/** Shows the clock of a time limit, if it counts. */
+#define SHOW_LIMIT(common) if (!pc::noTimeLimits()) common->time->Show()
+#else
+/** Seconds that a time limit loses in this frame. */
+#define LIMIT_SECONDS() AppTimer()->Seconds()
+/** Shows the clock of a time limit. */
+#define SHOW_LIMIT(common) common->time->Show()
+#endif
+
 /**
  * Sorts titles by kind, then by id. Defined in `custom.cpp`.
  * @param[in,out] titles  The list.
@@ -1223,7 +1235,7 @@ static int StartLastWait(CSeq_Base* script)
     if (session->GamesStarted() > 1) {
 #endif
         Common2D()->time->Set((int)timeLeft, true, 5);
-        Common2D()->time->Show();
+        SHOW_LIMIT(Common2D());
 #ifdef PC_EDITION
         Common2D()->ShowControls(1, 13, GUIDE_NONE, GUIDE_NONE, false);
 #else
@@ -1244,7 +1256,7 @@ static int StartTitleWait(CSeq_Base* script)
 {
     timeLeft = 5.9f;
     Common2D()->time->Set((int)timeLeft, false, 5);
-    Common2D()->time->Show();
+    SHOW_LIMIT(Common2D());
     Common2D()->ShowControls(4, 13, GUIDE_NONE, GUIDE_NONE, false);
     return 1;
 }
@@ -1380,12 +1392,12 @@ void CRewardTask::OnFrameLabel(Anim::Instance* clip, Anim::Frame* frame)
         moving = false;
     } else if (CompareText(frame->name, "tg_gmexp_start") == 0) {
         Common2D()->time->Set((int)explainTime, true, 5);
-        Common2D()->time->Show();
+        SHOW_LIMIT(Common2D());
         Common2D()->ShowControls(4, 15, GUIDE_NONE, GUIDE_NONE, false);
         moving = false;
     } else if (CompareText(frame->name, "tg_gmexp_end") == 0) {
         Common2D()->time->Set((int)timeLeft, true, 5);
-        Common2D()->time->Show();
+        SHOW_LIMIT(Common2D());
         Common2D()->ShowControls(2, 13, 9, GUIDE_NONE, false);
         moving = false;
     }
@@ -1544,7 +1556,7 @@ static int WaitLast(CSeq_Base* script)
     if (!moving) {
         if (!explaining) {
             if (timeLeft > 0.0f) {
-                timeLeft = max(timeLeft - AppTimer()->Seconds(), 0.0f);
+                timeLeft = max(timeLeft - LIMIT_SECONDS(), 0.0f);
                 Common2D()->time->Set((int)timeLeft, true, 5);
                 if (timeLeft <= 0.0f) {
                     done = true;
@@ -1576,7 +1588,7 @@ static int WaitLast(CSeq_Base* script)
             }
         } else {
             if (explainTime > 0.0f) {
-                explainTime = max(explainTime - AppTimer()->Seconds(), 0.0f);
+                explainTime = max(explainTime - LIMIT_SECONDS(), 0.0f);
                 Common2D()->time->Set((int)explainTime, true, 5);
                 if (explainTime <= 0.0f) {
                     done = true;
@@ -1605,7 +1617,7 @@ static int WaitTitle(CSeq_Base* script)
 {
     bool done = false;
     if (timeLeft > 0.0f) {
-        timeLeft = max(timeLeft - AppTimer()->Seconds(), 0.0f);
+        timeLeft = max(timeLeft - LIMIT_SECONDS(), 0.0f);
         Common2D()->time->Set((int)timeLeft, false, 5);
         if (timeLeft <= 0.0f) {
             done = true;

@@ -9,6 +9,18 @@
 #include "selectmusic.h"
 #include "selectgame.h"
 
+#ifdef PC_EDITION
+/** Seconds that a time limit loses in this frame. None at home, unless the player wants the limits. */
+#define LIMIT_SECONDS() (pc::noTimeLimits() ? 0.0f : AppTimer()->Seconds())
+/** Shows the clock of a time limit, if it counts. */
+#define SHOW_LIMIT(common) if (!pc::noTimeLimits()) common->time->Show()
+#else
+/** Seconds that a time limit loses in this frame. */
+#define LIMIT_SECONDS() AppTimer()->Seconds()
+/** Shows the clock of a time limit. */
+#define SHOW_LIMIT(common) common->time->Show()
+#endif
+
 // Library functions this file calls, for match.py.
 // EXTERN: GC471 0x00505785
 // _sprintf
@@ -552,7 +564,7 @@ static int Greet(CSeq_Base* script)
     if (Rule()->alternate == 0) {
         timeLeft = 20.9f;
         Common2D()->time->Set((int)timeLeft, true, 5);
-        Common2D()->time->Show();
+        SHOW_LIMIT(Common2D());
     }
     if (LastChoice(choice) != -1 || NextChoice(choice) != -1) {
         Common2D()->ShowControls(2, 1, 11, 0, false);
@@ -595,7 +607,7 @@ static int Choose(CSeq_Base* script)
     UpdateLink(script);
     bool decided = false;
     if (Rule()->alternate == 0 && timeLeft > 0.0f) {
-        timeLeft = max(timeLeft - AppTimer()->Seconds(), 0.0f);
+        timeLeft = max(timeLeft - LIMIT_SECONDS(), 0.0f);
         Common2D()->time->Set((int)timeLeft, true, 5);
         if (timeLeft <= 0.0f) {
             decided = true;
@@ -697,7 +709,7 @@ static int AskTutorial(CSeq_Base* script)
     UpdateLink(script);
     bool decided = false;
     if (Rule()->alternate == 0 && timeLeft >= 0.0f) {
-        timeLeft = max(timeLeft - AppTimer()->Seconds(), 0.0f);
+        timeLeft = max(timeLeft - LIMIT_SECONDS(), 0.0f);
         Common2D()->time->Set((int)timeLeft, true, 5);
         if (timeLeft <= 0.0f) {
             if (!playTutorial) {

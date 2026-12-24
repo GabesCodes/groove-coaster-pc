@@ -35,14 +35,17 @@ What the PC edition adds
     straight to the song list of Free Play, with your card.
   - The song list opens at the song you played last.
   - Free Play: the second card on the screen "Select game mode". Any number of
-    songs and no countdowns in its menus. To stop, hold the left stick to the left
+    songs. To stop, hold the left stick to the left
     and the right stick to the right for a second in the song list (keyboard: A
     and the right arrow). Then come the rewards and the end of the game.
   - Favorites: push both sticks together for a moment on a song in the song list
     (keyboard: D and the left arrow). The star shows it, and the tab "Favorite"
     has all of them. The same again takes it back. Needs a card, not for guests.
   - Gone from the menus: cards, tabs, icons and texts that need the server, a
-    second cabinet or coins.
+    second cabinet, a card reader or coins, and the page about the cabinet's
+    headphones.
+  - The menus have no countdowns. Options, "Countdowns" brings the arcade's back.
+    Free Play never has them.
   - The songs themselves are the arcade's: same code, judging and score.
 
 Playing
