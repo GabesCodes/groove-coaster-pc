@@ -1,5 +1,7 @@
 # Groove Coaster 4MAX decompilation
 
+**English** | [日本語](README.ja.md)
+
 The arcade game **Groove Coaster 4MAX Diamond Galaxy**, version 4.71, as C++ source code that you can read, build and play on a normal Windows PC.
 
 <p align="center">

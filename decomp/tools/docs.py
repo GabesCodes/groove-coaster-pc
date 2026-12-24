@@ -12,6 +12,9 @@ else: port, the tests, and the Python tools. Name its files with their folder, s
 port/flow/main.cpp. Tests need a description of each thing, but not of parameters. Python needs a docstring for every
 function and type.
 
+The main guides also exist in Japanese, in build/docs/ja: docs/guide/*.ja.md and README.ja.md. They link to the English
+description of the code. Who changes a number, a name in `code` or a link in English has to change it there too.
+
 Doxygen reads copies of decomp/src, to which this adds every function's original address and match status. What a
 header declares is described there. A .cpp file describes only what no header has: its own functions, variables, types
 and macros. It is a fault when
@@ -20,6 +23,7 @@ and macros. It is a fault when
   - a described parameter does not exist, or Doxygen warns about anything else
   - a function named under @callers does not refer to it in the original (needs game471.exe and build/scan.json)
   - with --check: the code itself, or the line under an address note, is not the same as in Git
+  - a Japanese page lacks a chapter, number, name in `code` or link to the code that the English one has
   - a link leads nowhere, a page needs the internet, or a page shows source code or a path of this computer
 
 Files in UNFINISHED may still miss descriptions. The rules for writing are in docs/guide/style.md.
@@ -67,6 +71,10 @@ DOWNLOADS = [                          # address, SHA-256, folder
     ("https://github.com/jothepro/doxygen-awesome-css/archive/refs/tags/v2.5.0.zip",
      "853d5939f724fd3b388b8a33f5459ba8a50a7972df3e721d7d66da05d82eea33", THEME.parent),
 ]
+# The pages that exist in Japanese: the name of the file, and of its page on the site.
+JAPANESE = {"main": "index", "setup": "guide_setup", "gamefiles": "guide_gamefiles", "controls": "guide_controls",
+            "gameplay": "guide_gameplay", "game": "guide_game", "judging": "guide_judging"}
+HEADINGS = {"setup": ("Setup", "セットアップ"), "controls": ("Controls", "操作方法")}      # chapters of README.md and README.ja.md
 SCRIPTS = ["darkmode-toggle", "fragment-copy-button", "paragraph-link", "interactive-toc"]
 
 NOTE = re.compile(r"\s*// (FUNCTION|FOLDED|EXTERN): GC471 0x([0-9a-f]{8})(?:\s+(\S+))?")
@@ -386,21 +394,24 @@ def pages(functions, found, counts, places):
         '<table class="doxtable" id="functions"><tbody><tr class="top"><th>Address</th><th>Function</th><th>Body in</th><th>Bytes</th><th>Status</th></tr>\n'
         + "\n".join(rows) + "\n</tbody></table>\n<script>\n" + FILTER + "</script>\n@endhtmlonly\n", encoding="utf-8")
 
-    for name in ("Setup", "Controls"):
-        (folder / f"{name.lower()}.md").write_text(from_readme(name), encoding="utf-8")
+    for name in HEADINGS:
+        (folder / f"{name}.md").write_text(from_readme(name), encoding="utf-8")
     (folder / "coverage.md").write_text(coverage(counts, "A .cpp file counts only what no header declares."), encoding="utf-8")
     return folder
 
 
-def from_readme(name):
-    """A page made from one part of README.md, such as "Setup", so that both always say the same."""
-    text = re.search(rf"^## {name}\n(.*?)(?=^## )", (ROOT / "README.md").read_text(encoding="utf-8"), re.M | re.S)[1]
+def from_readme(name, japanese=False):
+    """A page made from one chapter of README.md or README.ja.md, such as "setup", so that both always say the same."""
+    heading = HEADINGS[name][japanese]
+    text = (ROOT / ("README.ja.md" if japanese else "README.md")).read_text(encoding="utf-8")
+    text = re.search(rf"^## {heading}\n(.*?)(?=^## )", text, re.M | re.S)[1]
     text = re.sub(r"^###", "##", text, flags=re.M)
-    text = re.sub(r"!\[([^\]]*)\]\(docs/images/([^)]*)\)", r'<img src="\2" alt="\1">', text)
-    text = re.sub(r"\[([^\]]+)\]\(#(\w+)\)", r"@ref guide_\2", text)
-    text = re.sub(r"\[([^\]]+)\]\(docs/guide/(\w+)\.md\)", r"@ref guide_\2", text)
+    text = re.sub(r"!\[([^\]]*)\]\(docs/images/([^)]*)\)", rf'<img src="{"../" * japanese}\2" alt="\1">', text)
+    pages = {names[japanese].lower(): f"guide_{page}" for page, names in HEADINGS.items()}
+    text = re.sub(r"\[([^\]]+)\]\(#(\w+)\)", lambda m: f'@ref {pages.get(m[2], m[2])} "{m[1]}"', text)
+    text = re.sub(r"\[([^\]]+)\]\(docs/guide/(\w+)(?:\.ja)?\.md\)", r'@ref guide_\2 "\1"', text)
     text = re.sub(r"\[([^\]]+)\]\((?!https?:)[^)]*\)", r"\1", text)     # links to files of the project lead nowhere on the site
-    return f"# {name} {{#guide_{name.lower()}}}\n\n[TOC]\n" + text
+    return f"# {heading} {{#guide_{name}}}\n\n[TOC]\n" + text
 
 
 STATUSES = """
@@ -497,7 +508,100 @@ def parameters(m, place):
     return out
 
 
+# ---- the pages in Japanese
+
+def japanese(known, text):
+    """A Japanese page as Doxygen needs it. Doxygen takes a name or ** that touches a Japanese letter for a part of a word.
+    So this writes the links to the code and the bold text out. `known` are all names that the site describes."""
+    def link(m):
+        """A name as a link, when it is one of ours. Everything else that the pattern finds stays."""
+        name = m[2] and m[2].removeprefix("#").removesuffix("()")
+        return f'@ref {name} "{m[2].removeprefix("#")}"' if name in known else m[0]
+    out = []
+    for i, part in enumerate(re.split(r"(^```.*?^```$)", text, flags=re.M | re.S)):
+        if i % 2 == 0:
+            part = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", part)
+            part = re.sub(r"(?<!\*)\*([^\s*][^*\n]*)\*", r"<i>\1</i>", part)
+            part = re.sub(r"(^#.*$|`[^`\n]*`|\[[^\]]*\]\([^)]*\)|<[^>]*>|@\w+ \w+(?: \"[^\"\n]*\")?)|((?<!\w)#?[A-Z]\w*(?:::\w+)*(?:\(\))?)",
+                          link, part, flags=re.M | re.A)
+        out.append(part)
+    return "".join(out)
+
+
+def build_japanese():
+    """The Japanese pages, which link to the first part of the site. It must be finished. Returns Doxygen's warnings."""
+    folder = WORK / "pages-ja"
+    folder.mkdir()
+    # What the first part has. The pages that exist in Japanese are left out, or the search would find both.
+    tags = re.sub(r'  <compound kind="page">.*?</compound>\n', lambda m: "" if any(f"<filename>{p}.html<" in m[0] or f"<filename>{p}<" in m[0] for p in JAPANESE.values()) else m[0],
+                  (WORK / "site.tag").read_text(encoding="utf-8"), flags=re.S)
+    (WORK / "ja.tag").write_text(tags, encoding="utf-8")
+    names = set()
+    for compound in ET.fromstring(tags).iter("compound"):
+        inside = "" if compound.get("kind") == "file" else compound.findtext("name") + "::"
+        names |= {inside[:-2]} | {inside + m.findtext("name") for m in compound.iter("member")}
+    for name in JAPANESE:
+        text = from_readme(name, True) if name in HEADINGS else (GUIDE / f"{name}.ja.md").read_text(encoding="utf-8")
+        (folder / f"ja_{name}.md").write_text(japanese(names, text), encoding="utf-8")
+    texts = [folder / f"ja_{name}.md" for name in JAPANESE]
+    return site(WORK / "ja", texts[0], texts[1:], None, [
+        "OUTPUT_LANGUAGE = Japanese", 'PROJECT_BRIEF = "デコンパイルしたソースコード"', "GENERATE_XML = NO", "EXTERNAL_PAGES = NO", "SHOW_FILES = NO",
+        f'TAGFILES = "{(WORK / "ja.tag").as_posix()}=.."', f'LAYOUT_FILE = "{(WORK / "layout.ja.xml").as_posix()}"'])
+
+
+def facts(text):
+    """[(heading, what a translation must have too)] of every chapter: numbers, names in `code` and pages it refers to."""
+    text = re.sub(r"^```\{\.unparsed\}.*?^```$", "", text, flags=re.M | re.S)
+    out = []
+    for part in re.split(r"^(?=##+ )", text, flags=re.M):
+        found = collections.Counter(re.findall(r"`([^`\n]+)`", part)) + collections.Counter(a or b for a, b in re.findall(r"@(?:ref|subpage) (\w+)|\]\((?:\.\./)?([\w/]+)\.html\)", part))
+        found += collections.Counter(re.findall(r"(?<![\w.])\d+(?:[.,]\d+)*", part))
+        out.append((part.split("\n")[0].strip("# "), found))
+    return out
+
+
+def translated():
+    """What the Japanese pages lack that the English ones have."""
+    pairs = [("README.ja.md", (ROOT / "README.md").read_text(encoding="utf-8"), (ROOT / "README.ja.md").read_text(encoding="utf-8"))]
+    pairs += [(f"{n}.ja.md", *((GUIDE / f"{n}{x}.md").read_text(encoding="utf-8") for x in ("", ".ja"))) for n in JAPANESE if n not in HEADINGS]
+    out = []
+    for name, english, other in pairs:
+        ours, theirs = facts(english), facts(other)
+        if len(ours) != len(theirs):
+            out.append(f"{name}: has {len(theirs)} chapters, the English page has {len(ours)}")
+            continue
+        for (heading, a), (_, b) in zip(ours, theirs):
+            out += [f"{name}: \"{heading}\" lacks {x}, which the English page has" for x in a - b]
+    for page in JAPANESE.values():       # the links that Doxygen made of names
+        both = [dict(re.findall(r'<a class="el(?:Ref)?" href="(?:\.\./)?((?:class|struct|\w+_8)[^"]*)"[^>]*>([^<]*)</a>',
+                                (SITE / f / f"{page}.html").read_text(encoding="utf-8"))) for f in ("", "ja")]
+        # Doxygen also links words such as "Note" and "Avatar", because types have these names.
+        out += [f"{page}.html in Japanese lacks the link to {name}" for x, name in both[0].items() if x not in both[1] and not re.fullmatch("[A-Z][a-z]+", name)]
+    return out
+
+
+def languages():
+    """Puts the choice of language on every page. It leads to the same page, or to the first one where there is no other."""
+    def one(path):
+        """Changes one page."""
+        name, here = path.relative_to(SITE).as_posix(), path.parent.name == "ja"
+        if here:
+            english, other = "../" + path.name, path.name
+        else:
+            english = path.name
+            other = "../" * name.count("/") + "ja/" + (name if name.removesuffix(".html") in JAPANESE.values() else "index.html")
+        now = ' aria-current="true"'
+        text = path.read_text(encoding="utf-8")
+        path.write_text(text.replace("<!--languages-->", f'<div id="languages"><a href="{english}" lang="en"{"" if here else now}>English</a>'
+                                     f'<a href="{other}" lang="ja"{now if here else ""}>日本語</a></div>'), encoding="utf-8", newline="\n")
+    with concurrent.futures.ThreadPoolExecutor(16) as pool:
+        list(pool.map(one, [p for p in SITE.rglob("*.html") if p.name not in ("doxygen_crawl.html",)]))
+
+
 # ---- making the site
+
+TOP = "</div>\n<!--END TITLEAREA-->"      # the end of the block with the title, in Doxygen's page header
+
 
 def header():
     """Doxygen's own page header with the scripts of the theme."""
@@ -507,6 +611,8 @@ def header():
     scripts = "".join(f'<script type="text/javascript" src="$relpath^doxygen-awesome-{s}.js"></script>\n'
                       f'<script type="text/javascript">DoxygenAwesome{names[s]}.init()</script>\n' for s in SCRIPTS)
     text = (WORK / "header.html").read_text(encoding="utf-8").replace("</head>", scripts + "</head>")
+    assert text.count(TOP) == 1, "Doxygen's page header is not as expected"
+    text = text.replace(TOP, "<!--languages-->" + TOP)
     (WORK / "header.html").write_text(text, encoding="utf-8")
     subprocess.run([str(DOXYGEN), "-l", "layout.xml"], cwd=WORK, check=True, capture_output=True)
     text = (WORK / "layout.xml").read_text(encoding="utf-8")
@@ -515,6 +621,10 @@ def header():
     for kind in ("classmembers", "globals", "namespacemembers"):
         text = re.sub(rf'(<tab type="{kind}" visible=)"yes"', r'\1"no"', text)
     (WORK / "layout.xml").write_text(text, encoding="utf-8")
+    english = [("annotated.html", "クラス（英語）"), ("files.html", "ファイル（英語）"), ("addresses.html", "元のアドレス（英語）"), ("port/index.html", "移植、テスト、ツール（英語）")]
+    tabs = "".join(f'<tab type="user" url="../{page}" title="{title}"/>' for page, title in english)
+    (WORK / "layout.ja.xml").write_text(re.sub(r"<navindex>.*?</navindex>", f'<navindex><tab type="mainpage" visible="yes" title=""/>'
+                                               f'<tab type="pages" visible="yes" title="" intro=""/>{tabs}</navindex>', text, flags=re.S), encoding="utf-8")
 
 
 def search(functions, places, folder):
@@ -551,7 +661,7 @@ def remove(folder):
 
 
 def build():
-    """Builds both parts of the site and puts them in the place of the old one.
+    """Builds all parts of the site and puts them in the place of the old one.
     Returns the functions, the entries of decomp/src, {address: its place on the site}, the counts of both parts,
     what is not described, and Doxygen's warnings."""
     if not DOXYGEN.exists() or not THEME.exists():
@@ -570,7 +680,9 @@ def build():
     made = pages(functions, found, counts, {})
     warnings = site(WORK / "site", "main.md", [made / "setup.md", GUIDE / "gamefiles.md", made / "controls.md", GUIDE / "gameplay.md", GUIDE / "game.md", GUIDE / "judging.md", GUIDE / "quirks.md", made / "addresses.md",
                                                     GUIDE / "working.md", GUIDE / "style.md", made / "coverage.md"], source,
-                    [f'HTML_EXTRA_FILES += "{p.as_posix()}"' for p in sorted((ROOT / "docs/images").iterdir())])
+                    [f'HTML_EXTRA_FILES += "{p.as_posix()}"' for p in sorted((ROOT / "docs/images").iterdir())]
+                    + [f'GENERATE_TAGFILE = "{(WORK / "site.tag").as_posix()}"'])
+    warnings += build_japanese()
     # Now that Doxygen has chosen the pages, link the addresses to them.
     at = {(e.file, e.line): e.address for es in found.values() for e in es if e.address}
     places = {}
@@ -591,7 +703,9 @@ def build():
     remove(SITE)
     (WORK / "site/html").replace(SITE)
     (WORK / "port/html").replace(SITE / "port")
-    return functions, found, places, counts, missing + lacking, warnings + there
+    (WORK / "ja/html").replace(SITE / "ja")
+    languages()
+    return functions, found, places, counts, missing + lacking + translated(), warnings + there
 
 
 def build_rest(functions):
@@ -613,11 +727,11 @@ def build_rest(functions):
 
 
 def site(folder, first, texts, source, extra):
-    """One part of the site. Returns Doxygen's warnings."""
+    """One part of the site. `source` is the folder with the code, None for a part without. Returns Doxygen's warnings."""
     css = ["doxygen-awesome.css", "doxygen-awesome-sidebar-only.css", "doxygen-awesome-sidebar-only-darkmode-toggle.css"]
-    warnings = doxygen(folder, [GUIDE / first, *texts, source], [
+    warnings = doxygen(folder, [GUIDE / first, *texts, *([source] if source else [])], [
         f'USE_MDFILE_AS_MAINPAGE = "{(GUIDE / first).as_posix()}"',
-        "STRIP_FROM_PATH = " + " ".join(sorted({f'"{p.as_posix()}"' for p in [source, GUIDE, *(p.parent for p in texts)]})),
+        "STRIP_FROM_PATH = " + " ".join(sorted({f'"{p.as_posix()}"' for p in [source, GUIDE, *(p.parent for p in texts)] if p})),
         f'HTML_HEADER = "{(WORK / "header.html").as_posix()}"', f'LAYOUT_FILE = "{(WORK / "layout.xml").as_posix()}"',
         "HTML_EXTRA_STYLESHEET = " + " ".join(f'"{(THEME / c).as_posix()}"' for c in css) + f' "{(GUIDE / "site.css").as_posix()}"',
         "HTML_EXTRA_FILES = " + " ".join(f'"{(THEME / f"doxygen-awesome-{s}.js").as_posix()}"' for s in SCRIPTS), *extra])
@@ -843,6 +957,7 @@ def main():
         parser.add_argument("--" + option, nargs="+", metavar="FILE")
     parser.add_argument("--since", default="HEAD", help="what --check compares the code with")
     args = parser.parse_args()
+    sys.stdout.reconfigure(errors="backslashreplace")       # Japanese in a window that does not know it
     if args.setup:
         return setup()
     if not DOXYGEN.exists() or not THEME.exists():
@@ -869,7 +984,7 @@ def main():
         print(f"{'':32}" + "".join(f"{k + 's':>16}" for k in KINDS))
         for file in counts:
             print(f"{file:32}" + "".join(f"{share(counts[file], k):>16}" for k in KINDS))
-    ours = {f.split("/")[-1] for f in counts if f not in UNFINISHED} - {f.split("/")[-1] for f in UNFINISHED} | {p.name for p in GUIDE.glob("*.md")} | {"addresses.md", "coverage.md"}
+    ours = {f.split("/")[-1] for f in counts if f not in UNFINISHED} - {f.split("/")[-1] for f in UNFINISHED} | {p.name for p in GUIDE.glob("*.md")} | {"addresses.md", "coverage.md"} | {f"{x}{n}.md" for n in JAPANESE for x in ("", "ja_")}
     mine = []
     for w in warnings:
         m = re.match(r"(?:.*[/\\])?([\w.-]+\.(?:h|hpp|cpp|py|md)):(\d+: .*)", w)

@@ -84,6 +84,10 @@ A constructor, destructor or a function without parameters may also be one line 
 - **Tests:** one line for each function, type, field and variable. Parameters need nothing. For a test case: what it proves.
 - **Python:** a docstring for every function and type, also for functions inside functions. One line, more only if needed.
 
+## The pages in Japanese
+
+The guides for readers also exist in Japanese: `README.ja.md` and the `.ja.md` files in `docs/guide`. The description of the code does not. Who changes one of these guides in English changes the Japanese one too. `docs.py` reports a chapter, number, name in code or link that is missing there, but it cannot see that a sentence says something else.
+
 ## Check it
 
 ```powershell

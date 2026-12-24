@@ -42,6 +42,12 @@ MISTAKES = [
     ("two", "judge.cpp", "/** Turns a part into percent. */\n", "", "kPercent is not described"),
     ("two", "score.cpp", " * @param kind  A #MarkKind.\n * @return Units of points, 0 for a kind without ticks.\n", " * @return Units of points, 0 for a kind without ticks.\n",
      "TickWeight: parameter kind is not described"),
+    ("two", "judging.ja.md", "GREAT ではターゲットの得点がすべて入り、COOL では 75 %", "GREAT ではターゲットの得点がすべて入り、COOL では 57 %", 'judging.ja.md: "Points" lacks 75'),
+    ("two", "judging.ja.md", "`JudgTimeOffset`", "`JudgeTimeOffset`", 'judging.ja.md: "The clock" lacks JudgTimeOffset'),
+    ("two", "judging.ja.md", "| Judge::IsFlicked() |", "| IsFlicked() |", "guide_judging.html in Japanese lacks the link to Judge::IsFlicked()"),
+    ("two", "game.ja.md", "## 画面\n", "", "game.ja.md: has 10 chapters"),
+    ("two", "main.ja.md", "[Files](../files.html)", "[Files](../filez.html)", ('main.ja.md: "Where to go next" lacks files', "ja/index.html: broken link to ../filez.html")),
+    ("two", "gamefiles.ja.md", "@ref guide_working \"", "@ref guide_work \"", ('gamefiles.ja.md: "Version 4.71" lacks guide_working', "unable to resolve reference to 'guide_work'")),
 ]
 
 # The same for --check, which also compares with Git: file, old text, new text, what it must report.
