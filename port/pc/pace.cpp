@@ -6,6 +6,9 @@
 #include "../../decomp/src/flow.h"
 #include "../../decomp/src/view.h"
 #include "pace.hpp"
+#include "store.hpp"
+#include <atomic>
+#include <thread>
 
 namespace pc {
 namespace {
@@ -30,14 +33,84 @@ int lines=0;                       ///< Lines in the log so far.
 long long clock(){LARGE_INTEGER t;QueryPerformanceCounter(&t);return t.QuadPart;}
 /** Milliseconds between two times of the clock. */
 double ms(long long from,long long to){return double(to-from)*1000/double(rate);}
+/**
+ * Looks over the game's shoulder while a frame hangs, with the setting `pace.stack=1`. Only for tests.
+ *
+ * A thread of its own stops the game for a moment, copies the addresses on its stack and lets it go on. The game writes
+ * them to the log when the frame is over. Nothing else may happen while it stands still, it could hold any lock.
+ */
+struct Watcher {
+    static constexpr int kLooks=4, ///< So many looks at one frame at most.
+        kDeep=6000;                ///< Values of the stack that are copied.
+    std::atomic<long long> since=0;///< When the frame began. 0 while the game waits for the next one.
+    std::atomic<int> looks=0;      ///< Finished looks at this frame.
+    double when[kLooks]{};         ///< Milliseconds into the frame.
+    DWORD stack[kLooks][kDeep+1]{},///< Where the game was, then its stack.
+        size[kLooks]{},            ///< Values in it.
+        top=0;                     ///< End of the stack's memory.
+    HANDLE game=nullptr;           ///< The thread of the game.
+    std::jthread thread;           ///< The one that looks.
+    /** Begins, on the thread of the game. */
+    void start(){
+        DuplicateHandle(GetCurrentProcess(),GetCurrentThread(),GetCurrentProcess(),&game,0,FALSE,DUPLICATE_SAME_ACCESS);
+        top=DWORD(reinterpret_cast<NT_TIB*>(NtCurrentTeb())->StackBase);
+        thread=std::jthread([this](std::stop_token end){while(!end.stop_requested()){Sleep(5);look();}});
+    }
+    /** One look, if the frame hangs: after 60 ms and then every 200. */
+    void look(){
+        const long long from=since;
+        const int n=looks;
+        if(!from||n>=kLooks||ms(from,clock())<60+200*n)return;
+        CONTEXT c{};
+        c.ContextFlags=CONTEXT_CONTROL;
+        if(SuspendThread(game)==DWORD(-1))return;
+        const bool same=since==from&&GetThreadContext(game,&c);
+        if(same){
+            size[n]=(std::min)(DWORD(kDeep),(top-c.Esp)/4);
+            stack[n][0]=c.Eip;
+            memcpy(stack[n]+1,reinterpret_cast<void*>(c.Esp),size[n]*4);
+            when[n]=ms(from,clock());
+            looks=n+1;
+        }
+        ResumeThread(game);
+    }
+    /** Writes the looks to the log: every address on the stack that follows a call, as module and offset. */
+    void tell(){
+        for(int i=0;i<looks;++i){
+            std::string text;
+            int found=0;
+            for(DWORD k=0;k<=size[i]&&found<60;++k){
+                const DWORD at=stack[i][k];
+                HMODULE m=nullptr;
+                MEMORY_BASIC_INFORMATION page{};
+                if(at<0x10000||!VirtualQuery(reinterpret_cast<void*>(at),&page,sizeof page)||page.Type!=MEM_IMAGE||
+                   !(page.Protect&(PAGE_EXECUTE|PAGE_EXECUTE_READ|PAGE_EXECUTE_READWRITE|PAGE_EXECUTE_WRITECOPY)))continue;
+                const auto* b=reinterpret_cast<const BYTE*>(at);
+                if(k&&(at-DWORD(page.BaseAddress)<7||(b[-5]!=0xe8&&b[-2]!=0xff&&b[-3]!=0xff&&b[-6]!=0xff&&b[-7]!=0xff)))continue;
+                if(!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                       reinterpret_cast<LPCSTR>(at),&m))continue;
+                char file[MAX_PATH]{},one[MAX_PATH+16];
+                GetModuleFileNameA(m,file,sizeof file);
+                const char* name=strrchr(file,'\\');
+                sprintf_s(one," %s+%x",name?name+1:file,at-DWORD(m));
+                text+=one;
+                ++found;
+            }
+            flow::note("  after %.0f ms:%s",when[i],text.c_str());
+        }
+    }
+};
+std::unique_ptr<Watcher> watcher;  ///< Only with the setting.
 }
 void paceBegin(){
-    if(!rate){LARGE_INTEGER f;QueryPerformanceFrequency(&f);rate=f.QuadPart;}
+    if(!rate){LARGE_INTEGER f;QueryPerformanceFrequency(&f);rate=f.QuadPart;if(setting("pace.stack",0)){watcher=std::make_unique<Watcher>();watcher->start();}}
     parts.clear();
     begun=last=clock();
+    if(watcher){watcher->looks=0;watcher->since=begun;}
 }
 void paceMark(const char* part){const auto t=clock();parts.push_back({part,ms(last,t)});last=t;}
 void paceEnd(){
+    if(watcher)watcher->since=0;
     const double all=ms(begun,last);
     const bool song=flow::hasTask("CGameMainTask");
     auto& t=totals[song];
@@ -54,8 +127,10 @@ void paceEnd(){
     for(auto& p:parts)if(p.ms>=1){sprintf_s(one,", %s %.0f",p.name,p.ms);text+=one;}
     if(song)flow::note("Slow frame: %.0f ms in song %d, frame %d of it%s",all,Options()->stageId,Tune()->frame,text.c_str());
     else flow::note("Slow frame: %.0f ms in %s%s",all,where,text.c_str());
+    if(watcher)watcher->tell();
 }
 void paceTotals(){
+    watcher.reset();
     for(int i=0;i<2;++i)if(totals[i].frames)
         flow::note("Pace in %s: %d frames, %d took longer than %.1f ms, %d longer than %.0f ms, the longest %.0f ms",i?"songs":"menus",
                    totals[i].frames,totals[i].slow,kFrame,totals[i].bad,kBad,totals[i].worst);
