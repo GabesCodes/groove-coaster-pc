@@ -7,13 +7,13 @@ This branch is the PC edition: the finished arcade decompilation, tag `arcade-1.
 Whatever happens in a song stays exactly as in the arcade game: charts, judging, timing, score, gauge, chain, camera, scenery, notes, effects, sound. Additions go around the songs, never into them.
 
 - **Files of the songs are not changed.** Decompiled files may only differ between `#ifdef PC_EDITION` and `#endif`, and only those in `MENUS` in `decomp/tests/test_pc.py`. The test compares the machine code of all others in both programs, function by function. A file only joins `MENUS` or `PORT` if nothing in it runs during a song.
-- The owner has given that yes for three things, on 2026-12-23: the timing delays, restarting a song, and leaving it. Pause belongs to them. All are without effect until the player uses them.
-- Another feature that has to touch a song (higher frame rates, displays over the song) needs the owner's yes for exactly that, must be off or without effect at first, and needs a test that judge and score stay the same in every frame.
+- The owner has given that yes for three things, on 2026-12-23: the timing delays, restarting a song, and leaving it. Pause belongs to them. On 2026-12-24 also for a sharper picture and for more than 60 pictures a second, with the judge at 60 as always. All are without effect until the player uses them.
+- Another feature that has to touch a song (displays over the song, vibration) needs the owner's yes for exactly that, must be off or without effect at first, and needs a test that judge and score stay the same in every frame.
 - **Build on this code.** The home version before it (tag `home-version-final`, not public) is only a list of ideas. Its code is not taken over.
 - The original's game files are never changed or shipped. New pictures are made while the game runs, see `port/pc/cards.cpp`.
 - No feature the owner has not asked for.
 
-Before every commit: `match.py --quiet` (2,617 of 2,637), `test_pc.py`, and `docs.py`. After changes near a song also `test_whole.py`, then `test_whole.py --arcade --exe <full path of gc471_pc.exe> --more "--free 99"`, which plays whole songs inside Free Play and compares every frame with the original. The same with `--more "--free 99 --holds 400"` pauses every song again and again, and with `--restart 700` begins each one again. `test_late.py` proves the timing delays.
+Before every commit: `match.py --quiet` (2,617 of 2,637), `test_pc.py`, and `docs.py`. After changes near a song also `test_whole.py`, then `test_whole.py --arcade --exe <full path of gc471_pc.exe> --more "--free 99"`, which plays whole songs inside Free Play and compares every frame with the original. The same with `--more "--free 99 --holds 400"` pauses every song again and again, and with `--restart 700` begins each one again. `test_late.py` proves the timing delays, `test_picture.py` the larger and smoother picture.
 
 What the PC edition keeps goes into `pc.ini` (`port/pc/store.hpp`), never into `arcade.sav`: the arcade program has to read the card. Its menus are pages, see `port/pc/pages.hpp`. All options for the test player are at `arguments()` in `port/flow/main.cpp`.
 
@@ -104,6 +104,7 @@ py decomp\tools\package.py <name>          # a playable build in build\<name>
 | `test_credit.py`, `test_frame.py`, `test_buttons.py` | Order of the screens, of one frame, and held buttons | 10 s each |
 | `test_settings.py`, `test_config.py` | Settings files | 35 s each |
 | `test_pc.py`, `--code` | The PC edition: songs have the same machine code as in the arcade program, and everything it adds works | 60 s |
+| `test_picture.py` | The PC edition's picture: drawn again it is identical, the pace on monitors from 60 to 240 Hz. Needs `soft9` | 3 min |
 | `test_late.py` | The PC edition's timing: a delay that is set makes up for a player who is as late. After `test_whole.py` | 40 s |
 | `test_mapper.py` | That the game understands what `Controls.exe` writes, and its window with simulated controllers. Unplug real Xbox controllers first: their triggers count instead of the simulated ones, and "An own controls" fails | 30 s |
 | `test_append.py`, `test_lamps.py`, `test_profile.py` | Functions that do not match | 1 min each |

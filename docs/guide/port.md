@@ -17,7 +17,7 @@ Everything that is not decompiled: what replaces the cabinet, the tests and the 
 | Folder | Contents |
 |---|---|
 | `port/flow` | What the game asks of its cabinet: window, input, files, card, network, coins. Begin with `main.cpp` and `flow.hpp` |
-| `port/pc` | What the PC edition adds: Free Play (`free_play.hpp`), favorites (`favorites.hpp`), signs with both sticks (`sticks.hpp`), the cards and texts it puts into the menus (`cards.hpp`), menus of its own (`pages.hpp`, drawn by `paint.hpp`) with options (`choices.hpp`), timing (`timing.hpp`) and a song finder (`finder.hpp`), pause and restart (`song.hpp`), the quick start (`quick.hpp`), and what it keeps beside the card (`store.hpp`) |
+| `port/pc` | What the PC edition adds: Free Play (`free_play.hpp`), favorites (`favorites.hpp`), signs with both sticks (`sticks.hpp`), the cards and texts it puts into the menus (`cards.hpp`), menus of its own (`pages.hpp`, drawn by `paint.hpp`) with options (`choices.hpp`), timing (`timing.hpp`) and a song finder (`finder.hpp`), pause and restart (`song.hpp`), the quick start (`quick.hpp`), a sharper and smoother picture (`display.hpp`, `tape.hpp`), and what it keeps beside the card (`store.hpp`) |
 | `port` | The movie player for the menus (`anim_*`), the compiler for shaders, controllers (`devices.hpp`), and where the game data is on the disk (`library.hpp`) |
 | `decomp/tests` | Tests that run the original's functions in an emulator beside ours, and a Direct3D 9 in software for pictures without a display |
 | `decomp/tools` | Comparison with the original, tables, packaging, and this documentation |
@@ -29,6 +29,17 @@ A song counts frames: its clock is the number of frames that ran, and its music 
 "Restart" frees the song and starts it again with the game's own two functions. Leaving a song closes its screen, which the game does itself when it is told to end. `song.hpp` then gives back what choosing the song has already cost.
 
 **Timing.** The cabinet has two settings in `system.cfg`: `JudgTimeOffset`, the judge's clock against the song, and `GameTimeOffset`, the music against the song. The calibration changes these two. With both delays at 0 they have the cabinet's values. `test_late.py` shows what it does: a player who is 100 ms late, with a delay of 100 ms, gets the same score, gauge, chain and grades as one who is punctual.
+
+## How the PC edition draws more
+
+The game draws 60 pictures a second of 720x1280 pixels and counts its time by them. That stays. `tape.hpp` stands between the game and Direct3D and notes each draw call with everything that it depends on. `display.hpp` draws the notes again.
+
+- **Sharper:** on a target two or three times as large. Lines keep their thickness: they are drawn at each of the smaller pixels, and the stencil lets each pixel of a call count once. Pictures of the game are not larger than before, so art and text gain little, tracks and scenery a lot.
+- **Smoother:** once for each picture of the monitor. Every matrix and corner is moved on from this frame by the part of the way that it went since the last one, to the moment at which the picture will be seen. So nothing is shown later than before, which mixing two known frames would do. Something only moves on when it has moved the same way for two frames, or nearly: a jump, a cut or a new thing stays where it is until the next frame.
+
+The game's frames go first. Pictures fill the time between them, and one that would be wanted during a frame is drawn just before it. A graphics card that is too slow gets fewer pixels, and at last 60 pictures again. If a call fails, the log says so and the game's own picture is shown.
+
+`test_picture.py` proves the parts: drawn again for the same moment and size, a frame is identical to the game's own picture.
 
 ## How port and game meet
 

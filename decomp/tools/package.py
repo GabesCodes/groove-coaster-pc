@@ -26,6 +26,10 @@ What the PC edition adds
       Elsewhere: options (F1), find a song (F3, in the song list), quit.
   - Options are also a card on "Select game mode": timing, volumes, full screen,
     quick start and more. They are kept in test-profile\\pc.ini.
+  - Picture, in the options: "Sharpness" draws tracks and scenery with 2 or 3
+    times the pixels. "Smooth motion" shows as many pictures a second as your
+    monitor can, such as 120 or 144. The game and its judging stay at 60 frames a
+    second. Both are off at first. Measure the timing again after you change them.
   - Timing: screens and speakers at home are later than the cabinet's. "Measure"
     lets you press along with a beat, first by ear, then by eye, and sets both
     delays. At 0, as at first, the game runs exactly like the cabinet.

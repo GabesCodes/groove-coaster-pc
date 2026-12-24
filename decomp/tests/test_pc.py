@@ -40,6 +40,8 @@ MENUS = {"start", "custom", "trophy", "selectgame", "selectmusic", "difficulty",
 PORT = {"anim_movie", "movies", "autoplay", "main"}
 # Files of port/ that run during a song and may only get new functions. What was there has to stay the same.
 ADDED = {"controls"}
+# Files in which only these functions may differ. The window: who makes the device, and who shows the finished picture.
+ONLY = {"screen": ("openScreen", "endFrame")}
 # The recorded player of the tests. Only runs with `--replay`.
 TESTS = {"replay"}
 
@@ -111,6 +113,8 @@ def compare_code():
         differ = [k for k in old.keys() | new.keys() if old.get(k) != new.get(k)]
         if name in ADDED:
             differ = [k for k in differ if k in old and not k.startswith(".sxdata")]     # numbers of the exception handlers
+        if name in ONLY:                                           # texts and exception tables have no names of their own
+            differ = [k for k in differ if not any(f in k for f in ONLY[name]) and not k.startswith((".", "??_C@", "__"))]
         count += len(old)
         if differ:
             changed.add(name)
