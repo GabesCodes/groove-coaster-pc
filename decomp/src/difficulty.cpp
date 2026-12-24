@@ -745,6 +745,11 @@ static void LockReason(int difficulty, char* label, int labelSize, char* level, 
 static bool IsOpen(int difficulty)
 {
     bool result = false;
+#ifdef PC_EDITION
+    if (pc::courseRuns() && difficulty != pc::courseDifficulty()) {    // the course decides
+        return false;
+    }
+#endif
     if (difficulty >= 0 && difficulty <= 2) {
         if (Avatars()->Song(Options()->stageId)->level[difficulty] <= CurrentSession()->LevelLimit()) {
             result = true;
@@ -785,6 +790,13 @@ void CDifficultyTask::Term()
 static int Finish(CSeq_Base* script)
 {
     CNesysCommTask* session = CurrentSession();
+#ifdef PC_EDITION
+    if (pc::courseSkipsSong()) {       // the player has stopped the course: no song, and nothing is used up
+        Talker()->Close();
+        Common3D()->Close();
+        return 1;
+    }
+#endif
     Options()->difficulty = cursor[TAB_MODE];
     Options()->itemMode = goods.at(chosenItem).id;
     Options()->skinId = skins.at(chosenSkin).id;
@@ -1238,6 +1250,12 @@ static int SetupScreen(CSeq_Base* script)
     if (pc::freePlay()) {
         sprintf_s(text, 128, "-");
     }
+    int songNo, songs;
+    if (pc::courseCount(&songNo, &songs)) {
+        sprintf_s(text, 128, "%d", songNo);
+        script->Movie()->SetText("imc_tune/imc_tune_n_text/txt_tune_n", text);
+        sprintf_s(text, 128, "%d", songs);
+    }
 #endif
     script->Movie()->SetText("imc_tune/imc_tune_a_text/txt_tune_a", text);
     extraState = session->ExtraState(stage);
@@ -1264,6 +1282,13 @@ static int SetupScreen(CSeq_Base* script)
             _snprintf_s(path, 128, _TRUNCATE, "imc_slmode/imc_mode/imc_m_%s/imc_lock/imc_lock_diff_text/txt_lock_diff", kShortNames[i]);
             script->Movie()->SetText(path, level);
             script->Movie()->Goto(reason);
+#ifdef PC_EDITION
+            // In a course the chart is not locked, so the window with the reason would be wrong.
+            _snprintf_s(path, 128, _TRUNCATE, "imc_slmode/imc_mode/imc_m_%s/imc_lock", kShortNames[i]);
+            if (((ListMovie*)script->Movie())->FindClip(path)) {
+                ((ListMovie*)script->Movie())->FindClip(path)->SetVisible(!pc::courseRuns());
+            }
+#endif
             open[i] = false;
         } else {
             open[i] = true;
@@ -1556,6 +1581,12 @@ static int Choose(CSeq_Base* script)
             }
         }
         goBack = false;
+#ifdef PC_EDITION
+    } else if (pc::courseStopped()) {
+        Common2D()->HideControls();
+        StageBgmTask()->Stop();
+        return 1;
+#endif
     } else {
         bool decided = false;
 #ifdef PC_EDITION

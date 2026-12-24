@@ -43,6 +43,7 @@ bool chartThere(int song,int d){
     const int files=s&&s->kind!=3?flow::playableCharts(song):0;
     return files&&s->chart[d]&&*s->chart[d]&&(d<3||files==2);
 }
+const wchar_t* rankName(int r){return kRankNames[std::clamp(r,0,kNoRank)];}
 const wchar_t* difficultyName(int d){return kNames[d];}
 Chart readChart(int song,int d){
     auto* card=CurrentSession();

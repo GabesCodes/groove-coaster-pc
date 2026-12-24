@@ -4,6 +4,7 @@
  * player has reached.
  */
 #pragma once
+#include <functional>
 #include <string>
 #include <vector>
 namespace pc {
@@ -27,6 +28,12 @@ void listClosed();
 bool canFind();
 /** Opens the finder. Nothing happens when there is no list. */
 void openFinder();
+/**
+ * Opens the same page to choose a chart among all that there are, also without a list. It begins with the favorites, if
+ * there are any.
+ * @param pick  Gets the song and the difficulty. Not called when the player goes back.
+ */
+void openPicker(std::function<void(int song,int difficulty)> pick);
 /**
  * Keeps in `pc.ini` where the list was left. Only for a player with a card.
  * @param tab         The tab, a `SongSort`.

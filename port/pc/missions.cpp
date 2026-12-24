@@ -5,6 +5,7 @@
 #include "../flow/flow.hpp"
 #include "../../decomp/src/flow.h"
 #include "../../decomp/src/selectmusic.h"
+#include "courses.hpp"
 #include "favorites.hpp"
 #include "finder.hpp"
 #include "missions.hpp"
@@ -115,13 +116,6 @@ int earned(){return std::max(0,setting("missions.trophies",0));}
 /** Trophies that the player has with this card. The game itself notices new ones when it reads the card. */
 int trophies(const Totals& t){return std::max(CurrentSession()->TrophyCount(),t.trophies+earned()+kStep*t.done());}
 
-/** The day by the clock of this computer, such as 20261231. */
-int dayNow(){
-    if(const int test=setting("missions.test",0))return test;
-    SYSTEMTIME t;
-    GetLocalTime(&t);
-    return t.wYear*10000+t.wMonth*100+t.wDay;
-}
 /** Name of the setting that keeps a mission of the day. */
 std::string key(int n){return "missions."+std::to_string(n+1);}
 /** Keeps a mission of the day. */
@@ -203,7 +197,7 @@ std::vector<Mission> choose(int now){
 }
 /** Sees to it that #today are the missions of today. Only with a card. */
 void needDay(){
-    const int now=dayNow();
+    const int now=missionDay();
     if(!today.empty()&&day==now)return;
     if(readDay(now))return;
     today=choose(now);
@@ -411,6 +405,16 @@ public:
     }
 };
 }
+int missionDay(){
+    if(const int test=setting("missions.test",0))return test;
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    return t.wYear*10000+t.wMonth*100+t.wDay;
+}
+void earnTrophy(const wchar_t* heading,const std::wstring& text){
+    set("missions.trophies",earned()+1);
+    tell(heading+(L": "+prize(1)),text);
+}
 bool hasMissions(){return present&&canMark()&&!flow::hasTask("CGameMainTask");}
 void openMissions(){if(hasMissions())openPage(std::make_unique<Missions>());}
 
@@ -458,6 +462,7 @@ void watchMissions(){
         if(!t.counts[COUNT_PLAYS]&&(earned()||setting("missions.day",0))){ // another card than the one that earned them
             flow::note("Missions: a new card, they begin again");
             for(auto* name:{"missions.trophies","missions.days","missions.day"})set(name,0);
+            forgetCourseResults();
         }
         for(int i=setting("missions.preview",0);i>0;--i)choose(i);     // for tests
         today.clear();

@@ -5,6 +5,7 @@
 #include "../flow/flow.hpp"
 #include "../../decomp/src/flow.h"
 #include "../../decomp/src/voice.h"
+#include "courses.hpp"
 #include "display.hpp"
 #include "finder.hpp"
 #include "free_play.hpp"
@@ -82,9 +83,11 @@ bool optionsAsked(){return std::exchange(asked,false);}
 void openGameMenu(){
     openPage(std::make_unique<Menu>(L"Menu",[]{
         std::vector<Row> rows{{L"Continue",L"",L"",[]{closePanel();},{}}};
+        if(canStopCourse())rows.push_back({L"Stop the course",L"",L"Back to the song list. Songs you have finished are saved.",[]{closePanel(stopCourse);},{}});
         if(canFind())rows.push_back({L"Find a song…",L"",L"Search all songs, or show what you have not cleared yet. Also F3.",openFinder,{}});
         if(hasRecords())rows.push_back({L"Records…",L"",L"Your scores and progress on every chart. Also F2.",openRecords,{}});
         if(hasMissions())rows.push_back({L"Missions…",L"",L"Three for today, and long ones. They earn trophies. Also F4.",openMissions,{}});
+        if(hasCourses())rows.push_back({L"Courses…",L"",L"Several songs in a row with one total. Also F6.",openCourses,{}});
         rows.push_back({L"Options…",L"",L"Timing, volume, full screen, quick start. Also F1.",openOptions,{}});
         rows.push_back({L"Quit the game",L"",L"Finished songs are saved.",[]{closePanel([]{if(!stays)DestroyWindow(flow::window);});},{}});
         return rows;

@@ -491,6 +491,12 @@ static int SetupSong(CSeq_Base* script)
     if (pc::freePlay()) {
         sprintf_s(stage, 32, "-");
     }
+    int songNo, songs;
+    if (pc::courseCount(&songNo, &songs)) {
+        sprintf_s(stage, 32, "%d", songNo);
+        script->Movie()->SetText("imc_tune/imc_tune_n_text/txt_tune_n", stage);
+        sprintf_s(stage, 32, "%d", songs);
+    }
 #endif
     script->Movie()->SetText("imc_tune/imc_tune_a_text/txt_tune_a", stage);
     Talker()->Open(false);
@@ -761,6 +767,7 @@ static int SaveResult(CSeq_Base* script)
     PlayerOf(Options()->localPlayer)->GetLast(&value);
 #ifdef PC_EDITION
     pc::missionResult(value);
+    pc::courseResult(value);
 #endif
     session->AddResult(&value);
     Talker()->Close();

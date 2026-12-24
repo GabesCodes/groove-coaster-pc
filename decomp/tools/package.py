@@ -23,7 +23,7 @@ What the PC edition adds
       In a song: continue after a count of three, restart, or go back to the song
       list. F5 restarts at once. A song you leave does not count, and you get the
       item back.
-      Elsewhere: options (F1), records (F2), missions (F4), find a song (F3, in
+      Elsewhere: options (F1), records (F2), missions (F4), courses (F6), find a song (F3, in
       the song list), quit.
   - Options are also a card on "Select game mode": timing, volumes, full screen,
     quick start and more. They are kept in test-profile\\pc.ini.
@@ -45,6 +45,12 @@ What the PC edition adds
     game's own rewards: titles, avatars, items and coins, at the start of your
     next game. A message in the menus says when one is done (it can be switched
     off in the options). Press the button on "Clear <song>" to go to that song.
+  - Courses: several songs in a row with one total and a best result. Four new ones
+    every day, the same for everybody, two for each level, and up to twelve of your
+    own with two to eight songs. Start one in the song list of Free Play. Every song
+    also counts on your card as always. Clearing all songs of a ready-made course
+    earns a trophy the first time. In a course a song cannot be restarted: the menu
+    (Esc) begins the whole course again, or stops it.
   - Quick start (switch it on in the options): from the start of the program
     straight to the song list of Free Play, with your card.
   - The song list opens at the song you played last.

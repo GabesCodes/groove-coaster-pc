@@ -425,6 +425,7 @@ void openPanels(){
     else if(key==VK_F2)pc::openRecords();
     else if(key==VK_F3)pc::openFinder();
     else if(key==VK_F4)pc::openMissions();
+    else if(key==VK_F6)pc::openCourses();
 }
 }
 #endif
@@ -572,6 +573,7 @@ int run(){
 #ifdef PC_EDITION
         pc::watchSong();
         pc::watchMissions();
+        pc::watchCourses();
         // The icons for the online service and the other cabinets mean nothing here. In a song they stay, like everything.
         if(boot==7){
             const bool song=flow::hasTask("CGameMainTask")||flow::hasTask("CDemoPlayTask");
@@ -595,6 +597,7 @@ int run(){
             flow::drawTasks();
 #ifdef PC_EDITION
             pc::showMissionNotice();
+            pc::showCourseStrip();
 #endif
             order("draw");
             flow::endFrame();

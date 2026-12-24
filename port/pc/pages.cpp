@@ -35,7 +35,7 @@ bool arrows[5]{};                  ///< Up, down, left, right and Enter since th
 LRESULT CALLBACK listen(HWND h,UINT m,WPARAM w,LPARAM l){
     if(m==WM_KEYDOWN){
         if(w==VK_ESCAPE){if(!(l&0x40000000))menu=true;return 0;}
-        if(w>=VK_F1&&w<=VK_F5&&!(l&0x40000000))function=int(w);
+        if(w>=VK_F1&&w<=VK_F6&&!(l&0x40000000))function=int(w);
         const WPARAM keys[]={VK_UP,VK_DOWN,VK_LEFT,VK_RIGHT,VK_RETURN};
         for(int i=0;i<5;++i)if(w==keys[i]&&(i<4||!(l&0x40000000)))arrows[i]=true;
     }

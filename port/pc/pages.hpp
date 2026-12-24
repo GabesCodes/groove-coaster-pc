@@ -91,7 +91,7 @@ void beep(const char* name);
 void watchWindow();
 /** Whether the key for the menu was pressed since the last question: Escape, or Start or Back of an Xbox controller. */
 bool menuKey();
-/** The window's key for a function, once for each press: `VK_F1` to `VK_F5`. 0 for none. */
+/** The window's key for a function, once for each press: `VK_F1` to `VK_F6`. 0 for none. */
 int shortKey();
 /** For tests: what menuKey() answers next. */
 void pressMenuKey();

@@ -9,6 +9,7 @@
 #include "favorites.hpp"
 #include "finder.hpp"
 #include "pages.hpp"
+#include "records.hpp"
 #include "store.hpp"
 #include <utility>
 
@@ -32,6 +33,9 @@ class Finder:public Page {
     static inline int reached=REACHED_ALL, ///< Which charts are shown, a #Reached.
         difficulty=-1,             ///< 0 to 3, or -1 for any.
         level=0;                   ///< Their level, 0 for any.
+    const std::function<void(int,int)> pick; ///< Gets what was chosen. Empty: the song list goes there.
+    const int reachedBefore=reached; ///< #reached for the song list, while a chart is picked.
+    bool picked=false;             ///< A chart was picked, so the page closes.
     std::vector<Entry> all;        ///< All songs of the list, sorted.
     std::vector<const Entry*> shown; ///< Those that fit.
     int at=0;                      ///< The chosen line: 0 text, 1 to 3 the choices, from 4 on the songs.
@@ -69,10 +73,26 @@ class Finder:public Page {
     }
     /** Changes a number in a ring. */
     static void turn(int& value,int by,int least,int most){value+=by;if(value<least)value=most;if(value>most)value=least;}
+    /** Asks for the difficulty of a song, then gives both to #pick. */
+    void askDifficulty(int id){
+        openPage(std::make_unique<Menu>(gameText(Avatars()->Song(id)->title),[this,id]{
+            std::vector<Row> rows;
+            for(int d=0;d<4;++d)if(chartThere(id,d)&&(d<3||CurrentSession()->HasExtra(unsigned(id))))
+                rows.push_back({difficultyName(d),L"Level "+std::to_wstring(std::min(Avatars()->Song(id)->level[d],15)),L"",[this,id,d]{pick(id,d);picked=true;closePage();},{}});
+            rows.push_back({L"Back",L"",L"",[]{closePage();},{}});
+            return rows;
+        }));
+    }
+    /** All songs that can be picked: the tutorials, kinds 5 to 7, are no songs of the list. */
+    static std::vector<int> everySong(){
+        std::vector<int> out;
+        for(int id=0;id<=Avatars()->lastSong;++id)if(const auto* s=Avatars()->Song(id);s&&(s->kind<5||s->kind>7)&&chartThere(id,0))out.push_back(id);
+        return out;
+    }
 public:
-    /** Collects the songs of the list. */
-    Finder(){
-        for(int id:songs){
+    /** Collects the songs of the list, or every song when `p` wants one. */
+    explicit Finder(std::function<void(int,int)> p={}):pick(std::move(p)){
+        for(int id:pick?everySong():songs){
             const auto* s=Avatars()->Song(id);
             if(!s||s->kind==3)continue;
             Entry e{id,gameText(s->title),gameText(s->artist),{},{}};
@@ -81,10 +101,16 @@ public:
             all.push_back(std::move(e));
         }
         std::stable_sort(all.begin(),all.end(),[](auto& a,auto& b){return a.order<b.order;});
+        if(pick){
+            text.clear();
+            reached=std::any_of(all.begin(),all.end(),[](auto& e){return isFavorite(e.id);})?REACHED_FAVORITE:REACHED_ALL;
+        }
         find();
     }
+    ~Finder()override{if(pick)reached=reachedBefore;}
     bool types()const override{return true;}
     bool update(const Moves& m)override{
+        if(picked){closePage();return true;}
         if(m.back){beep("SE_CANCEL");closePage();return true;}
         if(!m.typed.empty()){
             for(wchar_t c:m.typed){
@@ -114,12 +140,17 @@ public:
         if(at<4){if(!shown.empty()){at=4;beep("SE_MOVE");}return true;}
         const int id=shown[size_t(at-4)]->id;
         beep("SE_KETTEI");
+        if(pick){
+            if(difficulty<0||!chartThere(id,difficulty))askDifficulty(id);
+            else{pick(id,difficulty);closePage();}
+            return true;
+        }
         flow::note("Found: song %d, one of %d",id,int(shown.size()));
         return goToSong(id,difficulty);
     }
     void draw(Sheet& s)override{
         s.box(30,50,660,1180,PAINT_BACK,24,PAINT_PINK);
-        s.write(L"Find a song",360,70,36,PAINT_PINK,SIDE_MIDDLE,true);
+        s.write(pick?L"Choose a song":L"Find a song",360,70,36,PAINT_PINK,SIDE_MIDDLE,true);
         static const wchar_t* const kinds[]={L"All songs",L"Not played",L"Not cleared",L"No full chain",L"Favorites"};
         static const wchar_t* const names[]={L"Any",L"Simple",L"Normal",L"Hard",L"Extra"};
         s.box(60,135,600,54,PAINT_FIELD,12,at==0?PAINT_PINK:PAINT_FAINT);
@@ -154,7 +185,7 @@ public:
                 s.write(card->FullChainCount(e.id,d)?L"FC":card->ClearCount(e.id,d)?L"●":card->PlayCount(e.id,d)?L"○":L"·",x,y+38,16,PAINT_SOFT,SIDE_MIDDLE);
             }
         }
-        s.write(L"●  cleared    FC  full chain    ○  played\nLeft and right: ten songs further. Button: go there.",360,1150,19,PAINT_SOFT,SIDE_MIDDLE);
+        s.write(L"●  cleared    FC  full chain    ○  played\nLeft and right: ten songs further. Button: "+std::wstring(pick?L"take it.":L"go there."),360,1150,19,PAINT_SOFT,SIDE_MIDDLE);
     }
 };
 }
@@ -183,6 +214,7 @@ void listOpened(const std::vector<int>& ids){songs=ids;found=-1;}
 void listClosed(){songs.clear();found=-1;}
 bool canFind(){return !songs.empty()&&flow::hasTask("CSelectMusicTask");}
 void openFinder(){if(canFind())openPage(std::make_unique<Finder>());}
+void openPicker(std::function<void(int,int)> pick){openPage(std::make_unique<Finder>(std::move(pick)));}
 void rememberPlace(int tab,int song,int difficulty){
     if(canMark())set("list.place",std::to_string(tab)+" "+std::to_string(song)+" "+std::to_string(difficulty));
 }

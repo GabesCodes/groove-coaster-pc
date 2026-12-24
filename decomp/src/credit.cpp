@@ -530,6 +530,12 @@ void CGameTask::Update()
     case CREDIT_SELECT_MUSIC:
         switch (step) {
         case STEP_BEGIN: {
+#ifdef PC_EDITION
+            if (pc::nextCourseSong()) {    // no song list between the songs of a course
+                credit = CREDIT_DIFFICULTY;
+                break;
+            }
+#endif
             CSelectMusicTask* task = TaskPlace(600, ID_SELECT_MUSIC, "CSelectMusicTask").Start(new CSelectMusicTask);
             if (task != NULL) {
                 task->Join(this);
@@ -551,6 +557,7 @@ void CGameTask::Update()
                     step = STEP_BEGIN;
                     break;
                 }
+                pc::nextCourseSong();      // the first song of a course, if one was chosen
 #endif
                 credit = CREDIT_DIFFICULTY;
                 step = STEP_BEGIN;
@@ -571,6 +578,11 @@ void CGameTask::Update()
         case STEP_WAIT:
             if (!HasChild(ID_DIFFICULTY)) {
                 credit = CREDIT_SONG;
+#ifdef PC_EDITION
+                if (pc::courseStopped()) {
+                    credit = CREDIT_JOIN;
+                }
+#endif
                 step = STEP_BEGIN;
             }
             break;

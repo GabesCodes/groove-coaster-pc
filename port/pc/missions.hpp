@@ -10,6 +10,7 @@
  * card each time. Results are counted when the result screen closes, so a song knows nothing of this.
  */
 #pragma once
+#include <string>
 struct PlayResult;
 namespace pc {
 /** Whether there are missions: for a player with a card, outside of a song. */
@@ -21,6 +22,14 @@ void openMissions();
  * @param result  The result.
  */
 void missionResult(const PlayResult& result);
+/** The day by the clock of this computer, such as 20261231. */
+int missionDay();
+/**
+ * Adds a trophy to those of the missions, with a message in the menus.
+ * @param heading  What has happened.
+ * @param text     More about it.
+ */
+void earnTrophy(const wchar_t* heading,const std::wstring& text);
 /** Watches the card: gives a player who was just read his trophies, and finds long missions that are done. Once a frame. */
 void watchMissions();
 /** Draws the message about a mission that is done, in the menus after a song. After the game's own drawing. */

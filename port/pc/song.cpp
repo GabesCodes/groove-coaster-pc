@@ -6,6 +6,7 @@
 #include "../../decomp/src/tune.h"
 #include "../../decomp/src/gametask.h"
 #include "../../decomp/src/session.h"
+#include "courses.hpp"
 #include "pages.hpp"
 #include "song.hpp"
 #include <utility>
@@ -65,8 +66,11 @@ void leave(){
         for(size_t i=0;i<now.extra.size();i+=4)if(now.extra.compare(i,4,old.extra,i,4))flow::note("  extra +%x",unsigned(i));
         flow::note("  coins %d, keys %d before, %d now",now.coins!=old.coins,old.keys,now.keys);
     }
+    leaveCourse(false);
     task->Close();
 }
+/** Leaves the song and begins the course again. */
+void leaveForFirst(){leaveCourse(true);leave();}
 }
 bool songRuns(){return flow::hasTask("CGameMainTask")&&Tune()->Step()==STEP_PLAY&&Tune()->endFrame<0;}
 void openSongMenu(){
@@ -76,6 +80,11 @@ void openSongMenu(){
     openPage(std::make_unique<Menu>(L"Pause",[tutorial]{
         std::vector<Row> rows;
         rows.push_back({L"Continue",L"",L"The song goes on right where it is, after a count of three.",[]{closePanel({},true);},{}});
+        if(courseRuns()){
+            rows.push_back({L"Begin the course again",L"",L"From its first song. The song you are playing does not count.",[]{closePanel(leaveForFirst);},{}});
+            rows.push_back({L"Stop the course",L"",L"Back to the song list. Songs you have finished are saved.",[]{closePanel(leave);},{}});
+            return rows;
+        }
         if(!tutorial)rows.push_back({L"Restart",L"",L"Begins this song again. The one you are playing does not count.",[]{closePanel(restartSong);},{}});
         rows.push_back({tutorial?L"Leave the tutorial":L"Back to the song list",L"",
             tutorial?L"Back to the choice of game.":L"The song does not count, and you get the item back.",[]{closePanel(leave);},{}});
@@ -83,7 +92,7 @@ void openSongMenu(){
     }));
 }
 void restartSong(){
-    if(!songRuns()||flow::hasTask("CTutorial2DTask"))return;
+    if(!songRuns()||flow::hasTask("CTutorial2DTask")||courseRuns())return; // a song of a course has only one try
     flow::note("Song %d begins again after frame %d",Options()->stageId,Tune()->frame);
     forget();
     quick=true;

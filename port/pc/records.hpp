@@ -29,6 +29,8 @@ bool chartThere(int song,int difficulty);
 Chart readChart(int song,int difficulty);
 /** A number with a comma after every third digit. */
 std::wstring number(unsigned long long n);
+/** Name of a Chart::rank. */
+const wchar_t* rankName(int rank);
 /** Name of a difficulty, 0 to 3. */
 const wchar_t* difficultyName(int difficulty);
 /** Whether there are records to show: a player with a card, outside of a song. */

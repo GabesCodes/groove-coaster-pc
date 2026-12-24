@@ -4,6 +4,7 @@
  */
 #include "../flow/flow.hpp"
 #include "../../decomp/src/sound.h"
+#include "courses.hpp"
 #include "hold.hpp"
 #include "paint.hpp"
 #include "quick.hpp"
@@ -78,5 +79,5 @@ void endQuickStart(){
     dropPictures();
     flow::note("The quick start ends after %d frames",frames);
 }
-void listReady(){endQuickStart();}
+void listReady(){endQuickStart();courseListReady();}
 }

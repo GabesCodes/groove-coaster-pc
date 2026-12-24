@@ -5,6 +5,7 @@
 #include "../flow/flow.hpp"
 #include "../../decomp/src/flow.h"
 #include "../../decomp/src/input.h"
+#include "courses.hpp"
 #include "free_play.hpp"
 #include "sticks.hpp"
 
@@ -25,7 +26,7 @@ constexpr int kLeft=2;
 /** Songs that the reward screen has room for. The original never has more. */
 constexpr int kPanels=3;
 }
-void chooseFreePlay(bool free){stage=free?Running:Off;}
+void chooseFreePlay(bool free){stage=free?Running:Off;dropCourse();}
 bool freePlay(){return stage==Running||stage==Stopped;}
 void beginFreePlay(){
     Options()->AddStages(kLeft);

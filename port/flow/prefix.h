@@ -81,6 +81,7 @@ unsigned long gameTime();
  */
 uintptr_t startWorker(void* security,unsigned stack,unsigned (__stdcall* run)(void*),void* argument,unsigned flags,unsigned* id);
 #ifdef PC_EDITION
+#include "../pc/courses.hpp"
 #include "../pc/finder.hpp"
 #include "../pc/free_play.hpp"
 #include "../pc/missions.hpp"

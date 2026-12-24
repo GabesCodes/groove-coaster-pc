@@ -3623,7 +3623,7 @@ static int Browse(CSeq_Base* script)
         ToggleFavorite(script);
     }
     if (pc::freePlay()) {              // no time limit, but a sign to stop
-        if (pc::watchForStop()) {
+        if (pc::watchForStop() || pc::courseBegins()) {
             result = LIST_DECIDED;     // for the script the same as a song, see Decide()
             return 1;
         }
@@ -3793,7 +3793,7 @@ static int Decide(CSeq_Base* script)
     VoiceTask()->Stop();
 #ifdef PC_EDITION
     pc::listClosed();
-    if (pc::freePlayStopped()) {       // no song: the script goes on to the end of the screen
+    if (pc::freePlayStopped() || pc::courseBegins()) { // no song: the script goes on to the end of the screen
         deciding = false;
         return 1;
     }
@@ -4100,7 +4100,7 @@ static int HideChosen(CSeq_Base* script)
 static int Leave(CSeq_Base* script)
 {
 #ifdef PC_EDITION
-    if (!pc::freePlayStopped()) {
+    if (!pc::freePlayStopped() && !pc::courseBegins()) {
 #endif
     Options()->keysEarned += CurrentSession()->KeysFor(Options()->stageId);
     AddDrawn(Options()->stageId);
