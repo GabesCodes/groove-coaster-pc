@@ -11,7 +11,8 @@ Build gc471_arcade and gc471_pc first.
 2. The control: a file that did change has to be noticed.
 3. The menus: a test player plays Free Play, stops, waits, plays as a guest and plays an ordinary game after it.
 4. Favorites: he marks songs, takes that back, finds them in their tab, and after a restart, also in the arcade program.
-5. The files of the profile: copies of the card, a damaged card, what a crash leaves.
+5. Pause, restart and leaving a song, the options, the song finder, the quick start.
+6. The files of the profile: copies of the card, a damaged card, what a crash leaves.
 
 What songs do in the running game is a test of its own, `test_whole.py`, then
 `test_whole.py --arcade --exe build/Win32/Release/gc471_pc.exe --more "--free 99"`.
@@ -37,6 +38,10 @@ BUILD = ROOT / "build/Win32"
 MENUS = {"selectgame", "selectmusic", "difficulty", "result", "reward", "credit"}
 # Files of port/ with additions: menu movies, test players, command line.
 PORT = {"anim_movie", "movies", "autoplay", "main"}
+# Files of port/ that run during a song and may only get new functions. What was there has to stay the same.
+ADDED = {"controls"}
+# The recorded player of the tests. Only runs with `--replay`.
+TESTS = {"replay"}
 
 
 def functions(path):
@@ -104,10 +109,12 @@ def compare_code():
         read = list(pool.map(functions, [folder / f"{name}.obj" for name in names for folder in (arcade, pc)]))
     for name, old, new in zip(names, read[::2], read[1::2]):
         differ = [k for k in old.keys() | new.keys() if old.get(k) != new.get(k)]
+        if name in ADDED:
+            differ = [k for k in differ if k in old and not k.startswith(".sxdata")]     # numbers of the exception handlers
         count += len(old)
         if differ:
             changed.add(name)
-            if name not in MENUS | PORT:
+            if name not in MENUS | PORT | TESTS:
                 faults.append(f"{name}.cpp is part of the songs but differs: {', '.join(sorted(differ)[:3])[:200]}")
     for name in MENUS - changed:
         faults.append(f"The control: nothing was noticed in {name}.cpp, which is changed")
@@ -122,13 +129,16 @@ SCREENS = re.compile(r"^\s*(\d+) (?:Start (C\w+Task)|(Free Play .*))$", re.M)
 
 
 def play(job):
-    """One run of a program. Returns its name, exit code, the screens in order with their frames, and the whole log."""
-    name, exe, frames, args, card = job
+    """One run of a program. Returns its name, exit code, the screens in order with their frames, and the whole log.
+    A sixth entry of the job is the content of pc.ini."""
+    name, exe, frames, args, card, *settings = job
     folder = OUT / "pc" / name
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     if card:
         shutil.copyfile(card, folder / "arcade.sav")
+    if settings:
+        (folder / "pc.ini").write_text(settings[0])
     env = dict(game_data(), **{k: str(folder) for k in ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP")})
     with (folder / "out.txt").open("w") as out:
         try:
@@ -151,7 +161,7 @@ def menus(exe, arcade):
             ("none", exe, 7000, ["--free", "0"], card),            # stops at once
             ("guest", exe, 30000, ["--free", "1", "--auto-guest"], None),
             ("idle", exe, 14000, ["--free", "0", "--idle", "7000"], card),   # longer than the 90 seconds of the song list
-            ("solo", exe, 42000, ["--auto"], card),
+            ("solo", exe, 42000, ["--auto"], card, "list.open=0"),   # else it chooses other songs
             ("arcade", arcade, 42000, ["--auto"], card),
             ("refused", arcade, 100, ["--free", "1"], None)]
     with concurrent.futures.ThreadPoolExecutor(7) as pool:
@@ -205,7 +215,7 @@ def menus(exe, arcade):
 def orders(exe, name, letters, card, more=()):
     """A run in which the test player follows orders in the song list, see pc::setListOrders(). Returns what the list
     showed before each order as (tab, row, favorite, rows of favorites), the marks he changed, and whether it was clean."""
-    _, code, _, text = play((name, exe, 9000, ["--free", "0", "--list", letters, *more], card))
+    _, code, _, text = play((name, exe, 9000, ["--free", "0", "--list", letters, *more], card, "list.open=0"))
     shown = [(int(a), int(b), c == "favorite", int(d)) for a, b, c, d in
              re.findall(r"List: tab (\d+), row (\d+), (favorite|no favorite), (\d+) rows", text)]
     marks = [(int(a), b == "added") for a, b in re.findall(r"Favorite: song (\d+) (added|removed)", text)]
@@ -250,6 +260,64 @@ def favorites(exe, arcade):
     _, code, screens, text = play(("arcade-card", arcade, 24000, ["--auto"], saved))
     expect(code == 0 and any(s == "CResultTask" for _, s in screens) and "unreadable" not in text and "set aside" not in text,
            "the arcade program plays with the same card")
+    return faults
+
+
+def panels(exe):
+    """Pause, restart, leaving a song, options, the song finder and the quick start. Returns the faults."""
+    faults, card = [], OUT / "pc/card.sav"
+    menu = ["--repeat", "CSelectMusicTask+30-33:100:1024"]         # the key for the menu
+    item = ["--repeat", "CDifficultyTask+60-63:900:8", "--repeat", "CDifficultyTask+90-93:900:2"]
+    many = "U" * 60
+    jobs = [("leave", exe, 30000, ["--free", "1", "--leave", "500", *item], card),
+            ("restart", exe, 30000, ["--free", "1", "--restart", "500"], card),
+            ("finder", exe, 6000, ["--quick", "--auto", "--list", "UUUUUUUUUUUU", *menu, "--panel", "DBmasakiDDDDDB"], card),
+            ("options", exe, 6000, ["--quick", "--auto", "--list", many, *menu, "--panel", "DDB" "DLL" "DL" "DDB" "UUUUB" "DRRRR" "DRR" "MMM"], card),
+            ("measure", exe, 6000, ["--quick", "--auto", "--list", many, *menu, "--panel", "DDBBB" + "B" * 45], card),
+            ("quick", exe, 6000, ["--auto", "--list", many], card, "start.quick=1"),
+            ("quick-new", exe, 1500, ["--auto"], None, "start.quick=1"),
+            ("last", exe, 30000, ["--free", "1"], card)]
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        runs = {r[0]: r for r in pool.map(play, jobs)}
+
+    def expect(name, true, what):
+        """Notes a fault unless `true`."""
+        print(f"{'ok  ' if true else 'FAIL'} {name}: {what}")
+        if not true:
+            faults.append(f"{name}: {what}")
+
+    def ini(name):
+        """The settings that a run has left."""
+        path = OUT / "pc" / name / "pc.ini"
+        return dict(x.split("=", 1) for x in path.read_text().splitlines() if "=" in x) if path.exists() else {}
+
+    for name, (_, code, _, text) in runs.items():
+        expect(name, code == 0 and text.rstrip().endswith("Ended") and "Failed" not in text and "stays as it is" not in text, f"ends cleanly, exit {code}")
+    text = runs["leave"][3]
+    names = [s for _, s in runs["leave"][2]]
+    first = names.index("CGameMainTask")
+    expect("leave", re.search(r"Item \d+ is used up", text) and re.search(r"leaves song \d+ in frame 50\d, the card is as before", text),
+           "the card is as before, with the item")
+    expect("leave", names[first + 1] == "CSelectMusicTask" and "Free Play ends after 1 songs" in names, "back in the list, and it does not count")
+    text = runs["restart"][3]
+    seen = [s for _, s in runs["restart"][2]]
+    expect("restart", text.count("begins again after frame") == seen.count("CGameMainTask") == seen.count("CResultTask") > 0, "one result for each song")
+    found = re.search(r"Found: song (\d+), one of (\d+)", runs["finder"][3])
+    after = re.findall(r"List: tab \d+, row (\d+)", runs["finder"][3][found.end():]) if found else []
+    expect("finder", found and 1 < int(found[2]) < 40 and after and after[0] == found[1], f"the list goes to the song: {found and found[0]}")
+    want = {"volume.music": "80", "volume.effects": "90", "start.quick": "1", "delay.sound": "20", "delay.picture": "10"}
+    have = ini("options")
+    # The letters switch full screen on and off again, which leaves nothing to keep but its name.
+    expect("options", {k: have.get(k) for k in want} == want, f"settings are kept: {have}")
+    expect("options", "Timing: judge -10 ms, music -34 ms" in runs["options"][3] and "Timing: judge 0 ms, music -24 ms" in runs["options"][3],
+           "the delays reach the game, and without them it has the arcade's values")
+    expect("measure", "delay.sound" not in ini("measure"), "presses without a beat change nothing")
+    for name in ("quick", "quick-new"):
+        expect(name, ("CSelectMusicTask" in [s for _, s in runs[name][2]]) == (name == "quick") and "The quick start ends" in runs[name][3] or
+               name == "quick-new" and "The quick start" not in runs[name][3], "straight to the song list" if name == "quick" else "not without a card")
+    text = runs["last"][3]
+    played = re.search(r"Start CGameMainTask", text)
+    expect("last", played is not None, "a song was played")
     return faults
 
 
@@ -315,6 +383,7 @@ def main():
         programs = str(BUILD / "Release/gc471_pc.exe"), str(BUILD / "Release/gc471_arcade.exe")
         faults += menus(*programs)
         faults += favorites(*programs)
+        faults += panels(programs[0])
         faults += files(programs[0])
     for f in faults:
         print("FAULT", f)

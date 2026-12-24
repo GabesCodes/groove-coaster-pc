@@ -81,6 +81,8 @@ bool panelOpen();
 void panelFrame(bool key);
 /** Draws the panel over the game's picture. Between `flow::beginFrame()` and `flow::endFrame()`. */
 void showPanel();
+/** Frees all pages and pictures at the end of the program, while sound and graphics are still there. */
+void dropPanel();
 /** Plays a sound of the menus. */
 void beep(const char* name);
 

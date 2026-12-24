@@ -83,7 +83,7 @@ uintptr_t startWorker(void* security,unsigned stack,unsigned (__stdcall* run)(vo
 #ifdef PC_EDITION
 #include "../pc/finder.hpp"
 #include "../pc/free_play.hpp"
-#include "../pc/options.hpp"
+#include "../pc/choices.hpp"
 #include "../pc/quick.hpp"
 #include "../pc/song.hpp"
 #include "../pc/favorites.hpp"

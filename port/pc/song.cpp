@@ -6,7 +6,7 @@
 #include "../../decomp/src/tune.h"
 #include "../../decomp/src/gametask.h"
 #include "../../decomp/src/session.h"
-#include "panel.hpp"
+#include "pages.hpp"
 #include "song.hpp"
 #include <utility>
 
@@ -23,6 +23,25 @@ bool there=false,                  ///< The song's screen is open.
     left=false;                    ///< The player has left the song, see songLeft().
 int taken=0;                       ///< The item that was used up for this song, 0 for none.
 unsigned hits[17]{};               ///< The card's counts of notes hit, as they were before the song.
+/** What a song may change on the card before its result, to check that leaving it takes everything back. */
+struct Card {
+    std::string extra;             ///< The bytes of CNesysCommTask::extra.
+    std::vector<unsigned> goods;   ///< How many of each item there are.
+    std::string coins;             ///< The bytes of its coins.
+    int keys=0;                    ///< Unlock keys of this game.
+    /** The same as another one. */
+    bool operator==(const Card&)const=default;
+} old;                             ///< The card before the item was taken.
+/** The card as it is now. */
+Card card(){
+    auto* s=CurrentSession();
+    Card c;
+    c.extra.assign(reinterpret_cast<const char*>(&s->extra),sizeof s->extra);
+    if(s->owned.size()>OWN_GOODS)for(auto& row:s->owned[OWN_GOODS])c.goods.push_back(row.entry.count);
+    c.coins.assign(reinterpret_cast<const char*>(&s->coins),sizeof s->coins);
+    c.keys=Options()->keysEarned;
+    return c;
+}
 /** Takes back what the song has already counted on the card. The rest is only counted at its end. */
 void forget(){memcpy(CurrentSession()->extra.hits,hits,sizeof hits);}
 /** Goes back to the song list. The song counts for nothing. */
@@ -34,7 +53,7 @@ void leave(){
     if(taken)session->SetGoodsCount(taken,session->GoodsCount(taken)+1);
     taken=0;
     left=true;
-    flow::note("The player leaves song %d in frame %d",Options()->stageId,Tune()->frame);
+    flow::note("The player leaves song %d in frame %d, the card is %s",Options()->stageId,Tune()->frame,card()==old?"as before":"different");
     static_cast<CGameMainTask*>(flow::findTask("CGameMainTask"))->Close();
 }
 }
@@ -71,5 +90,10 @@ void watchSong(){
     if(Tune()->step_==STEP_PLAY)quick=false;
 }
 bool songLeft(){return std::exchange(left,false);}
-void itemTaken(int item){taken=item&&CurrentSession()->SignedIn()&&CurrentSession()->GoodsCount(item)>0?item:0;}
+void itemTaken(int item){
+    old=card();
+    old.keys-=CurrentSession()->KeysFor(Options()->stageId);           // the song list has added them just now
+    taken=item&&CurrentSession()->SignedIn()&&CurrentSession()->GoodsCount(item)>0?item:0;
+    if(taken)flow::note("Item %d is used up",taken);
+}
 }

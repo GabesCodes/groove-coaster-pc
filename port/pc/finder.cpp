@@ -6,7 +6,7 @@
 #include "../../decomp/src/flow.h"
 #include "favorites.hpp"
 #include "finder.hpp"
-#include "panel.hpp"
+#include "pages.hpp"
 #include <utility>
 
 namespace pc {

@@ -8,7 +8,7 @@
 #include "../../decomp/src/input.h"
 #include "../../decomp/src/view.h"
 #include "hold.hpp"
-#include "panel.hpp"
+#include "pages.hpp"
 #include "store.hpp"
 #include "timing.hpp"
 #undef timeGetTime
@@ -156,6 +156,7 @@ void applyDelays(){
     // together with the picture: a late sound begins earlier, for a late picture it waits.
     Config()->inputDelay=input-d.picture;
     Config()->musicDelay=music-d.sound+d.picture;
+    flow::note("Timing: judge %d ms, music %d ms",Config()->inputDelay,Config()->musicDelay);
 }
 Verdict judgeDelay(std::vector<double> presses){
     if(presses.size()<8)return {false,0,999};

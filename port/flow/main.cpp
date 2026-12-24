@@ -27,9 +27,9 @@
 #ifdef PC_EDITION
 #include "../pc/finder.hpp"
 #include "../pc/hold.hpp"
-#include "../pc/options.hpp"
+#include "../pc/choices.hpp"
 #include "../pc/pace.hpp"
-#include "../pc/panel.hpp"
+#include "../pc/pages.hpp"
 #include "../pc/quick.hpp"
 #include "../pc/song.hpp"
 #include "../pc/store.hpp"
@@ -60,6 +60,7 @@ void traceTune();
  */
 unsigned autoplay(bool guest);
 #ifdef PC_EDITION
+extern int replayLate;             ///< Frames by which the recorded player is late, see `replay.cpp`.
 extern int freeSongs,              ///< Songs that the test player plays in Free Play, see `autoplay.cpp`.
     freeWait;                      ///< Frames that he then waits in the song list before he stops.
 #endif
@@ -126,7 +127,9 @@ struct Arguments {
 #ifdef PC_EDITION
     int crash=0;                   ///< Frame in which the program crashes, to test the reports. 0 for never.
     int holds=0,                   ///< Pauses a song every so many frames, to test that it does not notice. 0 for never.
+        leave=0,                   ///< Leaves the first song in this frame of it. 0 for never.
         restart=0;                 ///< Begins every song again once, in this frame of it. 0 for never.
+    std::vector<std::string> sets; ///< Settings of the PC edition, `name=value`.
     bool quick=false;              ///< Quick start, whatever the settings say.
 #endif
     fs::path profile;              ///< Folder for the card and the log. `test-profile` beside the EXE if not given.
@@ -159,7 +162,10 @@ CCommon3DTask* scene=nullptr;      ///< The tunnel behind the menus. NULL before
  * | `--crash FRAME` | PC edition: crash in that frame, to test the reports |
  * | `--holds FRAMES` | PC edition: open the pause menu of a song every so many frames and go on |
  * | `--restart FRAME` | PC edition: begin every song again once, in that frame of it |
+ * | `--leave FRAME` | PC edition: leave the first song in that frame of it |
+ * | `--late FRAMES` | PC edition: with `--replay`, everything is pressed so many frames later |
  * | `--panel LETTERS` | PC edition: what the test player does in the next panel, see pc::setPanelOrders() |
+ * | `--set NAME=VALUE` | PC edition: a setting for `pc.ini` |
  * | `--quick` | PC edition: quick start |
  * | `--wild SEED` | A test player who presses anything |
  * | `--tour PART PARTS FRAMES` | Play the beginning of every chart |
@@ -188,8 +194,11 @@ bool arguments(){
         else if(a==L"--free"){args.automatic=true;flow::freeSongs=_wtoi(next().c_str());}
         else if(a==L"--list")pc::setListOrders(fs::path(next()).string().c_str());
         else if(a==L"--holds")args.holds=_wtoi(next().c_str());
+        else if(a==L"--leave")args.leave=_wtoi(next().c_str());
+        else if(a==L"--late")flow::replayLate=_wtoi(next().c_str());
         else if(a==L"--restart")args.restart=_wtoi(next().c_str());
         else if(a==L"--panel")pc::setPanelOrders(fs::path(next()).string());
+        else if(a==L"--set"){args.sets.push_back(fs::path(next()).string());if(args.sets.back().find('=')==std::string::npos)return false;}
         else if(a==L"--quick")args.quick=true;
         else if(a==L"--crash")args.crash=_wtoi(next().c_str());
         else if(a==L"--idle")flow::freeWait=_wtoi(next().c_str());
@@ -342,6 +351,9 @@ bool step(){
 /** Frees everything at the end, like `0063C5B0`. */
 void stop(){
     if(boot<7)flow::note("Ended while starting, step %d, %d %d",boot,flat?flat->State():0,scene?scene->State():0);
+#ifdef PC_EDITION
+    pc::dropPanel();
+#endif
     flow::endTasks();
     flow::closeTune();
     DropItemPictures();
@@ -390,6 +402,7 @@ void openPanels(){
         pc::setPanelOrders("DB");
         pc::openSongMenu();
     }
+    if(song&&args.leave&&pc::songRuns()&&Tune()->frame==args.leave){args.leave=0;pc::setPanelOrders("DDB");pc::openSongMenu();}
     const bool menu=pc::menuKey(),options=pc::optionsAsked();
     if(boot<7||pc::rushing()){
         if(menu&&boot<7&&!pc::rushing())DestroyWindow(flow::window);
@@ -432,6 +445,7 @@ int run(){
 #ifdef PC_EDITION
     pc::keepCrashes(args.profile.c_str(),!args.headless);
     pc::openSettings(args.profile.c_str());
+    for(auto& s:args.sets)pc::set(s.substr(0,s.find('=')).c_str(),s.substr(s.find('=')+1));
 #endif
     if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)))return 1;
     SetProcessDPIAware();

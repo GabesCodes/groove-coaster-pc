@@ -1,13 +1,13 @@
 /**
  * @file
- * The options, see `options.hpp`. Everything is kept in `pc.ini`.
+ * The options, see `choices.hpp`. Everything is kept in `pc.ini`.
  */
 #include "../flow/flow.hpp"
 #include "../../decomp/src/flow.h"
 #include "../../decomp/src/voice.h"
 #include "finder.hpp"
-#include "options.hpp"
-#include "panel.hpp"
+#include "choices.hpp"
+#include "pages.hpp"
 #include "store.hpp"
 #include "timing.hpp"
 #include <filesystem>

@@ -113,6 +113,9 @@ bool replaying(){return !plays.empty();}
 /** The song begins again, see `port/pc/song.cpp`: the result of the play too. */
 void replayAgain();
 void replayAgain(){out.clear();recorded=0;last=0;}
+/** Frames by which the player is late, as if he saw everything later. The judge has to be set to that. */
+extern int replayLate;
+int replayLate=0;
 #endif
 /**
  * What the boosters hold in the frame that is judged next, as for pressForTest(). 0 behind the end of the recording,
@@ -122,7 +125,12 @@ unsigned replayInput(){
     auto* t=Tune();
     if(!hasTask("CGameMainTask")||!t||t->step_!=STEP_PLAY||out.empty())return ~0u;
     const auto& p=plays[at];
+#ifdef PC_EDITION
+    if(t->frame+1<replayLate)return 0;
+    const size_t f=size_t(t->frame)+1-size_t(replayLate);
+#else
     const size_t f=size_t(t->frame)+1;
+#endif
     return f<p.input.size()?unsigned(p.input[f]):0;
 }
 /** Records this frame. Once a frame, after the tasks. False at the end of the last play, or when a play goes wrong. */
@@ -143,6 +151,9 @@ bool replay(){
     }
     if(t->frame!=last+1){fail("Replay: a frame was skipped");return false;}
     last=t->frame;
+#ifdef PC_EDITION
+    if(t->frame<=replayLate)return true;   // for the judge the song has not begun
+#endif
     int held=0;                    // what the judge was given, after the game's own filter
     for(int b=0;b<10;++b)if(Inputs()->IsDown(0,b,t->frame))held|=1<<b;
     trace::put(out,held);

@@ -1,8 +1,8 @@
 /**
  * @file
- * Runs the panels, see `panel.hpp`.
+ * Runs the panels, see `pages.hpp`.
  */
-#include "panel.hpp"
+#include "pages.hpp"
 #include "hold.hpp"
 #include "../../decomp/src/input.h"
 #include "../../decomp/src/tune.h"
@@ -199,6 +199,8 @@ void showPanel(){
     changed=false;
     if(!pages.empty())pages.back()->drawLive();
 }
+
+void dropPanel(){pages.clear();sheet.reset();dropPictures();held=false;}
 
 void watchWindow(){
     if(!before)before=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(flow::window,GWLP_WNDPROC,LONG_PTR(listen)));
