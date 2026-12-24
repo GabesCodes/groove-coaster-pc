@@ -25,6 +25,7 @@
 #include <string>
 #include <utility>
 #ifdef PC_EDITION
+#include "../pc/display.hpp"
 #include "../pc/finder.hpp"
 #include "../pc/hold.hpp"
 #include "../pc/choices.hpp"
@@ -130,6 +131,7 @@ struct Arguments {
         leave=0,                   ///< Leaves the first song in this frame of it. 0 for never.
         restart=0;                 ///< Begins every song again once, in this frame of it. 0 for never.
     std::vector<std::string> sets; ///< Settings of the PC edition, `name=value`.
+    bool pace=false;               ///< Only tests when pictures would be shown.
     bool quick=false;              ///< Quick start, whatever the settings say.
 #endif
     fs::path profile;              ///< Folder for the card and the log. `test-profile` beside the EXE if not given.
@@ -166,6 +168,8 @@ CCommon3DTask* scene=nullptr;      ///< The tunnel behind the menus. NULL before
  * | `--late FRAMES` | PC edition: with `--replay`, everything is pressed so many frames later |
  * | `--panel LETTERS` | PC edition: what the test player does in the next panel, see pc::setPanelOrders() |
  * | `--set NAME=VALUE` | PC edition: a setting for `pc.ini` |
+ * | `--seen` | PC edition: takes `--headless` back, for tests with the software renderer |
+ * | `--pace` | PC edition: test the pace of smooth motion on several monitors and end |
  * | `--quick` | PC edition: quick start |
  * | `--wild SEED` | A test player who presses anything |
  * | `--tour PART PARTS FRAMES` | Play the beginning of every chart |
@@ -198,6 +202,8 @@ bool arguments(){
         else if(a==L"--late")flow::replayLate=_wtoi(next().c_str());
         else if(a==L"--restart")args.restart=_wtoi(next().c_str());
         else if(a==L"--panel")pc::setPanelOrders(fs::path(next()).string());
+        else if(a==L"--pace")args.pace=true;
+        else if(a==L"--seen")args.headless=false;
         else if(a==L"--set"){args.sets.push_back(fs::path(next()).string());if(args.sets.back().find('=')==std::string::npos)return false;}
         else if(a==L"--quick")args.quick=true;
         else if(a==L"--crash")args.crash=_wtoi(next().c_str());
@@ -445,6 +451,7 @@ int run(){
 #ifdef PC_EDITION
     pc::keepCrashes(args.profile.c_str(),!args.headless);
     pc::openSettings(args.profile.c_str());
+    if(args.pace){for(double hertz:{59.94,60.,75.,100.,119.88,120.,144.,165.,240.})pc::testPace(hertz);return 0;}
     for(auto& s:args.sets)pc::set(s.substr(0,s.find('=')).c_str(),s.substr(s.find('=')+1));
 #endif
     if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)))return 1;
@@ -472,6 +479,9 @@ int run(){
     QueryPerformanceFrequency(&rate);
     QueryPerformanceCounter(&now);
     long long due=now.QuadPart;
+#ifdef PC_EDITION
+    pc::keepsTime(!args.fast);
+#endif
     const long long began=due;
     int late=0;                            // times the game fell a quarter of a second behind and gave up on it
     int main=0;
@@ -588,9 +598,24 @@ int run(){
 #ifdef PC_EDITION
     over:
 #endif
+#ifdef PC_EDITION
+        if(args.shotEvery&&frame&&(frame-1)%args.shotEvery==0&&pc::setting("picture.compare",0)){
+            char next[40];             // and that of the frame after it, to see whether it was foretold well
+            sprintf_s(next,"%06d-next.bmp",frame-1);
+            flow::capture((args.shots/next).string().c_str());
+        }
+#endif
         if(args.shotEvery&&frame%args.shotEvery==0){
             char name[32];
             sprintf_s(name,"%06d.bmp",frame);
+#ifdef PC_EDITION
+            if(pc::setting("picture.compare",0)){  // for tests: the game's own picture of the same frame too
+                char both[40];
+                sprintf_s(both,"%06d-game.bmp",frame);
+                flow::capture((args.shots/both).string().c_str());
+            }
+            if(!pc::captureDisplay((args.shots/name).string().c_str()))
+#endif
             flow::capture((args.shots/name).string().c_str());
         }
 #ifdef PC_EDITION
@@ -601,6 +626,10 @@ int run(){
         due+=rate.QuadPart/60;
         QueryPerformanceCounter(&now);
         if(now.QuadPart-due>rate.QuadPart/4){due=now.QuadPart;++late;}
+#ifdef PC_EDITION
+        pc::fillTime(due-rate.QuadPart/60,due);
+        QueryPerformanceCounter(&now);
+#endif
         while(now.QuadPart<due){
             const auto ms=(due-now.QuadPart)*1000/rate.QuadPart;
             Sleep(ms>1?DWORD(ms-1):0);
@@ -611,6 +640,7 @@ int run(){
     flow::note("%.1f s for %d frames, fell behind %d times",double(now.QuadPart-began)/rate.QuadPart,frame,late);
 #ifdef PC_EDITION
     pc::paceTotals();
+    pc::displayTotals();
 #endif
     unsigned word=0;
     _controlfp_s(&word,0,0);

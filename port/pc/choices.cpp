@@ -5,6 +5,7 @@
 #include "../flow/flow.hpp"
 #include "../../decomp/src/flow.h"
 #include "../../decomp/src/voice.h"
+#include "display.hpp"
 #include "finder.hpp"
 #include "free_play.hpp"
 #include "choices.hpp"
@@ -40,16 +41,31 @@ void setUpControls(){
     const auto tool=std::filesystem::path(path).replace_filename("Controls.exe");
     if(!stays)ShellExecuteW(nullptr,L"open",tool.c_str(),nullptr,tool.parent_path().c_str(),SW_SHOWNORMAL);
 }
+/** Opens the page about the picture. */
+void openPicture(){
+    openPage(std::make_unique<Menu>(L"Picture",[]{
+        const auto turn=[]{SendMessageW(flow::window,WM_KEYDOWN,VK_F11,0);set("window.full",full());};
+        const auto motion=[]{set("picture.smooth",!smoothMotion());tryAgain();};
+        static const wchar_t* const names[]={L"Arcade",L"Sharp",L"Sharper"};
+        const int scale=pictureScale(),rate=monitorRate();
+        return std::vector<Row>{
+            {L"Sharpness",names[scale-1],scale==1?L"720 x 1280 pixels, as in the arcade.":scale==2?L"Drawn at 1440 x 2560 pixels.":
+                L"Drawn at 2160 x 3840 pixels. Needs a good graphics card.",{},[scale](int to){set("picture.scale",(scale+to+2)%3+1);tryAgain();}},
+            {L"Smooth motion",smoothMotion()?L"On":L"Off",rate?L"All "+std::to_wstring(rate)+L" pictures a second of your monitor.":L"All pictures of your monitor.",
+                motion,[motion](int){motion();}},
+            {L"Full screen",full()?L"On":L"Off",L"The same as F11. The game remembers it.",turn,[turn](int){turn();}},
+            {L"Back",L"",L"The game itself always runs at 60 frames a second.",[]{closePage();},{}}};
+    }));
+}
 }
 void openOptions(){
     openPage(std::make_unique<Menu>(L"Options",[]{
         const auto d=delays();
-        const auto turn=[]{SendMessageW(flow::window,WM_KEYDOWN,VK_F11,0);set("window.full",full());};
         return std::vector<Row>{
             {L"Timing",d.sound||d.picture?L"Adjusted":L"Arcade",L"For the delay of your screen and speakers.",openTiming,{}},
             volume(L"Music",L"Songs and the music of the menus.","volume.music"),
             volume(L"Effects and voices",L"Taps, menu sounds and the navigator.","volume.effects"),
-            {L"Full screen",full()?L"On":L"Off",L"The same as F11. The game remembers it.",turn,[turn](int){turn();}},
+            {L"Picture…",pictureScale()>1||smoothMotion()?L"Improved":L"Arcade",L"Sharpness, smooth motion, full screen.",openPicture,{}},
             choice(L"Quick start",L"Starts with your card in the song list of Free Play.","start.quick",0),
             choice(L"Go to the last song",L"The song list opens where you left it.","list.open",1),
             choice(L"Countdowns",L"The arcade's time limits in the menus. Free Play never has them.","menu.limits",0),

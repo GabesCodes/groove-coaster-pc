@@ -187,6 +187,7 @@ struct Image {
     D3DFORMAT format=D3DFMT_UNKNOWN; ///< Format that the program asked for.
     std::vector<std::uint32_t> raw; ///< As the program sees it, or floats for depth.
     std::vector<std::uint32_t> decoded; ///< ARGB, for the formats that are not.
+    std::vector<std::uint8_t> stencil; ///< Stencil values, for a depth buffer that has been used with them.
     unsigned queued=0;             ///< Number of the queue that uses it, see Queue::number.
     /** Makes a picture filled with 0. */
     Image(UINT w,UINT h,D3DFORMAT f):width(w),height(h),pitch((w*(isDepth(f)?4:sizeOf(f))+3)&~3u),format(f){
@@ -799,6 +800,11 @@ struct Draw:Lods {
     int depthPitch=0;              ///< Values of a row.
     bool depthWrite=false;         ///< Whether the depth is written.
     DWORD depthFunc=D3DCMP_LESSEQUAL; ///< Comparison with the depth there.
+    std::uint8_t* stencil=nullptr; ///< Stencil buffer, with #depthPitch or the picture's width. Null when not used.
+    int stencilPitch=0;            ///< Values of a row.
+    DWORD stencilFunc=D3DCMP_ALWAYS; ///< Compares #stencilRef with the value there.
+    std::uint8_t stencilRef=0;     ///< The value.
+    bool stencilWrite=false;       ///< A pixel that passes writes the value.
     RECT clip{};                   ///< Part of the target that may change.
     bool alphaTest=false;          ///< Whether pixels are dropped by their opacity.
     DWORD alphaFunc=D3DCMP_ALWAYS; ///< Comparison of the opacity.
@@ -1015,6 +1021,13 @@ private:
             for(int i=0;i<n;++i){
                 const float a=float(_mm_cvtss_si32(_mm_mul_ss(all<3>(clamp01(c[i])),_mm_set_ss(255))));
                 if(!compare(d->alphaFunc,a,ref))live&=~(1u<<i);
+            }
+        }
+        if(d->stencil){
+            auto* marks=d->stencil+size_t(d->stencilPitch)*y+x;
+            for(int i=0;i<n;++i)if(live>>i&1){
+                if(!compare(d->stencilFunc,d->stencilRef,marks[i]))live&=~(1u<<i);
+                else if(d->stencilWrite)marks[i]=d->stencilRef;
             }
         }
         if(!live)return;
@@ -1840,7 +1853,15 @@ class Device final:public IDirect3DDevice9 {
             d.textureFactor=color(r[D3DRS_TEXTUREFACTOR]);
         }
         d.cull=r[D3DRS_CULLMODE];d.flat=r[D3DRS_SHADEMODE]==D3DSHADE_FLAT;
-        if(r[D3DRS_STENCILENABLE])note("not supported: stencil");
+        if(r[D3DRS_STENCILENABLE]&&depth){
+            const Picture& z=depth->image;
+            if(z->stencil.empty())z->stencil.assign(size_t(z->width)*z->height,0);
+            z->queued=queue.number;d.kept.push_back(z);
+            d.stencil=z->stencil.data();d.stencilPitch=int(z->width);d.stencilFunc=r[D3DRS_STENCILFUNC];
+            d.stencilRef=std::uint8_t(r[D3DRS_STENCILREF]);d.stencilWrite=r[D3DRS_STENCILPASS]==D3DSTENCILOP_REPLACE;
+            if(r[D3DRS_STENCILFAIL]!=D3DSTENCILOP_KEEP||r[D3DRS_STENCILZFAIL]!=D3DSTENCILOP_KEEP||(!d.stencilWrite&&r[D3DRS_STENCILPASS]!=D3DSTENCILOP_KEEP))
+                note("not supported: stencil operation");
+        }
         if(r[D3DRS_FILLMODE]!=D3DFILL_SOLID)note("not supported: wireframe and point fill");
         if(r[D3DRS_CLIPPLANEENABLE])note("not supported: clip planes");
         if(r[D3DRS_SRGBWRITEENABLE])note("not supported: SRGBWRITEENABLE");
@@ -2533,7 +2554,7 @@ public:
         flush();fill(to,a,c|(to.opaque()?0xff000000:0));return D3D_OK;
     }
     /** Clears target and depth within the viewport. The stencil is ignored. */
-    HRESULT STDMETHODCALLTYPE Clear(DWORD count,const D3DRECT* rects,DWORD flags,D3DCOLOR c,float z,DWORD)override{
+    HRESULT STDMETHODCALLTYPE Clear(DWORD count,const D3DRECT* rects,DWORD flags,D3DCOLOR c,float z,DWORD mark)override{
         if((flags&(D3DCLEAR_ZBUFFER|D3DCLEAR_STENCIL))&&!depth)return refuse("Clear of a depth buffer that is not there");
         flush();
         for(DWORD i=0;i<std::max(count,1ul);++i){
@@ -2541,6 +2562,7 @@ public:
             if(count&&rects)a=meet(a,{rects[i].x1,rects[i].y1,rects[i].x2,rects[i].y2});
             if(empty(a))continue;
             if(flags&D3DCLEAR_TARGET)fill(*target->image,a,c|(target->image->opaque()?0xff000000:0));
+            if(flags&D3DCLEAR_STENCIL)std::fill(depth->image->stencil.begin(),depth->image->stencil.end(),std::uint8_t(mark));
             if(flags&D3DCLEAR_ZBUFFER){
                 Image& d=*depth->image;
                 a=meet(a,{0,0,LONG(d.width),LONG(d.height)});

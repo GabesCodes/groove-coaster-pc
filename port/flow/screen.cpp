@@ -23,6 +23,9 @@ namespace Gdiplus {using std::min;using std::max;}
 #include "../../decomp/src/avatar.h"
 #include "../../decomp/src/signs.h"
 #include "../../decomp/src/common3d.h"
+#ifdef PC_EDITION
+#include "../pc/display.hpp"
+#endif
 using Microsoft::WRL::ComPtr;
 using library::Block;
 extern RingRenderer* ringRenderer;
@@ -316,6 +319,9 @@ bool openScreen(bool headless,bool fullscreen){
     // (decomp/FINDINGS.md). Not every Direct3D does that by itself, so it is said here too.
     unsigned word;
     _controlfp_s(&word,_PC_24,_MCW_PC);
+#ifdef PC_EDITION
+    if(!headless)device=pc::openDisplay(device);
+#endif
     gpu=device;
     createRenderers();
     if(!headless){
@@ -401,6 +407,9 @@ void endFrame(){
     if(flow::noPicture){device->Present(nullptr,nullptr,nullptr,nullptr);return;}
     if(IsIconic(window))return;
     const RECT to=fitted();
+#ifdef PC_EDITION
+    if(pc::displayFrame(to))return;
+#endif
     if(device->Present(nullptr,&to,nullptr,nullptr)==D3DERR_DEVICELOST)lost=true;
 }
 bool capture(const char* file){

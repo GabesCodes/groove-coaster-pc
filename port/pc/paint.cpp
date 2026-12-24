@@ -3,6 +3,7 @@
  * The pictures of the panels, see `paint.hpp`.
  */
 #include "paint.hpp"
+#include "display.hpp"
 #include <objidl.h>
 #include <wrl/client.h>
 namespace Gdiplus{using std::max;using std::min;}
@@ -15,6 +16,8 @@ constexpr int kWidth=720,          ///< Width of the screen.
     kHeight=1280;                  ///< Its height.
 ComPtr<IDirect3DTexture9> game,    ///< The kept picture of the game. Empty without one.
     panel;                         ///< The sheet that is shown.
+float gameRight=1,                 ///< Where the kept picture ends in its texture, 0 to 1.
+    gameBottom=1;                  ///< The same downwards.
 /** A corner of a rectangle, already in pixels of the screen. */
 struct Corner {
     float x,y,z,w;                 ///< Its place. z is 0 and w is 1.
@@ -30,8 +33,10 @@ struct Corner {
  * @param h        Height.
  * @param color    Multiplied with the picture.
  * @param solid    The picture's own alpha means nothing.
+ * @param right    Where it ends in the texture, 0 to 1.
+ * @param bottom   The same downwards.
  */
-void draw(IDirect3DTexture9* texture,float x,float y,float w,float h,D3DCOLOR color,bool solid=false){
+void draw(IDirect3DTexture9* texture,float x,float y,float w,float h,D3DCOLOR color,bool solid=false,float right=1,float bottom=1){
     auto* d=flow::device;
     flow::defaultStates();
     if(solid)d->SetRenderState(D3DRS_ALPHABLENDENABLE,FALSE);
@@ -41,7 +46,7 @@ void draw(IDirect3DTexture9* texture,float x,float y,float w,float h,D3DCOLOR co
         d->SetTextureStageState(0,D3DTSS_COLOROP,D3DTOP_SELECTARG2);
         d->SetTextureStageState(0,D3DTSS_ALPHAOP,D3DTOP_SELECTARG2);
     }
-    const Corner corners[4]={{x-.5f,y-.5f,0,1,color,0,0},{x+w-.5f,y-.5f,0,1,color,1,0},{x-.5f,y+h-.5f,0,1,color,0,1},{x+w-.5f,y+h-.5f,0,1,color,1,1}};
+    const Corner corners[4]={{x-.5f,y-.5f,0,1,color,0,0},{x+w-.5f,y-.5f,0,1,color,right,0},{x-.5f,y+h-.5f,0,1,color,0,bottom},{x+w-.5f,y+h-.5f,0,1,color,right,bottom}};
     d->SetTexture(0,texture);
     d->SetFVF(D3DFVF_XYZRHW|D3DFVF_DIFFUSE|D3DFVF_TEX1);
     d->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP,2,corners,sizeof(Corner));
@@ -115,7 +120,8 @@ void Sheet::write(const std::wstring& text,float x,float y,float size,unsigned c
 }
 void keepPicture(){
     game.Reset();
-    if(flow::noPicture)return;
+    gameRight=gameBottom=1;
+    if(flow::noPicture||copyDisplay(game,gameRight,gameBottom))return;
     ComPtr<IDirect3DSurface9> back,copy;
     D3DLOCKED_RECT from{};
     if(FAILED(flow::device->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&back))||
@@ -127,7 +133,7 @@ void keepPicture(){
 void dropPictures(){game.Reset();panel.Reset();}
 void showPicture(float dim){
     if(flow::noPicture)return;
-    if(game)draw(game.Get(),0,0,kWidth,kHeight,0xffffffff,true);
+    if(game)draw(game.Get(),0,0,kWidth,kHeight,0xffffffff,true,gameRight,gameBottom);
     if(dim>0)draw(nullptr,0,0,kWidth,kHeight,D3DCOLOR_ARGB(int(dim*255),0,0,0));
 }
 void showSheet(const Sheet& sheet,bool changed){
