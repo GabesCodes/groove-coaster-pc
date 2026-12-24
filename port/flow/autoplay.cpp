@@ -115,6 +115,7 @@ unsigned autoplay(bool guest){
         return 0;
     }
 #ifdef PC_EDITION
+    if(unsigned bits=0;!strcmp(now->task,"CSelectMusicTask")&&pc::followListOrders(bits))return bits;
     if(unsigned bits=0;playFree(now->task,age,bits))return bits;
 #endif
     if(guest&&!strcmp(now->task,"CStartTask"))return age%60==59?BUTTON:0;
@@ -227,6 +228,12 @@ unsigned wander(){
         return left?bits:0;
     }
 #ifdef PC_EDITION
+    // The sign for a favorite, now and then.
+    static int together=0;
+    if(together>0||(!strcmp(now,"CSelectMusicTask")&&roll(200)==0)){
+        together=together?together-1:12;
+        return RIGHT|LEFT<<5;
+    }
     // Nobody pulls the sticks apart for a second by chance, so he does it on purpose after about every sixth song.
     static bool stops=false;
     if(!strcmp(now,"CSelectMusicTask")&&pc::freePlay()){

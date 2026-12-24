@@ -17,7 +17,7 @@ Everything that is not decompiled: what replaces the cabinet, the tests and the 
 | Folder | Contents |
 |---|---|
 | `port/flow` | What the game asks of its cabinet: window, input, files, card, network, coins. Begin with `main.cpp` and `flow.hpp` |
-| `port/pc` | What the PC edition adds: Free Play (`free_play.hpp`), and the cards and texts it puts into the menus (`cards.hpp`) |
+| `port/pc` | What the PC edition adds: Free Play (`free_play.hpp`), favorites (`favorites.hpp`), signs with both sticks (`sticks.hpp`), and the cards and texts it puts into the menus (`cards.hpp`) |
 | `port` | The movie player for the menus (`anim_*`), the compiler for shaders, controllers (`devices.hpp`), and where the game data is on the disk (`library.hpp`) |
 | `decomp/tests` | Tests that run the original's functions in an emulator beside ours, and a Direct3D 9 in software for pictures without a display |
 | `decomp/tools` | Comparison with the original, tables, packaging, and this documentation |

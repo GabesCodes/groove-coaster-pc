@@ -26,12 +26,10 @@ void beginFreePlay();
 void nextFreeSong();
 /**
  * Watches in the song list for the sign to stop: left stick to the left and right stick to the right, held for a
- * second. Call it once a frame.
+ * second. Call it once a frame, after readSticks().
  * @return True once, when the sign is complete. From then on freePlayStopped() is true.
  */
 bool watchForStop();
-/** Whether the sticks are being pulled apart right now, so that the list must not take them for its own. */
-bool sticksApart();
 /** Whether the player has just stopped, and the game has not yet reacted. */
 bool freePlayStopped();
 /** Ends Free Play: no songs are left, and time limits count again. */

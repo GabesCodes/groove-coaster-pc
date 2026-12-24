@@ -264,6 +264,14 @@ public:
      * @callers FillItems()
      */
     void Set(bool newIsSong, bool isNew, int place, bool special, bool first, bool keys, int extra, int badge1, int badge2, int badge3, int badge4);
+#ifdef PC_EDITION
+    /**
+     * Shows the star of a favorite.
+     * @param on  Whether the song is one.
+     * @callers FillItems()
+     */
+    void SetFavorite(bool on);
+#endif
     /**
      * Shows the clip that fits the row, or hides both.
      * @param on  False hides the line.
@@ -2095,6 +2103,15 @@ void CInstanceItem::Set(bool newIsSong, bool isNew, int place, bool special, boo
     }
 }
 
+#ifdef PC_EDITION
+void CInstanceItem::SetFavorite(bool on)
+{
+    if (song->FindClip("imc_pc_favorite")) {
+        song->FindClip("imc_pc_favorite")->GotoFrame(on ? "jf_pc_favorite_on" : "jf_pc_favorite_off", true);
+    }
+}
+#endif
+
 // FUNCTION: GC471 0x00447c80
 void CInstanceItem::Show(bool on)
 {
@@ -2780,6 +2797,9 @@ static void FillItems()
             bool keysInfo = sessionData->SignedIn() && sessionData->KeysFor(id) > 0 && Rule()->alternate == 0;
             items[i]->Set(true, IsNewAt(kItemRows[i]), PlaceAt(kItemRows[i]), specialNo, firstNo, keysInfo, extra, sessionData->Badge(id, 0),
                           sessionData->Badge(id, 1), sessionData->Badge(id, 2), sessionData->Badge(id, 3));
+#ifdef PC_EDITION
+            items[i]->SetFavorite(song->kind != KIND_RANDOM && pc::isFavorite(id));
+#endif
         }
     }
 }
@@ -2889,6 +2909,9 @@ static void ShowFocus(MovieRef movie)
         movie.Get()->SetText("imc_focus/imc_focus_bpm_text/txt_focus_bpm", myText);
         movie.Get()->Goto("jf_tag_new_off");
         movie.Get()->Goto("jf_tag_noxx");
+#ifdef PC_EDITION
+        movie.Get()->GotoAt("imc_focus/imc_pc_favorite", "jf_pc_favorite_off");
+#endif
         movie.Get()->Goto("jf_tag_ex_off");
         movie.Get()->Goto("jf_total_off");
         movie.Get()->Goto("jf_keystar_off");
@@ -2965,6 +2988,9 @@ static void ShowFocus(MovieRef movie)
     } else {
         movie.Get()->Goto("jf_tag_noxx");
     }
+#ifdef PC_EDITION
+    movie.Get()->GotoAt("imc_focus/imc_pc_favorite", !hidden && pc::isFavorite(id) ? "jf_pc_favorite_on" : "jf_pc_favorite_off");
+#endif
     if (!hidden && keys) {
         movie.Get()->Goto("jf_keystar_on");
     } else {
@@ -3006,6 +3032,59 @@ static void ShowFocus(MovieRef movie)
     }
 }
 
+#ifdef PC_EDITION
+/** Asks whether a stick changes the tab. A single stick waits a moment for the other one, see `port/pc/sticks.hpp`. */
+#define TAB_HELD(button) pc::tabStick(button)
+/** The favorites have changed while their tab was open. It keeps its rows until the player leaves it. */
+static bool favoritesChanged;
+
+/**
+ * Fills the tab of favorites again, and shows or hides it.
+ *
+ * Not while it is open: `visible` points at its rows.
+ * @param movie  The screen's movie.
+ * @callers ToggleFavorite(), Handle()
+ */
+static void RefreshFavorites(MovieRef movie)
+{
+    favoritesChanged = false;
+    for (int i = 0; i < (int)songRows.size(); i++) {
+        songRows.at(i).isMarked = pc::isFavorite(songRows.at(i).song->id);
+    }
+    hasTab[SORT_MARKED] = HasMarkedSongs(CurrentSession());
+    lists[SORT_MARKED].clear();
+    if (hasTab[SORT_MARKED]) {
+        BuildList(songRows, &lists[SORT_MARKED], false, SORT_MARKED, Exp()->noRecommendFolder != 0);
+    }
+    movie.Get()->Goto(hasTab[SORT_MARKED] ? "jf_sort7_on" : "jf_sort7_off");
+    ShowTabArrows(movie);
+}
+
+/**
+ * Makes the focused song a favorite or takes that back. Not for folders and for songs that stand for a draw.
+ * @param script  The screen's script.
+ * @callers Browse()
+ */
+static void ToggleFavorite(CSeq_Base* script)
+{
+    if (IdAt(0) >= FIRST_FOLDER || SongAt(0)->kind == KIND_RANDOM || !HasAllSongs(script)) {
+        return;
+    }
+    bool on = pc::toggleFavorite(IdAt(0));
+    GuideVoice()->Start(SOUND_EFFECT, on ? "SE_VS_STAR" : "SE_CANCEL", false, 0, 0, NULL);
+    ShowFocus(script->Movie());
+    FillItems();
+    if (sorting == SORT_MARKED) {
+        favoritesChanged = true;
+    } else {
+        RefreshFavorites(script->Movie());
+    }
+}
+#else
+/** Asks whether a stick changes the tab. */
+#define TAB_HELD(button) Inputs()->IsAnyDown(button, -1)
+#endif
+
 /**
  * Reacts to a button while the list stands still: moves the focus or changes the tab.
  *
@@ -3020,11 +3099,6 @@ static void ShowFocus(MovieRef movie)
 // FUNCTION: GC471 0x005ae770
 static bool Handle(CSeq_Base* script, int button)
 {
-#ifdef PC_EDITION
-    if (button == -1 && pc::freePlay() && pc::sticksApart()) {
-        return false;                  // the sign to stop, see Browse()
-    }
-#endif
     if ((button == -1 && Inputs()->IsAnyPressed(EITHER_BUTTON, -1)) || button == EITHER_BUTTON) {
         return true;
     } else if ((repeat.Ready() && button == -1 && Inputs()->IsAnyDown(EITHER_UP, -1)) || button == EITHER_UP) {
@@ -3035,10 +3109,10 @@ static bool Handle(CSeq_Base* script, int button)
         moving = MOVE_DOWN;
         moveTime = kMoveTimes[moving];
         repeat.Start();
-    } else if ((button == -1 && Inputs()->IsAnyDown(EITHER_LEFT, -1)) || button == EITHER_LEFT) {
+    } else if ((button == -1 && TAB_HELD(EITHER_LEFT)) || button == EITHER_LEFT) {
         moving = MOVE_TAB_LEFT;
         moveTime = kMoveTimes[moving];
-    } else if ((button == -1 && Inputs()->IsAnyDown(EITHER_RIGHT, -1)) || button == EITHER_RIGHT) {
+    } else if ((button == -1 && TAB_HELD(EITHER_RIGHT)) || button == EITHER_RIGHT) {
         moving = MOVE_TAB_RIGHT;
         moveTime = kMoveTimes[moving];
     } else {
@@ -3128,6 +3202,11 @@ static bool Handle(CSeq_Base* script, int button)
             }
             ShowScrollBar(script->Movie());
             GuideVoice()->Start(SOUND_EFFECT, "SE_TAB", false, 0, 0, NULL);
+#ifdef PC_EDITION
+            if (favoritesChanged && sorting != SORT_MARKED) {
+                RefreshFavorites(script->Movie());
+            }
+#endif
         }
     }
     return false;
@@ -3373,7 +3452,8 @@ static int Load(CSeq_Base* script)
         if (pc::freePlay()) {
             _snprintf_s(textNo, 64, _TRUNCATE, "-");
         }
-        script->Movie()->GotoAt("imc_navi/imc_pc_stop", pc::freePlay() ? "jf_pc_stop_on" : "jf_pc_stop_off");
+        script->Movie()->GotoAt("imc_navi/imc_pc_hint", pc::listHint());
+        favoritesChanged = false;
 #endif
         script->Movie()->SetText("imc_tune/imc_tune_a_text/txt_tune_a", textNo);
         ShowScrollBar(script->Movie());
@@ -3467,6 +3547,11 @@ static int Browse(CSeq_Base* script)
     result = LIST_NONE;
     repeat.Update(Inputs()->IsAnyDown(EITHER_UP, -1) || Inputs()->IsAnyDown(EITHER_DOWN, -1));
 #ifdef PC_EDITION
+    pc::readSticks();
+    pc::listShows(sorting, IdAt(0), hasTab[SORT_MARKED] ? (int)lists[SORT_MARKED].size() : 0);
+    if (pc::favoriteSign() && moving == MOVE_NONE) {
+        ToggleFavorite(script);
+    }
     if (pc::freePlay()) {              // no time limit, but a sign to stop
         if (pc::watchForStop()) {
             result = LIST_DECIDED;     // for the script the same as a song, see Decide()

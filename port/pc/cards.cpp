@@ -10,6 +10,7 @@
 #include "cards.hpp"
 #include "free_play.hpp"
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <objidl.h>
 #include <stdexcept>
@@ -106,6 +107,30 @@ public:
         for(size_t i=3;i<layer.bgra.size();i+=4)layer.bgra[i]=std::uint8_t(layer.bgra[i]*alpha/255);
         Gdiplus::Bitmap from(INT(layer.width),INT(layer.height),INT(layer.width*4),PixelFormat32bppARGB,layer.bgra.data());
         on.DrawImage(&from,0,0,INT(layer.width),INT(layer.height));
+    }
+    /**
+     * Draws a star in the colors of the game's own signs.
+     * @param x       Middle.
+     * @param y       Middle.
+     * @param radius  From the middle to the points, without the edge.
+     */
+    void star(float x,float y,float radius){
+        Gdiplus::PointF points[10];
+        for(int i=0;i<10;++i){
+            const float angle=float(i)*.62831853f,far_=i%2?radius*.5f:radius;
+            points[i]={x+std::sin(angle)*far_,y-std::cos(angle)*far_};
+        }
+        Gdiplus::GraphicsPath path;
+        path.AddPolygon(points,10);
+        const std::pair<Gdiplus::Color,float> edges[]={{{255,255,255,255},radius*.42f},{{255,237,81,45},radius*.2f}};
+        for(auto& [color,thick]:edges){
+            Gdiplus::Pen pen(color,thick);
+            pen.SetLineJoin(Gdiplus::LineJoinRound);
+            on.DrawPath(&pen,&path);
+        }
+        Gdiplus::LinearGradientBrush fill(Gdiplus::PointF(x,y-radius-1),Gdiplus::PointF(x,y+radius+1),Gdiplus::Color(255,255,241,120),
+                                          Gdiplus::Color(255,255,176,20));
+        on.FillPath(&fill,&path);
     }
     /**
      * Limits drawing to a rectangle.
@@ -405,37 +430,79 @@ void addFreePlay(MovieData& movie){
     append(frames,std::move(chosen));
 }
 /**
- * Adds the hint how to stop Free Play to the navigator's words in the song list. It is hidden at first.
- * @param movie  The movie `selectmusic2_eng`.
+ * Adds a clip that shows one of several pictures.
+ * @param movie   The movie.
+ * @param id      Name of the clip's symbol.
+ * @param frames  Label and symbol of the picture for each frame. An empty symbol shows nothing.
  */
-void addStopHint(MovieData& movie){
-    auto text=blank(420,24);
-    Canvas(text).write(L"Hold both sticks apart to stop playing.",17,false,kPurple,2,4,12,false);
-    addPicture(movie,"pc_stop_dds",std::move(text),0,-12);
-    Symbol hint;
-    hint.id="pc_stop";
-    FrameDef off,on;
-    off.labels={"jf_pc_stop_off"};
-    off.actions={stop()};
-    off.script=true;
-    on.labels={"jf_pc_stop_on"};
-    on.commands={put(1,"pc_stop_dds","",0,0)};
-    on.actions={stop()};
-    on.script=true;
-    append(hint.timeline,std::move(off));
-    append(hint.timeline,std::move(on));
-    add(movie,std::move(hint));
-    // It moves and fades with the line above it.
-    for(auto& f:symbol(movie,childOf(movie.root,"imc_navi")).timeline.frames){
+void addSwitch(MovieData& movie,const char* id,std::initializer_list<std::pair<const char*,const char*>> frames){
+    Symbol out;
+    out.id=id;
+    for(auto& [label,picture]:frames){
+        FrameDef f;
+        f.labels={label};
+        Command clear;
+        clear.depth=1;clear.remove=true;
+        if(*picture){f.commands={put(1,picture,"",0,0)};f.commands[0].replace=!out.timeline.frames.empty();}
+        else if(!out.timeline.frames.empty())f.commands={clear};
+        f.actions={stop()};
+        f.script=true;
+        append(out.timeline,std::move(f));
+    }
+    add(movie,std::move(out));
+}
+/**
+ * Puts a new clip beside one that is there: it moves and fades with it.
+ * @param clip    The clip around both.
+ * @param like    Depth of the one that is there.
+ * @param depth   Depth of the new one. Must be free.
+ * @param symbol  What to put there.
+ * @param name    Name of the instance.
+ * @param x       How far it is to the right of the other one.
+ * @param y       How far it is below the other one.
+ */
+void addBeside(Symbol& clip,int like,int depth,const char* symbol,const char* name,float x,float y){
+    for(auto& f:clip.timeline.frames){
         const auto commands=f.commands;
         for(auto c:commands){
-            if(c.depth!=1)continue;
-            c.depth=2;
-            if(!c.symbol.empty()){c.symbol="pc_stop";c.name="imc_pc_stop";}
-            if(c.hasMatrix){c.matrix.tx-=167;c.matrix.ty+=10;}
+            if(c.depth==depth)throw std::runtime_error("The depth is taken in "+clip.id);
+            if(c.depth!=like)continue;
+            c.depth=depth;
+            if(!c.symbol.empty()){c.symbol=symbol;c.name=name;}
+            if(c.hasMatrix){c.matrix.tx+=x;c.matrix.ty+=y;}
             f.commands.push_back(std::move(c));
         }
     }
+}
+/**
+ * Adds the hints about both sticks and the stars of favorites to the song list. All are hidden at first.
+ * @param movie  The movie `selectmusic2_eng`.
+ */
+void addToSongList(MovieData& movie){
+    const std::pair<const char*,const wchar_t*> hints[]={{"pc_hint_favorite_dds",L"Push both sticks together: favorite."},
+        {"pc_hint_both_dds",L"Sticks together: favorite. Held apart: stop."},{"pc_hint_stop_dds",L"Hold both sticks apart to stop playing."}};
+    for(auto& [id,line]:hints){
+        auto text=blank(420,24);
+        Canvas(text).write(line,17,false,kPurple,2,4,12,false);
+        addPicture(movie,id,std::move(text),0,-12);
+    }
+    addSwitch(movie,"pc_hint",{{"jf_pc_hint_off",""},{"jf_pc_hint_favorite",hints[0].first},{"jf_pc_hint_both",hints[1].first},
+                               {"jf_pc_hint_stop",hints[2].first}});
+    addBeside(symbol(movie,childOf(movie.root,"imc_navi")),1,2,"pc_hint","imc_pc_hint",-167,10);
+
+    auto large=blank(52,52),little=blank(30,30);
+    Canvas(large).star(26,27,20);
+    Canvas(little).star(15,15.5f,11);
+    addPicture(movie,"pc_favorite_dds",std::move(large),-26,-26);
+    addPicture(movie,"pc_favorite_s_dds",std::move(little),-15,-15);
+    addSwitch(movie,"pc_favorite",{{"jf_pc_favorite_off",""},{"jf_pc_favorite_on","pc_favorite_dds"}});
+    addSwitch(movie,"pc_favorite_s",{{"jf_pc_favorite_off",""},{"jf_pc_favorite_on","pc_favorite_s_dds"}});
+    // The panel of the focused song: beside the mark for a new song, in the free corner at the right.
+    addBeside(symbol(movie,childOf(movie.root,"imc_focus")),76,77,"pc_favorite","imc_pc_favorite",413,45);
+    // A row of the list: on its upper right corner.
+    const auto row=movie.exports.find("mc_music_link");
+    if(row==movie.exports.end())throw std::runtime_error("No row for a song");
+    symbol(movie,row->second).timeline.frames.at(0).commands.push_back(put(20,"pc_favorite_s","imc_pc_favorite",520,16));
 }
 }
 bool freePlayOffered(){return offered;}
@@ -447,7 +514,7 @@ void addToMovie(const std::string& path,MovieData& movie){
         if(!gdi)throw std::runtime_error("GDI+ does not start");
         MovieData changed=movie;                                       // all of it or nothing
         if(game)addFreePlay(changed);
-        else addStopHint(changed);
+        else addToSongList(changed);
         // The text fields point into movie.fonts, also those of the copy, so the fonts stay.
         movie.images=std::move(changed.images);
         movie.root=std::move(changed.root);

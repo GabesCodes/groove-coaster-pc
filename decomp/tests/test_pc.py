@@ -1,6 +1,6 @@
 """The PC edition: songs are the arcade's, and its additions work.
 
-    python decomp/tests/test_pc.py                  # about a minute and a half
+    python decomp/tests/test_pc.py                  # half a minute
     python decomp/tests/test_pc.py --code           # only the comparison of the code, 20 seconds
 
 Build gc471_arcade and gc471_pc first.
@@ -10,6 +10,7 @@ Build gc471_arcade and gc471_pc first.
    drawing, sound. MENUS may only grow by files that are no part of a song.
 2. The control: a file that did change has to be noticed.
 3. The menus: a test player plays Free Play, stops, waits, plays as a guest and plays an ordinary game after it.
+4. Favorites: he marks songs, takes that back, finds them in their tab, and after a restart, also in the arcade program.
 
 What songs do in the running game is a test of its own, `test_whole.py`, then
 `test_whole.py --arcade --exe build/Win32/Release/gc471_pc.exe --more "--free 99"`.
@@ -200,6 +201,57 @@ def menus(exe, arcade):
     return faults
 
 
+def orders(exe, name, letters, card, more=()):
+    """A run in which the test player follows orders in the song list, see pc::setListOrders(). Returns what the list
+    showed before each order as (tab, row, favorite, rows of favorites), the marks he changed, and whether it was clean."""
+    _, code, _, text = play((name, exe, 9000, ["--free", "0", "--list", letters, *more], card))
+    shown = [(int(a), int(b), c == "favorite", int(d)) for a, b, c, d in
+             re.findall(r"List: tab (\d+), row (\d+), (favorite|no favorite), (\d+) rows", text)]
+    marks = [(int(a), b == "added") for a, b in re.findall(r"Favorite: song (\d+) (added|removed)", text)]
+    clean = code == 0 and len(shown) == len(letters) and "Failed" not in text and "stays as it is" not in text
+    return shown, marks, clean
+
+
+def favorites(exe, arcade):
+    """Marks songs in the list. Returns the faults, and prints a line for each part."""
+    faults, card = [], OUT / "pc/card.sav"
+    genre, level, title, score, marked, random_tab, folder = 0, 1, 2, 6, 7, 5, 50000
+
+    def expect(true, what):
+        """Notes a fault unless `true`."""
+        print(f"{'ok  ' if true else 'FAIL'} favorites: {what}")
+        if not true:
+            faults.append(what)
+
+    # Opens a folder, marks two songs, takes the second back and marks it again, goes to the tab, takes it back there,
+    # leaves the tab and comes back.
+    shown, marks, clean = orders(exe, "mark", "TBDTDTTTRRRRTRLBDD", card)
+    a, b = shown[3][1], shown[5][1]
+    expect(clean and a != b and max(a, b) < folder, f"two songs, {a} and {b}")
+    expect(marks == [(a, True), (b, True), (b, False), (b, True), (b, False)], "a mark for each sign on a song, none on a folder")
+    expect([s[3] for s in shown[:8]] == [0, 0, 0, 0, 2, 2, 3, 2], "the tab appears with the first one and follows each change")
+    expect([s[0] for s in shown[8:13]] == [genre, level, score, title, marked], "short pushes change the tab, one each")
+    expect(shown[12] == (marked, b, True, 3) and shown[13] == (marked, b, False, 3), "the tab keeps its rows while it is open")
+    expect(shown[14][0] == random_tab and shown[15][0] == marked and shown[15][3] == 2, "and lets go of them afterwards")
+    expect((marked, a, True, 2) in shown[16:], "the other one is still there")
+    # The next start: it is on the card. Taking it back in the only place where it is shown closes the tab.
+    saved = OUT / "pc/favorites.sav"
+    shutil.copyfile(OUT / "pc/mark/arcade.sav", saved)
+    shown, marks, clean = orders(exe, "again", "RRRRBDTRLL", saved)
+    expect(clean and shown[0][3] == 2 and shown[4][0] == marked and shown[6] == (marked, a, True, 2), "it is there after a new start")
+    expect(marks == [(a, False)] and shown[8][0] == random_tab and shown[8][3] == 0 and shown[9][0] == title,
+           "without favorites the tab is gone")
+    shown, marks, clean = orders(exe, "gone", "BD", OUT / "pc/again/arcade.sav")
+    expect(clean and all(s[3] == 0 and not s[2] for s in shown), "and stays so after the next start")
+    # A guest has no card to keep them. Both sticks must not move the tab either.
+    shown, marks, clean = orders(exe, "guest-marks", "BDTTD", None, ["--auto-guest"])
+    expect(clean and not marks and {s[0] for s in shown} == {genre}, "a guest cannot mark songs")
+    _, code, screens, text = play(("arcade-card", arcade, 24000, ["--auto"], saved))
+    expect(code == 0 and any(s == "CResultTask" for _, s in screens) and "unreadable" not in text and "set aside" not in text,
+           "the arcade program plays with the same card")
+    return faults
+
+
 def main():
     """Runs all parts. Returns 1 when one fails."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -209,7 +261,9 @@ def main():
     faults, line = compare_code()
     print(line)
     if not a.code:
-        faults += menus(str(BUILD / "Release/gc471_pc.exe"), str(BUILD / "Release/gc471_arcade.exe"))
+        programs = str(BUILD / "Release/gc471_pc.exe"), str(BUILD / "Release/gc471_arcade.exe")
+        faults += menus(*programs)
+        faults += favorites(*programs)
     for f in faults:
         print("FAULT", f)
     print(f"{len(faults)} faults; {time.time() - clock:.0f}s")

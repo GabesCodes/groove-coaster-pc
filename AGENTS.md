@@ -100,7 +100,7 @@ py decomp\tools\package.py <name>          # a playable build in build\<name>
 | `test_select.py` | Song and difficulty select | 2 min |
 | `test_credit.py`, `test_frame.py`, `test_buttons.py` | Order of the screens, of one frame, and held buttons | 10 s each |
 | `test_settings.py`, `test_config.py` | Settings files | 35 s each |
-| `test_pc.py`, `--code` | The PC edition: songs have the same machine code as in the arcade program, and Free Play works | 30 s |
+| `test_pc.py`, `--code` | The PC edition: songs have the same machine code as in the arcade program, Free Play and favorites work | 40 s |
 | `test_mapper.py` | That the game understands what `Controls.exe` writes, and its window with simulated controllers. Unplug real Xbox controllers first: their triggers count instead of the simulated ones, and "An own controls" fails | 30 s |
 | `test_append.py`, `test_lamps.py`, `test_profile.py` | Functions that do not match | 1 min each |
 | `test_movies.py`, `--all` | The movie player on every movie of the menus. `--all` plays every label | 2 and 20 min |

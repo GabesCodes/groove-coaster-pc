@@ -82,6 +82,8 @@ unsigned long gameTime();
 uintptr_t startWorker(void* security,unsigned stack,unsigned (__stdcall* run)(void*),void* argument,unsigned flags,unsigned* id);
 #ifdef PC_EDITION
 #include "../pc/free_play.hpp"
+#include "../pc/favorites.hpp"
+#include "../pc/sticks.hpp"
 #endif
 #ifndef PORT_FLOW
 /** Sends the game's call to startWorker(). Not for our own files: `std::thread` uses the same function. */

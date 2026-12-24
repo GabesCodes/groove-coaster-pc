@@ -131,6 +131,8 @@ CCommon3DTask* scene=nullptr;      ///< The tunnel behind the menus. NULL before
  * | `--shots N FOLDER` | Save a picture every N frames |
  * | `--auto`, `--auto-guest` | A test player with or without a card |
  * | `--free SONGS` | PC edition: the same player, but he plays so many songs in Free Play and then stops |
+ * | `--list LETTERS` | PC edition: what the test player does in the song list before anything else, see
+ * pc::setListOrders() |
  * | `--idle FRAMES` | PC edition: how long he waits in the song list before he stops |
  * | `--wild SEED` | A test player who presses anything |
  * | `--tour PART PARTS FRAMES` | Play the beginning of every chart |
@@ -157,6 +159,7 @@ bool arguments(){
         else if(a==L"--auto-guest")args.automatic=args.guest=true;
 #ifdef PC_EDITION
         else if(a==L"--free"){args.automatic=true;flow::freeSongs=_wtoi(next().c_str());}
+        else if(a==L"--list")pc::setListOrders(fs::path(next()).string().c_str());
         else if(a==L"--idle")flow::freeWait=_wtoi(next().c_str());
 #endif
         else if(a==L"--tour"){args.automatic=true;for(int& n:args.tour)n=_wtoi(next().c_str());}

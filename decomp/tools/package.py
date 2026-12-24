@@ -23,6 +23,9 @@ What the PC edition adds
     songs and no countdowns in its menus. To stop, hold the left stick to the left
     and the right stick to the right for a second in the song list (keyboard: A
     and the right arrow). Then come the rewards and the end of the game.
+  - Favorites: push both sticks together for a moment on a song in the song list
+    (keyboard: D and the left arrow). The star shows it, and the tab "Favorite"
+    has all of them. The same again takes it back. Needs a card, not for guests.
   - The songs themselves are the arcade's: same code, timing, judging, score.
 
 Playing
