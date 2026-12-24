@@ -105,6 +105,7 @@ py decomp\tools\package.py <name>          # a playable build in build\<name>
 | `test_settings.py`, `test_config.py` | Settings files | 35 s each |
 | `test_pc.py`, `--code` | The PC edition: songs have the same machine code as in the arcade program, and everything it adds works | 60 s |
 | `test_records.py` | The PC edition's records page shows what the card says, and does not change the card | 40 s |
+| `test_missions.py` | The PC edition's missions count what was played, by the card before and after, and their trophies become the game's own rewards | 60 s |
 | `test_picture.py` | The PC edition's picture: drawn again it is identical, the pace on monitors from 60 to 240 Hz. Needs `soft9` | 3 min |
 | `test_late.py` | The PC edition's timing: a delay that is set makes up for a player who is as late. After `test_whole.py` | 40 s |
 | `test_mapper.py` | That the game understands what `Controls.exe` writes, and its window with simulated controllers. Unplug real Xbox controllers first: their triggers count instead of the simulated ones, and "An own controls" fails | 30 s |
@@ -115,7 +116,7 @@ py decomp\tools\package.py <name>          # a playable build in build\<name>
 | `run_wild.py` | A player who presses anything, for hundreds of games | 15 min |
 
 - Programs that run `match.py` side by side need a folder each: set `GC_MATCH` to a different name for each. Otherwise all but one fail.
-- Do not run `test_arcade.py`, `test_pc.py` or `test_records.py` beside other runs of the EXE or while the computer is busy: the song list loads on a thread that then gets no time.
+- Do not run `test_arcade.py`, `test_pc.py`, `test_records.py` or `test_missions.py` beside other runs of the EXE or while the computer is busy: the song list loads on a thread that then gets no time.
 - **Pictures without a display:** build the target `soft9` and copy `build/Win32/soft9/Release/d3d9.dll` beside a *copy* of the EXE. `gc471_arcade --fast --auto --frames 9700 --shots 40 <folder>` then saves pictures of a whole song. `--headless` draws nothing. All options are at `arguments()` in `port/flow/main.cpp`.
 - **Memory checks:** configure a second build in `build/asan` without options, then again with `-DCMAKE_CXX_FLAGS="-DWIN32 -D_WINDOWS -EHsc -fsanitize=address -bigobj"` (CMake's first test of the compiler fails with it), put `clang_rt.asan_dynamic-i386.dll` beside the EXE, and give the folder to `test_arcade.py --asan build/asan/Release`.
 - The scan of the original is kept in `build/scan.json`. Delete it after changing `scan.py`.

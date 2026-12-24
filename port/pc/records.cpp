@@ -23,29 +23,27 @@ const wchar_t* const kNames[]={L"Simple",L"Normal",L"Hard",L"Extra"}; ///< The d
 constexpr unsigned kColors[]={0xff6fd3ff,0xffffe27a,0xffff7a6b,0xffc08bff}; ///< Their colors, as in the finder.
 const wchar_t* const kRankNames[]={L"S++",L"S+",L"S",L"A",L"B",L"C",L"D",L"E",L"–"}; ///< The ranks, then none.
 
-/** What the card says about a chart. */
-struct Chart {
-    int song,                      ///< Song id.
-        difficulty,                ///< 0 to 3.
-        level,                     ///< 1 to #kLevels.
-        rank;                      ///< Index of #kRankNames.
-    unsigned plays,                ///< Times played.
-        clears,                    ///< Times cleared.
-        noMisses,                  ///< Times with NO MISS.
-        fullChains,                ///< Times with FULL CHAIN.
-        perfects,                  ///< Times with PERFECT.
-        score,                     ///< Best score.
-        chain,                     ///< Longest chain.
-        adlibs;                    ///< Most AD-LIBs.
-    int when;                      ///< When the best score was set, in seconds since 1970. 0 for unknown.
-};
 /** A song of the page. */
 struct Song {
     std::wstring title,            ///< Its title.
         artist,                    ///< Its artist.
         order;                     ///< What it is sorted by.
 };
-/** Reads a chart from the card. */
+/** A day as 2026-12-31, by the clock of this computer. Empty when it is not known. */
+std::wstring day(int when){
+    const time_t t=unsigned(when);
+    tm at{};
+    wchar_t out[16]{};
+    if(!when||localtime_s(&at,&t)||!wcsftime(out,std::size(out),L"%Y-%m-%d",&at))return {};
+    return out;
+}
+}
+bool chartThere(int song,int d){
+    const auto* s=Avatars()->Song(song);
+    const int files=s&&s->kind!=3?flow::playableCharts(song):0;
+    return files&&s->chart[d]&&*s->chart[d]&&(d<3||files==2);
+}
+const wchar_t* difficultyName(int d){return kNames[d];}
 Chart readChart(int song,int d){
     auto* card=CurrentSession();
     Chart c{song,d,std::clamp(Avatars()->Song(song)->level[d],1,kLevels),kNoRank};
@@ -60,20 +58,12 @@ Chart readChart(int song,int d){
     }
     return c;
 }
-/** A number with a comma after every third digit. */
 std::wstring number(unsigned long long n){
     auto s=std::to_wstring(n);
     for(int i=int(s.size())-3;i>0;i-=3)s.insert(size_t(i),1,L',');
     return s;
 }
-/** A day as 2026-12-31, by the clock of this computer. Empty when it is not known. */
-std::wstring day(int when){
-    const time_t t=unsigned(when);
-    tm at{};
-    wchar_t out[16]{};
-    if(!when||localtime_s(&at,&t)||!wcsftime(out,std::size(out),L"%Y-%m-%d",&at))return {};
-    return out;
-}
+namespace {
 /** Everything about one song. */
 class SongPage:public Page {
     Song song;                     ///< Its texts.
@@ -290,10 +280,7 @@ public:
             ids.push_back({songs[id].order,id});
         }
         std::sort(ids.begin(),ids.end());
-        for(auto& [order,id]:ids)for(int d=0;d<kDifficulties;++d){
-            const auto* name=Avatars()->Song(id)->chart[d];
-            if(name&&*name&&(d<3||flow::playableCharts(id)==2))all.push_back(readChart(id,d));
-        }
+        for(auto& [order,id]:ids)for(int d=0;d<kDifficulties;++d)if(chartThere(id,d))all.push_back(readChart(id,d));
         unsigned long long plays=0,score=0;
         int played=0,cleared=0,chains=0;
         for(auto& c:all){plays+=c.plays;score+=c.score;played+=c.plays>0;cleared+=c.clears>0;chains+=c.fullChains>0;}

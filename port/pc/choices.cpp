@@ -8,6 +8,7 @@
 #include "display.hpp"
 #include "finder.hpp"
 #include "free_play.hpp"
+#include "missions.hpp"
 #include "choices.hpp"
 #include "pages.hpp"
 #include "records.hpp"
@@ -71,6 +72,7 @@ void openOptions(){
             choice(L"Go to the last song",L"The song list opens where you left it.","list.open",1),
             choice(L"Countdowns",L"The arcade's time limits in the menus. Free Play never has them.","menu.limits",0),
             choice(L"Pause when I leave",L"Pauses a song when you switch to another window.","song.away",0),
+            choice(L"Mission messages",L"Tells you after a song when a mission is done.","missions.notices",1),
             {L"Controllers…",L"",L"Opens Controls.exe. New settings count from the next start.",setUpControls,{}},
             {L"Back",L"",L"",[]{closePage();},{}}};
     }));
@@ -82,6 +84,7 @@ void openGameMenu(){
         std::vector<Row> rows{{L"Continue",L"",L"",[]{closePanel();},{}}};
         if(canFind())rows.push_back({L"Find a song…",L"",L"Search all songs, or show what you have not cleared yet. Also F3.",openFinder,{}});
         if(hasRecords())rows.push_back({L"Records…",L"",L"Your scores and progress on every chart. Also F2.",openRecords,{}});
+        if(hasMissions())rows.push_back({L"Missions…",L"",L"Three for today, and long ones. They earn trophies. Also F4.",openMissions,{}});
         rows.push_back({L"Options…",L"",L"Timing, volume, full screen, quick start. Also F1.",openOptions,{}});
         rows.push_back({L"Quit the game",L"",L"Finished songs are saved.",[]{closePanel([]{if(!stays)DestroyWindow(flow::window);});},{}});
         return rows;

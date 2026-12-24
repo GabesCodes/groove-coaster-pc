@@ -759,6 +759,9 @@ static int SaveResult(CSeq_Base* script)
     CNesysCommTask* session = CurrentSession();
     PlayResult value;
     PlayerOf(Options()->localPlayer)->GetLast(&value);
+#ifdef PC_EDITION
+    pc::missionResult(value);
+#endif
     session->AddResult(&value);
     Talker()->Close();
     Common3D()->Close();

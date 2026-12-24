@@ -30,6 +30,7 @@
 #include "../pc/hold.hpp"
 #include "../pc/choices.hpp"
 #include "../pc/pace.hpp"
+#include "../pc/missions.hpp"
 #include "../pc/records.hpp"
 #include "../pc/pages.hpp"
 #include "../pc/quick.hpp"
@@ -423,6 +424,7 @@ void openPanels(){
     else if(options||key==VK_F1)pc::openOptions();
     else if(key==VK_F2)pc::openRecords();
     else if(key==VK_F3)pc::openFinder();
+    else if(key==VK_F4)pc::openMissions();
 }
 }
 #endif
@@ -569,6 +571,7 @@ int run(){
         }
 #ifdef PC_EDITION
         pc::watchSong();
+        pc::watchMissions();
         // The icons for the online service and the other cabinets mean nothing here. In a song they stay, like everything.
         if(boot==7){
             const bool song=flow::hasTask("CGameMainTask")||flow::hasTask("CDemoPlayTask");
@@ -590,6 +593,9 @@ int run(){
         if(args.tour[1]&&!flow::tour(args.tour[0],args.tour[1],args.tour[2]))running=false;
         if(flow::beginFrame(background)){
             flow::drawTasks();
+#ifdef PC_EDITION
+            pc::showMissionNotice();
+#endif
             order("draw");
             flow::endFrame();
             order("show");
