@@ -241,6 +241,17 @@ def main():
     shutil.copyfile(OUT / "pc/missions-reward/arcade.sav", third)
     logs2 = run([("missions-after", exe, 9000, ["--auto"], third, settings)])
     expect("CTrophyRewardTask" not in logs2["missions-after"] and "CSelectGameTask" in logs2["missions-after"], "only once")
+    # The same when the player quits right after the rewards, 60 trophies with two times 5,000 coins, and after a whole game.
+    rich = ini(*done[:2], (FINISH, 9, 0, 0, 0), trophies=60)
+    run([("missions-quits", exe, 4600, ["--auto"], card, rich)])
+    quits = OUT / "pc/missions-quits.sav"
+    shutil.copyfile(OUT / "pc/missions-quits/arcade.sav", quits)
+    logs3 = run([("missions-returns", exe, 15000, ["--free", "0"], quits, rich)])
+    ended = (OUT / "pc/missions-returns/arcade.sav").read_bytes()
+    old, new = card.read_bytes(), quits.read_bytes()
+    raised = [i for i in range(8, 2000, 4) if struct.unpack_from("<i", new, i)[0] - struct.unpack_from("<i", old, i)[0] == 10000]
+    expect(len(raised) == 3 and all(ended[i:i + 4] == new[i:i + 4] for i in raised), f"10,000 coins are on the card, once: {len(raised)} numbers of the card")
+    expect("CTrophyRewardTask" not in logs3["missions-returns"] and "CGameOverTask" in logs3["missions-returns"], "a player who quits does not get them again")
     expect("CSelectGameTask" in logs["missions-arcade"], "the arcade program reads the card")
     print(f"{faults} faults")
     raise SystemExit(bool(faults))

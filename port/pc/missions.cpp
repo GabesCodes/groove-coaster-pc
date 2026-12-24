@@ -277,6 +277,29 @@ bool present=false,                ///< There is a player with a card.
     changed=false;                 ///< The card has got a result.
 int steps[COUNT_KINDS]{};          ///< Steps of the long missions when the card was last looked at.
 
+/**
+ * Notes on the card at once that the rewards were handed out. After the game's screen for them.
+ *
+ * The game does that at the end of a game, which a player at home often does not wait for. Then he would get the same
+ * rewards at every start. The coins, which wait for the reward screen after the game, go to the card with it.
+ */
+void settleRewards(){
+    auto* card=CurrentSession();
+    const int seen=int(card->TrophiesSeen()),count=card->TrophyCount();
+    if(count<=seen)return;
+    std::vector<TrophyReward> given;
+    TrophyRewards(&given,seen,count,card);
+    int coins=0;
+    for(auto& r:given)if(r.kind==3&&r.trophies>seen)coins+=r.count;
+    coins=std::clamp(coins,0,std::max(0,int(Options()->unknownD1C)));
+    if(coins)card->ChangeCoins(coins,false);
+    Options()->unknownD1C-=coins;
+    Options()->coinsBefore+=coins;                                     // so what he can spend stays the same
+    card->SetTrophiesSeen(unsigned(count));
+    card->RequestCardUpdate();
+    flow::note("Missions: rewards for %d to %d trophies are on the card, %d coins",seen,count,coins);
+}
+
 /** The page. */
 class Missions:public Page {
     static inline bool longOnes=false; ///< Shows the long missions.
@@ -422,6 +445,10 @@ void missionResult(const PlayResult& result){
 }
 void watchMissions(){
     const bool now=CurrentSession()&&canMark();                       // none while the program starts
+    static bool rewarding=false;                                       // the game hands out rewards
+    const bool rewards=now&&flow::hasTask("CTrophyRewardTask");
+    if(now&&rewarding&&!rewards)settleRewards();
+    rewarding=rewards;
     if(!now){present=false;return;}
     if(present&&!changed)return;
     const auto t=readTotals();
