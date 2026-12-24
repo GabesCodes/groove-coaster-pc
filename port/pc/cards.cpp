@@ -498,6 +498,16 @@ void cleanStart(MovieData& movie){
     for(auto& c:frame.commands)if(c.depth==14&&!c.symbol.empty()){wipe(movie,c.symbol);return;}
     throw std::runtime_error("No text about coins");
 }
+/** The rewards: what the navigator says about coins. There is no official web site to spend them on. */
+void cleanReward(MovieData& movie){
+    const auto text=atDepth(symbol(movie,childOf(movie.root,"imc_navi")),1);
+    wipe(movie,text);
+    auto& picture=movie.images[size_t(pictureOf(symbol(movie,text)))];
+    if(picture.width!=430||picture.height!=48)throw std::runtime_error("The text has another size");
+    Canvas on(picture);
+    on.write(L"You can buy items with your GC (in-game currency)",16.5f,false,kPurple,2,4,13,false);
+    on.write(L"when you choose the difficulty of a song.",16.5f,false,kPurple,2,4,35,false);
+}
 /** The end of the game: the reminder to take the card along. */
 void cleanEnd(MovieData& movie){
     auto& frame=frameAt(clipWith(movie,"jf_gmov_tx_on").timeline,"jf_gmov_tx_on");
@@ -593,7 +603,7 @@ void addToSongList(MovieData& movie){
 bool freePlayOffered(){return offered;}
 void addToMovie(const std::string& path,MovieData& movie){
     const std::pair<const char*,void(*)(MovieData&)> all[]={{"/selectgame2_eng.rvb",addCards},{"/selectmusic2_eng.rvb",addToSongList},
-        {"/common_eng.rvb",cleanCommon},{"/start2_eng.rvb",cleanStart},{"/gameover_eng.rvb",cleanEnd}};
+        {"/common_eng.rvb",cleanCommon},{"/start2_eng.rvb",cleanStart},{"/gameover_eng.rvb",cleanEnd},{"/reward2_eng.rvb",cleanReward}};
     const auto change=std::find_if(std::begin(all),std::end(all),[&](auto& a){return path.ends_with(a.first);});
     if(change==std::end(all))return;
     try{

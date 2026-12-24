@@ -46,7 +46,11 @@ const Screen screens[]={
     {"CTitleTask",{},60},
     {"CStartTask",{{300,BUTTON}},90},   // the card is read without a press; then "use this card?"
     {"CCustomTask",{},60},
+#ifdef PC_EDITION
+    {"CSelectGameTask",{{40,UP},{50,UP},{60,UP}},100}, // the same, and past our own cards
+#else
     {"CSelectGameTask",{{60,UP}},100}, // away from the tutorial, which comes first
+#endif
     {"CSelectMusicTask",{},0},         // see below
     {"CDifficultyTask",{},120},
     {"CResultTask",{},60},{"CRewardTask",{},60},{"CGameOverTask",{},60},{"CTrophyRewardTask",{},60},
