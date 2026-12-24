@@ -3374,6 +3374,9 @@ static int Load(CSeq_Base* script)
         bookmarks.resize(SORT_COUNT, NULL);
         CNesysCommTask* theSession = CurrentSession();
         SongPlace place = *theSession->LastPlace();
+#ifdef PC_EDITION                  // the card only learns the place when a game is over
+        pc::lastPlace(&place.folder, &place.song, &place.difficulty);
+#endif
         if (HasAllSongs(script)) {
             if (Options()->stageId == -1 && place.song != 0xFFFF) {
                 Options()->stageId = place.song;
@@ -3813,6 +3816,9 @@ static int Decide(CSeq_Base* script)
             Options()->unknownCD4 = 0;
         }
     }
+#ifdef PC_EDITION
+    pc::rememberPlace(sorting, Options()->stageId, Options()->difficulty);
+#endif
     return 1;
 }
 

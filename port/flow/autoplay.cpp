@@ -15,6 +15,10 @@
 #include "../../decomp/src/tune.h"
 #undef private
 #include <psapi.h>
+#ifdef PC_EDITION
+#include "../pc/pages.hpp"
+#include "../pc/song.hpp"
+#endif
 
 namespace flow {
 namespace {
@@ -195,6 +199,13 @@ unsigned roll(unsigned sides){dice=dice*1664525+1013904223;return (dice>>8)%side
 void startWandering(unsigned seed){dice=seed*7919+1;}
 unsigned wander(){
     static bool card=false;
+#ifdef PC_EDITION
+    if(pc::panelOpen()){                   // the screen stands still meanwhile, and does not count as stuck
+        if(roll(150)==0)pc::pressMenuKey();
+        const unsigned side=roll(2)?1:32;
+        return roll(6)?0:(1u<<roll(5))*side;
+    }
+#endif
     if(const int where=naming())if(card)return enterName(where);
     static const char* const names[]={"CNoticeTask","CTitleTask","CNameEntryTask","CStartTask","CCustomTask","CSelectGameTask","CSelectMusicTask","CDifficultyTask",
         "CGameMainTask","CResultTask","CRewardTask","CTrophyRewardTask","CGameOverTask"};
@@ -217,10 +228,16 @@ unsigned wander(){
         if(now&&!strcmp(now,"CStartTask"))card=roll(4)!=0;
     }
     // The longest song takes 200 seconds, the longest countdown 100.
+#ifdef PC_EDITION
+    if(static int before=0;pc::songRuns()){if(Tune()->frame<before)age=0;before=Tune()->frame;}   // the song has begun again
+#endif
     if(++age==20000)fail(std::string("A screen does not end: ")+(now?now:"none"));
     if(!now)return 0;
     if(!strcmp(now,"CGameMainTask")){
         auto* t=Tune();
+#ifdef PC_EDITION
+        if(roll(4000)==0)pc::pressMenuKey();
+#endif
         if(t->step_!=STEP_PLAY)return age%60<3?BUTTON:0;
         if(style==3&&!t->judges.empty()&&t->frame==5)t->judges.back()->SetAuto();
         if(style==0||style==3)return 0;
@@ -228,6 +245,8 @@ unsigned wander(){
         return left?bits:0;
     }
 #ifdef PC_EDITION
+    // The key for the menu, now and then: pause in a song, the game's menu elsewhere.
+    if(roll(1500)==0)pc::pressMenuKey();
     // The sign for a favorite, now and then.
     static int together=0;
     if(together>0||(!strcmp(now,"CSelectMusicTask")&&roll(200)==0)){

@@ -21,7 +21,7 @@ namespace {
 bool there=false,                  ///< The song's screen is open.
     quick=false,                   ///< The song begins again, so its page with the controls is skipped.
     left=false;                    ///< The player has left the song, see songLeft().
-int taken=0;                       ///< The item that was used up for this song, 0 for none.
+int taken=-1;                      ///< The item that was used up for this song, -1 for none. The game counts "no item" as item 0.
 unsigned hits[17]{};               ///< The card's counts of notes hit, as they were before the song.
 /** What a song may change on the card before its result, to check that leaving it takes everything back. */
 struct Card {
@@ -48,13 +48,24 @@ void forget(){memcpy(CurrentSession()->extra.hits,hits,sizeof hits);}
 void leave(){
     if(!songRuns())return;
     auto* session=CurrentSession();
+    auto* task=static_cast<CGameMainTask*>(flow::findTask("CGameMainTask"));
     forget();
+    if(flow::hasTask("CTutorial2DTask")){                              // it has cost nothing
+        flow::note("The player leaves the tutorial");
+        task->Close();
+        return;
+    }
     Options()->keysEarned-=session->KeysFor(Options()->stageId);
-    if(taken)session->SetGoodsCount(taken,session->GoodsCount(taken)+1);
-    taken=0;
+    if(taken>=0)session->SetGoodsCount(taken,session->GoodsCount(taken)+1);
+    taken=-1;
     left=true;
     flow::note("The player leaves song %d in frame %d, the card is %s",Options()->stageId,Tune()->frame,card()==old?"as before":"different");
-    static_cast<CGameMainTask*>(flow::findTask("CGameMainTask"))->Close();
+    if(const auto now=card();!(now==old)){
+        for(size_t i=0;i<now.goods.size();++i)if(now.goods[i]!=old.goods[i])flow::note("  item %u: %u before, %u now",unsigned(i),old.goods[i],now.goods[i]);
+        for(size_t i=0;i<now.extra.size();i+=4)if(now.extra.compare(i,4,old.extra,i,4))flow::note("  extra +%x",unsigned(i));
+        flow::note("  coins %d, keys %d before, %d now",now.coins!=old.coins,old.keys,now.keys);
+    }
+    task->Close();
 }
 }
 bool songRuns(){return flow::hasTask("CGameMainTask")&&Tune()->Step()==STEP_PLAY&&Tune()->endFrame<0;}
@@ -83,7 +94,7 @@ void restartSong(){
 void watchSong(){
     const bool now=flow::hasTask("CGameMainTask");
     if(now&&!there){memcpy(hits,CurrentSession()->extra.hits,sizeof hits);left=false;}
-    if(!now){quick=false;if(there)taken=0;}
+    if(!now){quick=false;if(there)taken=-1;}
     there=now;
     if(!quick)return;
     if(Tune()->step_==STEP_INTRO)Tune()->step_=STEP_COUNT;             // the player has just read that page
@@ -93,7 +104,7 @@ bool songLeft(){return std::exchange(left,false);}
 void itemTaken(int item){
     old=card();
     old.keys-=CurrentSession()->KeysFor(Options()->stageId);           // the song list has added them just now
-    taken=item&&CurrentSession()->SignedIn()&&CurrentSession()->GoodsCount(item)>0?item:0;
-    if(taken)flow::note("Item %d is used up",taken);
+    taken=CurrentSession()->GoodsCount(item)>0?item:-1;
+    if(taken>0)flow::note("Item %d is used up",taken);
 }
 }

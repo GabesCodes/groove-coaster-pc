@@ -315,9 +315,11 @@ def panels(exe):
     for name in ("quick", "quick-new"):
         expect(name, ("CSelectMusicTask" in [s for _, s in runs[name][2]]) == (name == "quick") and "The quick start ends" in runs[name][3] or
                name == "quick-new" and "The quick start" not in runs[name][3], "straight to the song list" if name == "quick" else "not without a card")
-    text = runs["last"][3]
-    played = re.search(r"Start CGameMainTask", text)
-    expect("last", played is not None, "a song was played")
+    # The next start: the list opens with the song that was played last, in the tab where it was found.
+    place = ini("last").get("list.place", "0 0 0").split()
+    _, code, _, text = play(("last-again", exe, 6000, ["--quick", "--auto", "--list", "U"], card, f"list.place={' '.join(place)}"))
+    row = re.search(r"List: tab (\d+), row (\d+)", text)
+    expect("last", code == 0 and row and [row[1], row[2]] == place[:2] and int(place[1]) > 0, f"the list opens at song {place[1]} again")
     return faults
 
 

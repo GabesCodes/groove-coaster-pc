@@ -27,6 +27,20 @@ bool canFind();
 /** Opens the finder. Nothing happens when there is no list. */
 void openFinder();
 /**
+ * Keeps in `pc.ini` where the list was left. Only for a player with a card.
+ * @param tab         The tab, a `SongSort`.
+ * @param song        Song id.
+ * @param difficulty  0 to 3.
+ */
+void rememberPlace(int tab,int song,int difficulty);
+/**
+ * Gives the place that was kept last, if there is one and the player wants to go there. Otherwise nothing changes.
+ * @param[in,out] tab         The tab.
+ * @param[in,out] song        Song id.
+ * @param[in,out] difficulty  0 to 3.
+ */
+void lastPlace(unsigned short* tab,unsigned short* song,unsigned short* difficulty);
+/**
  * The song that the player has found, for the list to go there. Once.
  * @return Its id, or -1.
  */

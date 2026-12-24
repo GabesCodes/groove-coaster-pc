@@ -4,9 +4,12 @@
  */
 #include "../flow/flow.hpp"
 #include "../../decomp/src/flow.h"
+#include "../../decomp/src/selectmusic.h"
+#include "choices.hpp"
 #include "favorites.hpp"
 #include "finder.hpp"
 #include "pages.hpp"
+#include "store.hpp"
 #include <utility>
 
 namespace pc {
@@ -188,5 +191,16 @@ void listOpened(const std::vector<int>& ids){songs=ids;found=-1;}
 void listClosed(){songs.clear();found=-1;}
 bool canFind(){return !songs.empty()&&flow::hasTask("CSelectMusicTask");}
 void openFinder(){if(canFind())openPage(std::make_unique<Finder>());}
+void rememberPlace(int tab,int song,int difficulty){
+    if(canMark())set("list.place",std::to_string(tab)+" "+std::to_string(song)+" "+std::to_string(difficulty));
+}
+void lastPlace(unsigned short* tab,unsigned short* song,unsigned short* difficulty){
+    int t=0,s=0,d=0;
+    if(!canMark()||!opensLastFolder()||sscanf_s(settingText("list.place","").c_str(),"%d %d %d",&t,&s,&d)!=3)return;
+    if(t<0||t>=SORT_COUNT||d<0||d>3||s<0||s>Avatars()->lastSong||!Avatars()->Song(s))return;
+    *tab=static_cast<unsigned short>(t==SORT_RANDOM?SORT_GENRE:t);
+    *song=static_cast<unsigned short>(s);
+    *difficulty=static_cast<unsigned short>(d);
+}
 int foundSong(){return std::exchange(found,-1);}
 }
