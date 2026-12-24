@@ -23,6 +23,10 @@
 #include <ctime>
 #include <filesystem>
 #include <string>
+#ifdef PC_EDITION
+#include "../pc/pace.hpp"
+#include "../pc/store.hpp"
+#endif
 
 namespace fs=std::filesystem;
 void CreateTalker();
@@ -107,6 +111,9 @@ struct Arguments {
     std::vector<Press> presses;    ///< Buttons to press at given times.
     int shotEvery=0;               ///< Saves a picture every so many frames. 0 for none.
     fs::path shots;                ///< Folder for these pictures.
+#ifdef PC_EDITION
+    int crash=0;                   ///< Frame in which the program crashes, to test the reports. 0 for never.
+#endif
     fs::path profile;              ///< Folder for the card and the log. `test-profile` beside the EXE if not given.
 } args;                            ///< The command line.
 const bool traced=getenv("GC471_TRACE")!=nullptr; ///< Whether the log also tells how each song goes.
@@ -134,6 +141,7 @@ CCommon3DTask* scene=nullptr;      ///< The tunnel behind the menus. NULL before
  * | `--list LETTERS` | PC edition: what the test player does in the song list before anything else, see
  * pc::setListOrders() |
  * | `--idle FRAMES` | PC edition: how long he waits in the song list before he stops |
+ * | `--crash FRAME` | PC edition: crash in that frame, to test the reports |
  * | `--wild SEED` | A test player who presses anything |
  * | `--tour PART PARTS FRAMES` | Play the beginning of every chart |
  * | `--replay LIST FOLDER` | Play recorded input |
@@ -160,6 +168,7 @@ bool arguments(){
 #ifdef PC_EDITION
         else if(a==L"--free"){args.automatic=true;flow::freeSongs=_wtoi(next().c_str());}
         else if(a==L"--list")pc::setListOrders(fs::path(next()).string().c_str());
+        else if(a==L"--crash")args.crash=_wtoi(next().c_str());
         else if(a==L"--idle")flow::freeWait=_wtoi(next().c_str());
 #endif
         else if(a==L"--tour"){args.automatic=true;for(int& n:args.tour)n=_wtoi(next().c_str());}
@@ -342,8 +351,15 @@ int run(){
     if(args.profile.empty())args.profile=here()/"test-profile";
     std::error_code e;
     fs::create_directories(args.profile,e);
+#ifdef PC_EDITION
+    pc::keepLog(args.profile.c_str());
+#endif
     logFile=_wfsopen((args.profile/"arcade.log").c_str(),L"w",_SH_DENYWR);
     flow::watchCrashes();
+#ifdef PC_EDITION
+    pc::keepCrashes(args.profile.c_str(),!args.headless);
+    pc::openSettings(args.profile.c_str());
+#endif
     if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)))return 1;
     SetProcessDPIAware();
     if(!flow::hasFile("data/system.cfg")||!flow::hasFile("data/boot/stage_param.dat")){
@@ -352,6 +368,10 @@ int run(){
                                       L"Groove Coaster",MB_OK|MB_ICONERROR);
         return 12;
     }
+#ifdef PC_EDITION
+    if(const auto told=pc::protectCard(args.profile.c_str());!told.empty()&&!args.headless)
+        MessageBoxW(nullptr,told.c_str(),L"Groove Coaster",MB_OK|MB_ICONWARNING);
+#endif
     flow::openSaves(args.profile.c_str());
     if(!start()){
         if(!args.headless)MessageBoxW(nullptr,L"Direct3D 9 could not be started.",L"Groove Coaster",MB_OK|MB_ICONERROR);
@@ -366,14 +386,27 @@ int run(){
     int late=0;                            // times the game fell a quarter of a second behind and gave up on it
     int main=0;
     std::string phases;                    // of one frame, for the log
+#ifdef PC_EDITION
+    auto order=[&](const char* phase){
+        if(main==100||main==101)phases+=std::string(phases.empty()?"":" ")+phase;
+        if(!args.fast)pc::paceMark(phase);
+    };
+#else
     auto order=[&](const char* phase){if(main==100||main==101)phases+=std::string(phases.empty()?"":" ")+phase;};
+#endif
     for(bool running=true;running;++frame){
+#ifdef PC_EDITION
+        if(!args.fast)pc::paceBegin();
+#endif
         MSG m;
         while(PeekMessageW(&m,nullptr,0,0,PM_REMOVE)){
             if(m.message==WM_QUIT)running=false;
             TranslateMessage(&m);
             DispatchMessageW(&m);
         }
+#ifdef PC_EDITION
+        if(args.crash&&frame==args.crash)RaiseException(EXCEPTION_ACCESS_VIOLATION,0,0,nullptr);
+#endif
         if(!running||(args.frames&&frame>=args.frames))break;
         if(!args.presses.empty()||args.headless||args.automatic){
             unsigned bits=args.automatic&&boot==7?(args.wild?flow::wander():flow::autoplay(args.guest)):0;
@@ -426,6 +459,9 @@ int run(){
             sprintf_s(name,"%06d.bmp",frame);
             flow::capture((args.shots/name).string().c_str());
         }
+#ifdef PC_EDITION
+        if(!args.fast)pc::paceEnd();
+#endif
         if(args.fast)continue;     // the music follows the frames, so a whole song may run at any speed
         // The game counts frames, so it always gets 60 a second.
         due+=rate.QuadPart/60;
@@ -439,6 +475,9 @@ int run(){
     }
     QueryPerformanceCounter(&now);
     flow::note("%.1f s for %d frames, fell behind %d times",double(now.QuadPart-began)/rate.QuadPart,frame,late);
+#ifdef PC_EDITION
+    pc::paceTotals();
+#endif
     unsigned word=0;
     _controlfp_s(&word,0,0);
     flow::note("Calculated with %d bits",(word&_MCW_PC)==_PC_24?24:(word&_MCW_PC)==_PC_53?53:64);

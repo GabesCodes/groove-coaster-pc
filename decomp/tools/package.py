@@ -66,6 +66,15 @@ Your card
   Saved in test-profile, next to this file, as arcade.sav. The game says so when
   it cannot be saved, or when a file of a song is missing or damaged.
   test-profile\\arcade.log has the details.
+
+  Whenever the card has changed since the last start, the game puts a copy into
+  test-profile\\card-copies and keeps the newest ones. If the card is ever
+  damaged, the newest copy takes its place by itself. To go back by hand: close
+  the game, copy a file from there and name it arcade.sav.
+
+If the game crashes
+  It leaves a folder test-profile\\crash-<time>. Send that whole folder. It
+  contains the log and a part of the game's memory, with the name on your card.
 """
 
 
@@ -80,6 +89,11 @@ def main():
     for f in ("Play.exe", "Controls.exe", "gc471_pc.exe"):
         shutil.copy2(ROOT / "build/Win32/Release" / f, out / f)
         print(f, hashlib.sha256((out / f).read_bytes()).hexdigest())
+    # Names of the functions for this very program, to read a crash.dmp. Not for the player.
+    symbols = ROOT / "build/symbols" / name
+    symbols.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "build/Win32/Release/gc471_pc.pdb", symbols)
+    shutil.copy2(ROOT / "build/Win32/Release/gc471_pc.exe", symbols)
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True, capture_output=True)
     commit = "commit " + head.stdout.strip() if head.returncode == 0 else "built outside of Git"
     if head.returncode == 0 and subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip():

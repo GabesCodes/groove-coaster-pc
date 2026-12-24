@@ -11,6 +11,7 @@ Build gc471_arcade and gc471_pc first.
 2. The control: a file that did change has to be noticed.
 3. The menus: a test player plays Free Play, stops, waits, plays as a guest and plays an ordinary game after it.
 4. Favorites: he marks songs, takes that back, finds them in their tab, and after a restart, also in the arcade program.
+5. The files of the profile: copies of the card, a damaged card, what a crash leaves.
 
 What songs do in the running game is a test of its own, `test_whole.py`, then
 `test_whole.py --arcade --exe build/Win32/Release/gc471_pc.exe --more "--free 99"`.
@@ -252,6 +253,56 @@ def favorites(exe, arcade):
     return faults
 
 
+def files(exe):
+    """Damages the card and has the program crash. Returns the faults, and prints a line for each part."""
+    faults, card = [], (OUT / "pc/card.sav").read_bytes()
+
+    def expect(true, what):
+        """Notes a fault unless `true`."""
+        print(f"{'ok  ' if true else 'FAIL'} files: {what}")
+        if not true:
+            faults.append(what)
+
+    def start(name, content, old=(), args=()):
+        """Starts the program for a moment with a card and older copies of it. Returns its folder, exit code and log."""
+        folder = OUT / "pc" / name
+        shutil.rmtree(folder, ignore_errors=True)
+        (folder / "card-copies").mkdir(parents=True)
+        (folder / "arcade.sav").write_bytes(content)
+        (folder / "arcade.log").write_text("the log before")
+        for when, data in old:
+            (folder / "card-copies" / f"arcade-{when}.sav").write_bytes(data)
+        code = subprocess.run([exe, "--headless", "--fast", "--profile", str(folder), "--frames", "50", *args], cwd=folder, timeout=120,
+                              env=dict(game_data(), LOCALAPPDATA=str(folder))).returncode
+        return folder, code, (folder / "arcade.log").read_text(errors="replace")
+
+    def copies(folder):
+        """Names of the copies, oldest first, without what they have in common."""
+        return sorted(p.name[7:-4] for p in (folder / "card-copies").iterdir())
+
+    folder, code, text = start("copy", card)
+    kept = copies(folder)
+    expect(code == 0 and len(kept) == 1 and (folder / f"card-copies/arcade-{kept[0]}.sav").read_bytes() == card, "a card is copied")
+    expect((folder / "arcade-before.log").read_text() == "the log before", "the log before is kept")
+    folder, code, _ = start("same", card, [("2026-01-01-000000", card)])
+    expect(code == 0 and copies(folder) == ["2026-01-01-000000"], "one that did not change is not copied again")
+    other = card[:100] + bytes([card[100] ^ 1]) + card[101:]
+    many = [(f"2026-01-{d:02}-{h:02}0000", other) for d in range(1, 21) for h in (8, 20)]
+    folder, code, _ = start("many", card, many)
+    left = copies(folder)
+    # The new one, then the newest ten in all, and the last one of each of 14 days.
+    want = sorted({m[0] for m in many[-9:]} | {f"2026-01-{d:02}-200000" for d in range(8, 21)})
+    expect(code == 0 and left[:-1] == want, f"old copies go: {len(left)} of {len(many) + 1} are left")
+    folder, code, text = start("damaged", card[:5000], [("2026-01-01-000000", other), ("2026-01-02-000000", card), ("2026-01-03-000000", b"x" * 99)])
+    expect(code == 0 and (folder / "arcade.sav").read_bytes() == card and (folder / "arcade.sav.damaged").read_bytes() == card[:5000],
+           "the newest good copy takes the place of a damaged card, which is kept")
+    folder, code, text = start("crash", card, (), ["--crash", "40"])
+    left = list(folder.glob("crash-*"))
+    expect(code != 0 and len(left) == 1 and (left[0] / "crash.dmp").read_bytes()[:4] == b"MDMP" and
+           "Stopped: exception c0000005" in (left[0] / "arcade.log").read_text(errors="replace"), "a crash leaves a dump and the log")
+    return faults
+
+
 def main():
     """Runs all parts. Returns 1 when one fails."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -264,6 +315,7 @@ def main():
         programs = str(BUILD / "Release/gc471_pc.exe"), str(BUILD / "Release/gc471_arcade.exe")
         faults += menus(*programs)
         faults += favorites(*programs)
+        faults += files(programs[0])
     for f in faults:
         print("FAULT", f)
     print(f"{len(faults)} faults; {time.time() - clock:.0f}s")

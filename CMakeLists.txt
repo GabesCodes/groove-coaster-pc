@@ -34,7 +34,7 @@ add_executable(gc471_pc WIN32 ${arcade_source} ${pc_source})
 target_compile_definitions(gc471_pc PRIVATE PC_EDITION)
 target_link_libraries(gc471_pc PRIVATE ${arcade_libraries})
 target_compile_options(gc471_pc PRIVATE /Zi)
-target_link_options(gc471_pc PRIVATE /DEBUG /OPT:REF /OPT:ICF /MAP)
+target_link_options(gc471_pc PRIVATE /DEBUG /OPT:REF /OPT:ICF /MAP /PDBALTPATH:%_PDB%)  # no folder of the builder in the EXE
 
 # Play.exe asks for the folders of the game data and starts the game.
 add_executable(gc471_launcher WIN32 port/launcher.cpp)
