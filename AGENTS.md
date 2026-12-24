@@ -7,12 +7,15 @@ This branch is the PC edition: the finished arcade decompilation, tag `arcade-1.
 Whatever happens in a song stays exactly as in the arcade game: charts, judging, timing, score, gauge, chain, camera, scenery, notes, effects, sound. Additions go around the songs, never into them.
 
 - **Files of the songs are not changed.** Decompiled files may only differ between `#ifdef PC_EDITION` and `#endif`, and only those in `MENUS` in `decomp/tests/test_pc.py`. The test compares the machine code of all others in both programs, function by function. A file only joins `MENUS` or `PORT` if nothing in it runs during a song.
-- A feature that has to touch a song (pause, higher frame rates, calibration) needs the owner's yes for exactly that, must be off or without effect at first, and needs a test that judge and score stay the same in every frame.
+- The owner has given that yes for three things, on 2026-12-23: the timing delays, restarting a song, and leaving it. Pause belongs to them. All are without effect until the player uses them.
+- Another feature that has to touch a song (higher frame rates, displays over the song) needs the owner's yes for exactly that, must be off or without effect at first, and needs a test that judge and score stay the same in every frame.
 - **Build on this code.** The home version before it (tag `home-version-final`, not public) is only a list of ideas. Its code is not taken over.
 - The original's game files are never changed or shipped. New pictures are made while the game runs, see `port/pc/cards.cpp`.
 - No feature the owner has not asked for.
 
-Before every commit: `match.py --quiet` (2,617 of 2,637), `test_pc.py`, and `docs.py`. After changes near a song also `test_whole.py`, then `test_whole.py --arcade --exe <full path of gc471_pc.exe> --more "--free 99"`, which plays whole songs inside Free Play and compares every frame with the original.
+Before every commit: `match.py --quiet` (2,617 of 2,637), `test_pc.py`, and `docs.py`. After changes near a song also `test_whole.py`, then `test_whole.py --arcade --exe <full path of gc471_pc.exe> --more "--free 99"`, which plays whole songs inside Free Play and compares every frame with the original. The same with `--more "--free 99 --holds 400"` pauses every song again and again, and with `--restart 700` begins each one again. `test_late.py` proves the timing delays.
+
+What the PC edition keeps goes into `pc.ini` (`port/pc/store.hpp`), never into `arcade.sav`: the arcade program has to read the card. Its menus are pages, see `port/pc/pages.hpp`. All options for the test player are at `arguments()` in `port/flow/main.cpp`.
 
 What follows are the rules of the arcade decompilation. They hold here too, except that this branch has new features.
 
@@ -100,7 +103,8 @@ py decomp\tools\package.py <name>          # a playable build in build\<name>
 | `test_select.py` | Song and difficulty select | 2 min |
 | `test_credit.py`, `test_frame.py`, `test_buttons.py` | Order of the screens, of one frame, and held buttons | 10 s each |
 | `test_settings.py`, `test_config.py` | Settings files | 35 s each |
-| `test_pc.py`, `--code` | The PC edition: songs have the same machine code as in the arcade program, Free Play and favorites work | 40 s |
+| `test_pc.py`, `--code` | The PC edition: songs have the same machine code as in the arcade program, and everything it adds works | 60 s |
+| `test_late.py` | The PC edition's timing: a delay that is set makes up for a player who is as late. After `test_whole.py` | 40 s |
 | `test_mapper.py` | That the game understands what `Controls.exe` writes, and its window with simulated controllers. Unplug real Xbox controllers first: their triggers count instead of the simulated ones, and "An own controls" fails | 30 s |
 | `test_append.py`, `test_lamps.py`, `test_profile.py` | Functions that do not match | 1 min each |
 | `test_movies.py`, `--all` | The movie player on every movie of the menus. `--all` plays every label | 2 and 20 min |
@@ -111,5 +115,5 @@ py decomp\tools\package.py <name>          # a playable build in build\<name>
 - Programs that run `match.py` side by side need a folder each: set `GC_MATCH` to a different name for each. Otherwise all but one fail.
 - Do not run `test_arcade.py` beside other runs of the EXE or while the disk is busy.
 - **Pictures without a display:** build the target `soft9` and copy `build/Win32/soft9/Release/d3d9.dll` beside a *copy* of the EXE. `gc471_arcade --fast --auto --frames 9700 --shots 40 <folder>` then saves pictures of a whole song. `--headless` draws nothing. All options are at `arguments()` in `port/flow/main.cpp`.
-- **Memory checks:** configure a second build with `-DCMAKE_CXX_FLAGS="/fsanitize=address"` in `build/asan`, put `clang_rt.asan_dynamic-i386.dll` beside the EXE, and give the folder to `test_arcade.py --asan build/asan/Release`.
+- **Memory checks:** configure a second build in `build/asan` without options, then again with `-DCMAKE_CXX_FLAGS="-DWIN32 -D_WINDOWS -EHsc -fsanitize=address -bigobj"` (CMake's first test of the compiler fails with it), put `clang_rt.asan_dynamic-i386.dll` beside the EXE, and give the folder to `test_arcade.py --asan build/asan/Release`.
 - The scan of the original is kept in `build/scan.json`. Delete it after changing `scan.py`.

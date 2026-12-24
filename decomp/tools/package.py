@@ -19,14 +19,31 @@ README = """Groove Coaster 4MAX, PC edition
 Start Play.exe.
 
 What the PC edition adds
-  - Free Play: the lowest card on the screen "Select game mode". Any number of
+  - Menu: Esc on the keyboard, or Start or Back on an Xbox controller.
+      In a song: continue after a count of three, restart, or go back to the song
+      list. F5 restarts at once. A song you leave does not count, and you get the
+      item back.
+      Elsewhere: options (F1), find a song (F3, in the song list), quit.
+  - Options are also a card on "Select game mode": timing, volumes, full screen,
+    quick start and more. They are kept in test-profile\\pc.ini.
+  - Timing: screens and speakers at home are later than the cabinet's. "Measure"
+    lets you press along with a beat, first by ear, then by eye, and sets both
+    delays. At 0, as at first, the game runs exactly like the cabinet.
+  - Find a song: type a part of a title or artist, or choose what to show: not
+    played, not cleared, no full chain, favorites, by difficulty and level.
+  - Quick start (switch it on in the options): from the start of the program
+    straight to the song list of Free Play, with your card.
+  - The song list opens at the song you played last.
+  - Free Play: the second card on the screen "Select game mode". Any number of
     songs and no countdowns in its menus. To stop, hold the left stick to the left
     and the right stick to the right for a second in the song list (keyboard: A
     and the right arrow). Then come the rewards and the end of the game.
   - Favorites: push both sticks together for a moment on a song in the song list
     (keyboard: D and the left arrow). The star shows it, and the tab "Favorite"
     has all of them. The same again takes it back. Needs a card, not for guests.
-  - The songs themselves are the arcade's: same code, timing, judging, score.
+  - Gone from the menus: cards, tabs, icons and texts that need the server, a
+    second cabinet or coins.
+  - The songs themselves are the arcade's: same code, judging and score.
 
 Playing
   - Press a button at the title. Then wait about two seconds: your card is read
@@ -53,7 +70,7 @@ Controls
     "Two sticks" is one controller for both boosters, "Wai Wai Party" is for the
     controller of that name.
   - Controls.exe only changes controls.ini, which can also be edited by hand.
-  - F11 or Alt+Enter switches to full screen, Esc quits.
+  - F11 or Alt+Enter switches to full screen. Esc opens the menu, also to quit.
 
 Game data
   game-data.ini holds the folders. Delete it to be asked again.

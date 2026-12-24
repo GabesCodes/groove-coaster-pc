@@ -17,10 +17,18 @@ Everything that is not decompiled: what replaces the cabinet, the tests and the 
 | Folder | Contents |
 |---|---|
 | `port/flow` | What the game asks of its cabinet: window, input, files, card, network, coins. Begin with `main.cpp` and `flow.hpp` |
-| `port/pc` | What the PC edition adds: Free Play (`free_play.hpp`), favorites (`favorites.hpp`), signs with both sticks (`sticks.hpp`), and the cards and texts it puts into the menus (`cards.hpp`) |
+| `port/pc` | What the PC edition adds: Free Play (`free_play.hpp`), favorites (`favorites.hpp`), signs with both sticks (`sticks.hpp`), the cards and texts it puts into the menus (`cards.hpp`), menus of its own (`pages.hpp`, drawn by `paint.hpp`) with options (`choices.hpp`), timing (`timing.hpp`) and a song finder (`finder.hpp`), pause and restart (`song.hpp`), the quick start (`quick.hpp`), and what it keeps beside the card (`store.hpp`) |
 | `port` | The movie player for the menus (`anim_*`), the compiler for shaders, controllers (`devices.hpp`), and where the game data is on the disk (`library.hpp`) |
 | `decomp/tests` | Tests that run the original's functions in an emulator beside ours, and a Direct3D 9 in software for pictures without a display |
 | `decomp/tools` | Comparison with the original, tables, packaging, and this documentation |
+
+## How the PC edition holds a song
+
+A song counts frames: its clock is the number of frames that ran, and its music follows that clock. So a pause needs nothing in the song. `port/flow/main.cpp` stops calling the game's tasks, `hold.hpp` stops every clock the game can ask and the sound buffers, and shows the last picture with a menu over it. Then all of it goes on at the same frame and the same sample.
+
+"Restart" frees the song and starts it again with the game's own two functions. Leaving a song closes its screen, which the game does itself when it is told to end. `song.hpp` then gives back what choosing the song has already cost.
+
+**Timing.** The cabinet has two settings in `system.cfg`: `JudgTimeOffset`, the judge's clock against the song, and `GameTimeOffset`, the music against the song. The calibration changes these two. With both delays at 0 they have the cabinet's values. `test_late.py` shows what it does: a player who is 100 ms late, with a delay of 100 ms, gets the same score, gauge, chain and grades as one who is punctual.
 
 ## How port and game meet
 
