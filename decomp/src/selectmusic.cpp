@@ -3080,6 +3080,47 @@ static void ToggleFavorite(CSeq_Base* script)
         RefreshFavorites(script->Movie());
     }
 }
+
+/**
+ * Goes to a song that the player has found, see `port/pc/finder.hpp`: opens its folder and puts the focus on it.
+ *
+ * Stays in the tab if the song is there, otherwise changes to the one by genre. The rest is as in Handle().
+ * @param script  The screen's script.
+ * @param song    Song id.
+ * @callers Browse()
+ */
+static void GoToSong(CSeq_Base* script, int song)
+{
+    bool here = false;
+    if (sorting != SORT_RANDOM) {
+        for (RowIt it = lists[sorting].begin(); it != lists[sorting].end(); ++it) {
+            here = here || it->id == song;
+        }
+    }
+    if (!here) {
+        sorting = SORT_GENRE;
+        sortTime = 0.0f;
+        char label[64] = "";
+        _snprintf_s(label, 64, _TRUNCATE, "jf_sort%c", kSortLetters[sorting]);
+        script->Movie()->Goto(label);
+        ShowTabArrows(script->Movie());
+    }
+    keepSong = false;
+    inFirstFolder = false;
+    openFolder = FolderWith(lists[sorting], Options()->difficulty, false, song);
+    FillVisible(lists[sorting], openFolder, &visible);
+    Select(song);
+    PlayPreview(song, false);
+    ShowFocus(script->Movie());
+    FillItems();
+    for (int i = 0; i < ITEM_COUNT; i++) {
+        items[i]->Show(true);
+    }
+    ShowScrollBar(script->Movie());
+    if (favoritesChanged && sorting != SORT_MARKED) {
+        RefreshFavorites(script->Movie());
+    }
+}
 #else
 /** Asks whether a stick changes the tab. */
 #define TAB_HELD(button) Inputs()->IsAnyDown(button, -1)
@@ -3454,6 +3495,13 @@ static int Load(CSeq_Base* script)
         }
         script->Movie()->GotoAt("imc_navi/imc_pc_hint", pc::listHint());
         favoritesChanged = false;
+        if (HasAllSongs(script)) {
+            std::vector<int> songs;
+            for (int i = 0; i < (int)songRows.size(); i++) {
+                songs.push_back(songRows.at(i).song->id);
+            }
+            pc::listOpened(songs);
+        }
 #endif
         script->Movie()->SetText("imc_tune/imc_tune_a_text/txt_tune_a", textNo);
         ShowScrollBar(script->Movie());
@@ -3549,6 +3597,16 @@ static int Browse(CSeq_Base* script)
 #ifdef PC_EDITION
     pc::readSticks();
     pc::listShows(sorting, IdAt(0), hasTab[SORT_MARKED] ? (int)lists[SORT_MARKED].size() : 0);
+    if (moving == MOVE_NONE) {
+        pc::listReady();
+        int found = pc::foundSong();
+        if (found != -1) {
+            GoToSong(script, found);
+        } else if (keepSong && pc::opensLastFolder() && Options()->stageId != -1 && IdAt(0) >= FIRST_FOLDER) {
+            result = LIST_OPEN;        // as if the player had opened the folder: the focus goes to the last song
+            return 1;
+        }
+    }
     if (pc::favoriteSign() && moving == MOVE_NONE) {
         ToggleFavorite(script);
     }
@@ -3722,6 +3780,7 @@ static int Decide(CSeq_Base* script)
     Common2D()->HideControls();
     VoiceTask()->Stop();
 #ifdef PC_EDITION
+    pc::listClosed();
     if (pc::freePlayStopped()) {       // no song: the script goes on to the end of the screen
         deciding = false;
         return 1;

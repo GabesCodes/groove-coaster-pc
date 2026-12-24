@@ -1216,10 +1216,19 @@ static int StartLastWait(CSeq_Base* script)
     Session* session = CurrentSession();
     timeLeft = 15.9f;
     explainTime = 90.9f;
+#ifdef PC_EDITION                  // the page about coins only tells of the official web site
+    explainTime = 0.0f;
+    if (true) {
+#else
     if (session->GamesStarted() > 1) {
+#endif
         Common2D()->time->Set((int)timeLeft, true, 5);
         Common2D()->time->Show();
+#ifdef PC_EDITION
+        Common2D()->ShowControls(1, 13, GUIDE_NONE, GUIDE_NONE, false);
+#else
         Common2D()->ShowControls(2, 13, 9, GUIDE_NONE, false);
+#endif
         explaining = false;
     } else {
         script->Movie()->Goto("jf_gmexp_start");
@@ -1636,7 +1645,11 @@ static int ShowSongs(CSeq_Base* script)
         if (SpeaksAbroad(Options()->navigatorId)) {
             VoiceTask()->Say(VOICE_NAVIGATOR, Options()->navigatorId, 17, 0, 0, true, -1, NULL);
             if (newTitles.empty()) {
+#ifdef PC_EDITION                  // she would speak of the official web site
+                if (false) {
+#else
                 if (Region() == 0 || Options()->navigatorId != 1) {
+#endif
                     VoiceTask()->Say(VOICE_NAVIGATOR, Options()->navigatorId, 17, 1, 0, false, -1, NULL);
                 }
             } else {

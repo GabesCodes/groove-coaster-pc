@@ -109,6 +109,11 @@ void openReplay(const char* list,const char* to){
 }
 /** Whether the test runs. */
 bool replaying(){return !plays.empty();}
+#ifdef PC_EDITION
+/** The song begins again, see `port/pc/song.cpp`: the result of the play too. */
+void replayAgain();
+void replayAgain(){out.clear();recorded=0;last=0;}
+#endif
 /**
  * What the boosters hold in the frame that is judged next, as for pressForTest(). 0 behind the end of the recording,
  * ~0 while no song runs.

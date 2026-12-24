@@ -153,11 +153,12 @@ enum Choice {
     CHOICE_LINKED = 1,             ///< A game with linked cabinets.
     CHOICE_EVENT = 2,              ///< The running event.
     CHOICE_TUTORIAL = 3,           ///< The tutorial.
-#ifdef PC_EDITION
-    CHOICE_FREE = 4,               ///< Free Play, see `port/pc/free_play.hpp`. For the game #KIND_SOLO, which is 0.
-    CHOICE_COUNT = 5               ///< Number of cards.
-#else
     CHOICE_COUNT = 4               ///< Number of cards.
+#ifdef PC_EDITION
+    // Two cards have no use without other cabinets and events. They have other pictures here, see `port/pc/cards.cpp`.
+    ,
+    CHOICE_FREE = CHOICE_LINKED,   ///< Free Play, see `port/pc/free_play.hpp`. For the game #KIND_SOLO.
+    CHOICE_OPTIONS = CHOICE_EVENT  ///< The options. Opens them and stays on the screen.
 #endif
 };
 /** Value of CGameData::controllers for each #Choice. An event for one player is changed in Leave(). */
@@ -375,6 +376,7 @@ static int Prepare(CSeq_Base* script)
     canChoose[CHOICE_TUTORIAL] = Options()->controllers != KIND_TUTORIAL && Rule()->alternate == 0 && !Exp()->noTutorial;
 #ifdef PC_EDITION
     canChoose[CHOICE_FREE] = pc::freePlayOffered() && Rule()->alternate == 0;
+    canChoose[CHOICE_OPTIONS] = pc::freePlayOffered();
 #endif
     script->Movie()->Goto("jf_evon");
     if (canChoose[CHOICE_SOLO]) {
@@ -430,13 +432,16 @@ static int Prepare(CSeq_Base* script)
         if (Offers()->soloKeys > 0) {
             script->Movie()->GotoAt(EVON, "jf_s_solo");
             script->Movie()->GotoAt(EVON "/imc_solo", "lf_solo_focus");
+#ifndef PC_EDITION                 // unlock keys are for the server's shop
             script->Movie()->GotoAt(EVON "/imc_solo/imc_key", "lf_mc_mckey_on");
+#endif
             sprintf(text, "%d", Offers()->soloKeys);
             field = ((ShownMovie*)script->Movie())->FindText(EVON "/imc_solo/imc_key/imc_txt_key_num");
             if (field != NULL) {
                 field->SetText(text);
             }
         }
+#ifndef PC_EDITION                 // these two cards are others here
         if (Offers()->linkKeys > 0) {
             script->Movie()->GotoAt(EVON, "jf_s_local");
             script->Movie()->GotoAt(EVON "/imc_local", "lf_local_focus");
@@ -457,6 +462,7 @@ static int Prepare(CSeq_Base* script)
                 field->SetText(text);
             }
         }
+#endif
     }
     if (CanPlayEvent() && !Exp()->noSpecialGame) {
         if (Event()->tries != 0 && sessionNo->EventPlays() < Event()->tries) {
@@ -598,6 +604,18 @@ static int Choose(CSeq_Base* script)
     if (Inputs()->IsAnyPressed(EITHER_BUTTON, -1)) {
         decided = true;
     }
+#ifdef PC_EDITION
+    if (decided && choice == CHOICE_OPTIONS) {
+        if (Rule()->alternate == 0 && timeLeft <= 0.0f) {
+            choice = CHOICE_SOLO;      // nobody is there to choose an option
+            script->Movie()->GotoAt(EVON, "jf_s_solo");
+        } else {
+            GuideVoice()->Start(SOUND_EFFECT, "SE_KETTEI", false, 0, 0, NULL);
+            pc::askOptions();
+            return 0;
+        }
+    }
+#endif
     if (decided) {
         GuideVoice()->Start(SOUND_EFFECT, "SE_KETTEI", false, 0, 0, NULL);
         if (choice != CHOICE_TUTORIAL) {
@@ -610,9 +628,6 @@ static int Choose(CSeq_Base* script)
         }
         char cards[CHOICE_COUNT][64] = {
             EVON "/imc_solo/imc_focus", EVON "/imc_local/imc_focus", EVON "/imc_event/imc_focus", EVON "/imc_tutorial/imc_focus"
-#ifdef PC_EDITION
-            , EVON "/imc_free/imc_focus"
-#endif
         };
         script->Movie()->GotoAt(cards[choice], "jf_focus_decs");
         if (Rule()->alternate != 0) {
@@ -629,13 +644,13 @@ static int Choose(CSeq_Base* script)
         if (next != -1) {
             choice = next;
             GuideVoice()->Start(SOUND_EFFECT, "SE_MOVE", false, 0, 0, NULL);
-#ifdef PC_EDITION
-            char labels[CHOICE_COUNT][64] = { "jf_s_solo", "jf_s_local", "jf_s_event", "jf_s_tutorial", "jf_s_free" };
-#else
             char labels[CHOICE_COUNT][64] = { "jf_s_solo", "jf_s_local", "jf_s_event", "jf_s_tutorial" };
-#endif
             script->Movie()->GotoAt(EVON, labels[choice]);
             ShowArrows(script);
+#ifdef PC_EDITION
+            if (choice == CHOICE_OPTIONS) {    // it has no picture of an event
+            } else
+#endif
             if (choice == CHOICE_EVENT) {
                 showPicture = true;
                 pictureFrames = 9.0f;
@@ -669,9 +684,6 @@ static int OpenQuestion(CSeq_Base* script)
 {
     Common2D()->ShowControls(5, 1, 11, 0, false);
     script->Movie()->GotoAt(EVON "/imc_tutorial_yn", "jf_ttyn_start");
-#ifdef PC_EDITION
-    script->Movie()->GotoAt(EVON "/imc_free_n_anim", "jf_free_n_off");    // it would shine through behind NO
-#endif
     return 1;
 }
 
@@ -731,9 +743,6 @@ static int AskTutorial(CSeq_Base* script)
 static int CloseQuestion(CSeq_Base* script)
 {
     script->Movie()->GotoAt(EVON "/imc_tutorial_yn", "jf_ttyn_end");
-#ifdef PC_EDITION
-    script->Movie()->GotoAt(EVON "/imc_free_n_anim", "lf_free_n_on");
-#endif
     return 1;
 }
 
@@ -762,6 +771,9 @@ static int Leave(CSeq_Base* script)
     Options()->controllers = choiceKinds[choice];
 #ifdef PC_EDITION
     pc::chooseFreePlay(choice == CHOICE_FREE);
+    if (choice == CHOICE_FREE) {
+        Options()->controllers = KIND_SOLO;
+    }
 #endif
     if (Options()->controllers == KIND_EVENT && Event()->playMode == 1) {
         Options()->controllers = KIND_EVENT_ALONE;

@@ -23,9 +23,18 @@
 #include <ctime>
 #include <filesystem>
 #include <string>
+#include <utility>
 #ifdef PC_EDITION
+#include "../pc/finder.hpp"
+#include "../pc/hold.hpp"
+#include "../pc/options.hpp"
 #include "../pc/pace.hpp"
+#include "../pc/panel.hpp"
+#include "../pc/quick.hpp"
+#include "../pc/song.hpp"
 #include "../pc/store.hpp"
+#include "../pc/timing.hpp"
+#include "../../decomp/src/view.h"
 #endif
 
 namespace fs=std::filesystem;
@@ -85,6 +94,9 @@ extern CNesysCommTask* session;    ///< The task that keeps the player's records
                                    ///< `views.cpp`.
 }
 namespace {
+#ifdef PC_EDITION
+int testClock=0;                   ///< Frames since the game has started, those of panels included. For `--press`.
+#endif
 FILE* logFile=nullptr;             ///< The log `arcade.log`, or NULL.
 /** Buttons that the command line wants pressed, from `--press` or `--repeat`. */
 struct Press {
@@ -113,6 +125,9 @@ struct Arguments {
     fs::path shots;                ///< Folder for these pictures.
 #ifdef PC_EDITION
     int crash=0;                   ///< Frame in which the program crashes, to test the reports. 0 for never.
+    int holds=0,                   ///< Pauses a song every so many frames, to test that it does not notice. 0 for never.
+        restart=0;                 ///< Begins every song again once, in this frame of it. 0 for never.
+    bool quick=false;              ///< Quick start, whatever the settings say.
 #endif
     fs::path profile;              ///< Folder for the card and the log. `test-profile` beside the EXE if not given.
 } args;                            ///< The command line.
@@ -142,6 +157,10 @@ CCommon3DTask* scene=nullptr;      ///< The tunnel behind the menus. NULL before
  * pc::setListOrders() |
  * | `--idle FRAMES` | PC edition: how long he waits in the song list before he stops |
  * | `--crash FRAME` | PC edition: crash in that frame, to test the reports |
+ * | `--holds FRAMES` | PC edition: open the pause menu of a song every so many frames and go on |
+ * | `--restart FRAME` | PC edition: begin every song again once, in that frame of it |
+ * | `--panel LETTERS` | PC edition: what the test player does in the next panel, see pc::setPanelOrders() |
+ * | `--quick` | PC edition: quick start |
  * | `--wild SEED` | A test player who presses anything |
  * | `--tour PART PARTS FRAMES` | Play the beginning of every chart |
  * | `--replay LIST FOLDER` | Play recorded input |
@@ -168,6 +187,10 @@ bool arguments(){
 #ifdef PC_EDITION
         else if(a==L"--free"){args.automatic=true;flow::freeSongs=_wtoi(next().c_str());}
         else if(a==L"--list")pc::setListOrders(fs::path(next()).string().c_str());
+        else if(a==L"--holds")args.holds=_wtoi(next().c_str());
+        else if(a==L"--restart")args.restart=_wtoi(next().c_str());
+        else if(a==L"--panel")pc::setPanelOrders(fs::path(next()).string());
+        else if(a==L"--quick")args.quick=true;
         else if(a==L"--crash")args.crash=_wtoi(next().c_str());
         else if(a==L"--idle")flow::freeWait=_wtoi(next().c_str());
 #endif
@@ -227,7 +250,14 @@ bool start(){
     Options()->Exp()->Load();
     Options()->Tests()->Load();
     Options()->Screen()->Load();
+#ifdef PC_EDITION
+    pc::applyDelays();
+    if(!flow::openScreen(args.headless,args.full||pc::beginsFull()))return false;
+    pc::watchWindow();
+    if(args.automatic)pc::neverQuit();
+#else
     if(!flow::openScreen(args.headless,args.full))return false;
+#endif
     auto font=[](const char* name){
         char path[MAX_PATH]{};
         const char* root=getenv("GC471_GAME_DIR");
@@ -268,6 +298,9 @@ bool step(){
         if(Options()->LoadSettings()==1){
             GuideVoice()->SetVolume(2,float(Rule()->unknown30[1])/100);
             for(int kind:{0,1,3})GuideVoice()->SetVolume(kind,float(Rule()->unknown30[2])/100);
+#ifdef PC_EDITION
+            pc::applyVolumes();
+#endif
             ++boot;
         }
         break;
@@ -321,7 +354,11 @@ void stop(){
 #undef timeGetTime
 #undef GetTickCount
 void flow::fail(const std::string& why){if(failure.empty()){failure=why;note("Failed: %s",why.c_str());}}
+#ifdef PC_EDITION
+unsigned long gameTime(){return pc::gameClock(args.fast?100000+(unsigned long)(frame*50ll/3):timeGetTime());}
+#else
 unsigned long gameTime(){return args.fast?100000+(unsigned long)(frame*50ll/3):timeGetTime();}
+#endif
 void flow::note(const char* format,...){
     if(!logFile)return;
     va_list v;
@@ -332,6 +369,42 @@ void flow::note(const char* format,...){
     va_end(v);
     fflush(logFile);
 }
+#ifdef PC_EDITION
+namespace {
+/** Reacts to the keys that open a panel. Once a frame, before the devices are read. */
+void openPanels(){
+    static bool pressed=false;     // the test player's key for the menu, bit 10 of `--press`
+    bool test=false;
+    for(auto& p:args.presses)test|=(p.bits&1024)&&p.opened!=-1&&testClock>=p.from&&testClock<=p.to;
+    if(test&&!pressed)pc::pressMenuKey();
+    pressed=test;
+    const int key=pc::shortKey();
+    if(pc::panelOpen())return;     // it reads the key for the menu itself
+    const bool song=flow::hasTask("CGameMainTask");
+    if(song&&args.holds&&pc::songRuns()&&Tune()->frame%args.holds==args.holds-1){
+        static int last=-1;
+        if(last!=Tune()->frame){last=Tune()->frame;pc::setPanelOrders("B");pc::openSongMenu();}
+    }
+    if(static int restarted=-1;song&&args.restart&&pc::songRuns()&&Tune()->frame==args.restart&&restarted!=Options()->stageId*4+Options()->difficulty){
+        restarted=Options()->stageId*4+Options()->difficulty;
+        pc::setPanelOrders("DB");
+        pc::openSongMenu();
+    }
+    const bool menu=pc::menuKey(),options=pc::optionsAsked();
+    if(boot<7||pc::rushing()){
+        if(menu&&boot<7&&!pc::rushing())DestroyWindow(flow::window);
+        else if(menu)pc::endQuickStart();
+        return;
+    }
+    if(song){
+        if(menu||(pc::pausesAway()&&!args.headless&&GetForegroundWindow()!=flow::window))pc::openSongMenu();
+        else if(key==VK_F5)pc::restartSong();
+    }else if(menu)pc::openGameMenu();
+    else if(options||key==VK_F1)pc::openOptions();
+    else if(key==VK_F3)pc::openFinder();
+}
+}
+#endif
 /**
  * The whole program, from the command line to the end.
  * @return The exit code: 0 for a normal end, 1 for a bad command line, 12 without game data, 13 without Direct3D, 14
@@ -373,6 +446,9 @@ int run(){
         MessageBoxW(nullptr,told.c_str(),L"Groove Coaster",MB_OK|MB_ICONWARNING);
 #endif
     flow::openSaves(args.profile.c_str());
+#ifdef PC_EDITION
+    pc::prepareQuickStart(args.quick);
+#endif
     if(!start()){
         if(!args.headless)MessageBoxW(nullptr,L"Direct3D 9 could not be started.",L"Groove Coaster",MB_OK|MB_ICONERROR);
         return 13;
@@ -408,6 +484,14 @@ int run(){
         if(args.crash&&frame==args.crash)RaiseException(EXCEPTION_ACCESS_VIOLATION,0,0,nullptr);
 #endif
         if(!running||(args.frames&&frame>=args.frames))break;
+#ifdef PC_EDITION
+        testClock=main;
+        openPanels();
+        const bool rush=pc::rushing()&&!pc::panelOpen();
+        if(rush)flow::pressForTest(boot==7?pc::rushButtons():0);
+        else if(pc::panelOpen()&&!args.wild){if(args.headless||args.automatic)flow::pressForTest(0);}
+        else
+#endif
         if(!args.presses.empty()||args.headless||args.automatic){
             unsigned bits=args.automatic&&boot==7?(args.wild?flow::wander():flow::autoplay(args.guest)):0;
             for(auto& p:args.presses)if(!p.screen.empty()&&p.opened<0){
@@ -416,11 +500,25 @@ int run(){
             }else if(main>=p.from&&main<=p.to&&(!p.period||(main-p.from)%p.period<3))bits|=p.bits;
             flow::pressForTest(bits);
         }
+#ifdef PC_EDITION
+        if(pc::panelOpen()){                   // the game is held
+            flow::readControls();
+            pc::panelFrame(pc::menuKey());
+            if(flow::beginFrame(0xff000000)){pc::showPanel();flow::endFrame();}
+            ++main;
+            goto over;
+        }
+#endif
         // The order of a frame is the original's (00458B70): devices, tasks, then buttons, card reader and the steps of
         // the program (0063C860, 00638EC0, 0066CB60), then drawing (00458BB0). So a task sees the buttons of the frame
         // before, and the judge too. The original's settings for its input delay count on that.
         if(!flow::replaying()){flow::readControls();order("devices");}
+#ifdef PC_EDITION
+        flow::finishFiles(args.fast||rush);
+        if(rush)flow::finishMovies();
+#else
         flow::finishFiles(args.fast);
+#endif
         if(!failure.empty())break;
         if(args.fast)flow::finishMovies();
         if(args.wild)flow::joinWorkers();      // the frames would run away from the song list's thread, which has the lowest priority
@@ -443,6 +541,25 @@ int run(){
                 L"\n\nYou can go on, but new scores are lost when the game closes unless a later save works.\nIs the folder read only, or the disk full?").c_str(),
                 L"Groove Coaster",MB_OK|MB_ICONWARNING);
         }
+#ifdef PC_EDITION
+        pc::watchSong();
+        // The icons for the online service and the other cabinets mean nothing here. In a song they stay, like everything.
+        if(boot==7){
+            const bool song=flow::hasTask("CGameMainTask")||flow::hasTask("CDemoPlayTask");
+            if(song&&!Common2D()->netIn->IsShown()){Common2D()->netIn->Show();Common2D()->netOut->Show();}
+            if(!song){Common2D()->netIn->Hide();Common2D()->netOut->Hide();}
+        }
+        if(rush){                              // the movies move on, but nothing is shown
+            const bool blind=std::exchange(flow::noPicture,true);
+            if(flow::beginFrame(background)){flow::drawTasks();flow::device->EndScene();}
+            flow::noPicture=blind;
+            flow::moviesFrame();
+            pc::rushed();
+            QueryPerformanceCounter(&now);
+            due=now.QuadPart;
+            continue;
+        }
+#endif
         if(flow::replaying()&&!flow::replay())running=false;
         if(args.tour[1]&&!flow::tour(args.tour[0],args.tour[1],args.tour[2]))running=false;
         if(flow::beginFrame(background)){
@@ -454,13 +571,16 @@ int run(){
         flow::moviesFrame();
         if(main==101&&!phases.empty()){flow::note("One frame: %s",phases.c_str());phases.clear();}
         if(traced&&flow::hasTask("CGameMainTask"))flow::traceTune();
+#ifdef PC_EDITION
+    over:
+#endif
         if(args.shotEvery&&frame%args.shotEvery==0){
             char name[32];
             sprintf_s(name,"%06d.bmp",frame);
             flow::capture((args.shots/name).string().c_str());
         }
 #ifdef PC_EDITION
-        if(!args.fast)pc::paceEnd();
+        if(!args.fast&&!pc::panelOpen())pc::paceEnd();
 #endif
         if(args.fast)continue;     // the music follows the frames, so a whole song may run at any speed
         // The game counts frames, so it always gets 60 a second.

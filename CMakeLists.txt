@@ -27,7 +27,7 @@ target_link_options(gc471_arcade PRIVATE /DEBUG /OPT:REF /OPT:ICF /MAP)
 # The PC edition: the same sources, with what stands between #ifdef PC_EDITION, and port/pc. gc471_arcade above stays
 # the arcade game as it is.
 file(GLOB pc_source CONFIGURE_DEPENDS port/pc/*.cpp)
-set_source_files_properties(${pc_source} PROPERTIES COMPILE_OPTIONS "/W4;/permissive-;/wd4100;/wd4201;/wd4456;/wd4459;/wd4996;/wd5043")
+set_source_files_properties(${pc_source} PROPERTIES COMPILE_OPTIONS "/DNOMINMAX;/W4;/permissive-;/wd4100;/wd4201;/wd4456;/wd4459;/wd4996;/wd5043")
 get_target_property(arcade_source gc471_arcade SOURCES)
 get_target_property(arcade_libraries gc471_arcade LINK_LIBRARIES)
 add_executable(gc471_pc WIN32 ${arcade_source} ${pc_source})

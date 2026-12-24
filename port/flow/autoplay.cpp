@@ -88,8 +88,8 @@ int freeSongs=-1;                  ///< `--free`: the test player plays so many 
  */
 static bool playFree(const char* task,int age,unsigned& bits){
     if(freeSongs<0)return false;
-    if(!strcmp(task,"CSelectGameTask")){   // the lowest card, wherever the cursor begins
-        bits=age<160?(age>=60&&age%20<3?DOWN:0):age%100<3?BUTTON:0;
+    if(!strcmp(task,"CSelectGameTask")){   // up to the first card, then one down
+        bits=age<130?(age>=60&&age%20<3?UP:0):age<150?(age%20<3?DOWN:0):age%100<3?BUTTON:0;
         return true;
     }
     if(!strcmp(task,"CSelectMusicTask")&&Options()->StageCount()-Options()->StagesLeft()>=freeSongs){

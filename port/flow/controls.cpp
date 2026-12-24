@@ -19,6 +19,11 @@ ButtonStates now;                  ///< This frame's buttons. Bit 0 is the game'
 unsigned test=0;                   ///< What the test holds.
 }
 void pressForTest(unsigned bits){scripted=true;test=bits;}
+#ifdef PC_EDITION
+/** Ends what pressForTest() began: the devices are read again. For the quick start. */
+void releaseForTest();
+void releaseForTest(){scripted=false;test=0;}
+#endif
 void readControls(){
     if(!scripted&&!started){started=true;boosters.start(window,GetModuleHandleW(nullptr));}
     now.feed(scripted?test:boosters.read());

@@ -1,0 +1,79 @@
+/**
+ * @file
+ * Draws the PC edition's own panels: a picture of 720x1280 pixels made with GDI+, over the frozen picture of the game.
+ */
+#pragma once
+#include "../flow/flow.hpp"
+#include <memory>
+#include <string>
+namespace pc {
+/** Colors of the panels, ARGB. */
+enum Paint : unsigned {
+    PAINT_WHITE=0xffffffff,        ///< Text.
+    PAINT_SOFT=0xffc9bfe8,         ///< Text that matters less.
+    PAINT_FAINT=0xff80769f,        ///< What cannot be chosen.
+    PAINT_PINK=0xffff5fae,         ///< Headings and what is chosen.
+    PAINT_YELLOW=0xffffe27a,       ///< Values.
+    PAINT_BACK=0xe81c1238,         ///< Behind a panel.
+    PAINT_ROW=0xff4a2a8c,          ///< Behind the chosen row.
+    PAINT_FIELD=0xff120a28         ///< Behind a field for text.
+};
+/** Where a text is written, in relation to the given place. */
+enum Side {SIDE_LEFT,SIDE_MIDDLE,SIDE_RIGHT};
+/** A transparent picture as large as the screen. */
+class Sheet {
+public:
+    /** Makes an empty one. */
+    Sheet();
+    /** Frees it. */
+    ~Sheet();
+    /** Makes everything transparent. */
+    void clear();
+    /**
+     * Fills a rectangle with round corners.
+     * @param x       Left edge.
+     * @param y       Upper edge.
+     * @param w       Width.
+     * @param h       Height.
+     * @param color   Its color.
+     * @param radius  Radius of the corners.
+     * @param edge    Color of its edge, 0 for none.
+     */
+    void box(float x,float y,float w,float h,unsigned color,float radius=0,unsigned edge=0);
+    /**
+     * Writes a text. Lines are only broken where the text says so. One that is too long gets an ellipsis.
+     * @param text   The text.
+     * @param x      Its left end, middle or right end.
+     * @param y      Its upper edge.
+     * @param size   Height of the letters in pixels.
+     * @param color  Its color.
+     * @param side   What `x` means.
+     * @param bold   Bold letters.
+     * @param width  Room for it, 0 for all.
+     */
+    void write(const std::wstring& text,float x,float y,float size,unsigned color,Side side=SIDE_LEFT,bool bold=false,float width=0);
+    /** The pixels, 720 in a row, each ARGB with straight alpha. */
+    const unsigned* pixels()const{return dots.data();}
+private:
+    struct Tools;                  ///< The objects of GDI+.
+    std::vector<unsigned> dots;    ///< The picture.
+    std::unique_ptr<Tools> tools;  ///< Draws into #dots.
+};
+/** Keeps the last picture of the game, to draw it behind a panel. Black if it cannot be read. */
+void keepPicture();
+/** Frees that picture and the one of the panel. */
+void dropPictures();
+/**
+ * Draws the kept picture of the game. Between `flow::beginFrame()` and `flow::endFrame()`, like the next two.
+ * @param dim  How dark it becomes, 0 not at all to 1 black.
+ */
+void showPicture(float dim);
+/**
+ * Draws a sheet over everything.
+ * @param sheet    The sheet.
+ * @param changed  Whether it has changed since the last time.
+ */
+void showSheet(const Sheet& sheet,bool changed);
+/** Draws a rectangle of one color. */
+void showBar(float x,float y,float w,float h,unsigned color);
+}

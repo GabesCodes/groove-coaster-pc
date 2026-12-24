@@ -1,0 +1,81 @@
+/**
+ * @file
+ * The options, see `options.hpp`. Everything is kept in `pc.ini`.
+ */
+#include "../flow/flow.hpp"
+#include "../../decomp/src/flow.h"
+#include "../../decomp/src/voice.h"
+#include "finder.hpp"
+#include "options.hpp"
+#include "panel.hpp"
+#include "store.hpp"
+#include "timing.hpp"
+#include <filesystem>
+#include <shellapi.h>
+#include <utility>
+
+namespace pc {
+namespace {
+bool asked=false,                  ///< See askOptions().
+    stays=false;                   ///< See neverQuit().
+/** Whether the window covers the screen. */
+bool full(){return !(GetWindowLongW(flow::window,GWL_STYLE)&WS_CAPTION);}
+/** A line that is on or off. */
+Row choice(const wchar_t* name,const wchar_t* help,const char* key,int usual){
+    const auto turn=[key,usual]{set(key,!setting(key,usual));};
+    return {name,setting(key,usual)?L"On":L"Off",help,turn,[turn](int){turn();}};
+}
+/** A line for a volume in percent. */
+Row volume(const wchar_t* name,const wchar_t* help,const char* key){
+    return {name,std::to_wstring(setting(key,100))+L" %",help,{},[key](int to){
+        set(key,std::clamp(setting(key,100)+to*10,0,100));
+        applyVolumes();
+    }};
+}
+/** Opens Controls.exe beside the game. */
+void setUpControls(){
+    wchar_t path[MAX_PATH]{};
+    GetModuleFileNameW(nullptr,path,MAX_PATH);
+    const auto tool=std::filesystem::path(path).replace_filename("Controls.exe");
+    if(!stays)ShellExecuteW(nullptr,L"open",tool.c_str(),nullptr,tool.parent_path().c_str(),SW_SHOWNORMAL);
+}
+}
+void openOptions(){
+    openPage(std::make_unique<Menu>(L"Options",[]{
+        const auto d=delays();
+        const auto turn=[]{SendMessageW(flow::window,WM_KEYDOWN,VK_F11,0);set("window.full",full());};
+        return std::vector<Row>{
+            {L"Timing",d.sound||d.picture?L"Adjusted":L"Arcade",L"For the delay of your screen and speakers.",openTiming,{}},
+            volume(L"Music",L"Songs and the music of the menus.","volume.music"),
+            volume(L"Effects and voices",L"Taps, menu sounds and the navigator.","volume.effects"),
+            {L"Full screen",full()?L"On":L"Off",L"The same as F11. The game remembers it.",turn,[turn](int){turn();}},
+            choice(L"Quick start",L"Starts with your card in the song list of Free Play.","start.quick",0),
+            choice(L"Go to the last song",L"The song list opens where you left it.","list.open",1),
+            choice(L"Pause when I leave",L"Pauses a song when you switch to another window.","song.away",0),
+            {L"Controllers…",L"",L"Opens Controls.exe. New settings count from the next start.",setUpControls,{}},
+            {L"Back",L"",L"",[]{closePage();},{}}};
+    }));
+}
+void askOptions(){asked=true;}
+bool optionsAsked(){return std::exchange(asked,false);}
+void openGameMenu(){
+    openPage(std::make_unique<Menu>(L"Menu",[]{
+        std::vector<Row> rows{{L"Continue",L"",L"",[]{closePanel();},{}}};
+        if(canFind())rows.push_back({L"Find a song…",L"",L"Search all songs, or show what you have not cleared yet. Also F3.",openFinder,{}});
+        rows.push_back({L"Options…",L"",L"Timing, volume, full screen, quick start. Also F1.",openOptions,{}});
+        rows.push_back({L"Quit the game",L"",L"Finished songs are saved.",[]{closePanel([]{if(!stays)DestroyWindow(flow::window);});},{}});
+        return rows;
+    }));
+}
+void applyVolumes(){
+    static const int music=Rule()->unknown30[1],effects=Rule()->unknown30[2]; // the machine's, in percent
+    Rule()->unknown30[1]=music*setting("volume.music",100)/100;
+    Rule()->unknown30[2]=effects*setting("volume.effects",100)/100;
+    GuideVoice()->SetVolume(SOUND_MUSIC,float(Rule()->unknown30[1])/100);
+    for(int kind:{SOUND_SYSTEM,SOUND_EFFECT,SOUND_VOICE})GuideVoice()->SetVolume(kind,float(Rule()->unknown30[2])/100);
+}
+bool beginsFull(){return setting("window.full",0)!=0;}
+bool opensLastFolder(){return setting("list.open",1)!=0;}
+bool pausesAway(){return setting("song.away",0)!=0;}
+void neverQuit(){stays=true;}
+}

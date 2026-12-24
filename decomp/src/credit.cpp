@@ -600,6 +600,11 @@ void CGameTask::Update()
                     Options()->difficulty = -1;
                     credit = CREDIT_MUSIC_SELECT_GAME;
                     step = STEP_BEGIN;
+#ifdef PC_EDITION
+                } else if (pc::songLeft()) {   // no result, and no stage is used
+                    credit = CREDIT_JOIN;
+                    step = STEP_BEGIN;
+#endif
                 } else {
                     credit = CREDIT_MUSIC_RESULT;
                     step = STEP_BEGIN;

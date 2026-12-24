@@ -1,0 +1,213 @@
+/**
+ * @file
+ * Runs the panels, see `panel.hpp`.
+ */
+#include "panel.hpp"
+#include "hold.hpp"
+#include "../../decomp/src/input.h"
+#include "../../decomp/src/tune.h"
+#include "../../decomp/src/sound.h"
+#include "../../decomp/src/voice.h"
+#include <utility>
+#include <xinput.h>
+
+namespace pc {
+namespace {
+std::vector<std::unique_ptr<Page>> pages; ///< The open pages, the uppermost one last.
+std::unique_ptr<Sheet> sheet;      ///< What they are drawn into. Made with the first page.
+bool changed=false,                ///< #sheet is new and not yet on the graphics card.
+    closing=false,                 ///< The uppermost page closes after this frame.
+    leaving=false,                 ///< All pages are closed. The player has to let go of the buttons, then the game goes on.
+    counting=false;                ///< It counts down before that.
+int count=0;                       ///< Frames left of the countdown.
+std::function<void()> after;       ///< What closePanel() was given.
+bool held=false;                   ///< The game is held.
+constexpr int kStep=40;            ///< Frames for each number of the countdown.
+std::string orders;                ///< What is left of setPanelOrders().
+int wait=0;                        ///< Frames until the next of them.
+
+WNDPROC before=nullptr;            ///< What handled the window's messages until now.
+bool menu=false;                   ///< The key for the menu was pressed.
+int function=0;                    ///< The last function key.
+std::wstring typed;                ///< Letters since the last frame.
+bool arrows[5]{};                  ///< Up, down, left, right and Enter since the last frame, for pages with text.
+/** Handles the window's messages, before the game's own function. */
+LRESULT CALLBACK listen(HWND h,UINT m,WPARAM w,LPARAM l){
+    if(m==WM_KEYDOWN){
+        if(w==VK_ESCAPE){if(!(l&0x40000000))menu=true;return 0;}
+        if(w>=VK_F1&&w<=VK_F5&&!(l&0x40000000))function=int(w);
+        const WPARAM keys[]={VK_UP,VK_DOWN,VK_LEFT,VK_RIGHT,VK_RETURN};
+        for(int i=0;i<5;++i)if(w==keys[i]&&(i<4||!(l&0x40000000)))arrows[i]=true;
+    }
+    if(m==WM_CHAR&&(w>=32||w==8)){typed+=wchar_t(w);return 0;}
+    return CallWindowProcW(before,h,m,w,l);
+}
+/** Whether Start or Back of an Xbox controller has gone down. */
+bool startButton(){
+    using Read=DWORD(WINAPI*)(DWORD,XINPUT_STATE*);
+    static const Read read=[]{
+        for(auto* name:{L"xinput1_4.dll",L"xinput9_1_0.dll"})
+            if(const HMODULE dll=LoadLibraryExW(name,nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32))
+                if(const auto f=reinterpret_cast<Read>(reinterpret_cast<void*>(GetProcAddress(dll,"XInputGetState"))))return f;
+        return Read(nullptr);
+    }();
+    static bool there[XUSER_MAX_COUNT]={true,true,true,true},was=false;
+    static int turn=0;
+    if(!read||GetForegroundWindow()!=flow::window)return false;
+    // Asking for a controller that is not there is slow, so only one of those is asked now and then.
+    if(++turn%120==0)there[(turn/120)%XUSER_MAX_COUNT]=true;
+    bool down=false;
+    for(DWORD user=0;user<XUSER_MAX_COUNT;++user){
+        if(!there[user])continue;
+        XINPUT_STATE now{};
+        if(read(user,&now)!=ERROR_SUCCESS){there[user]=false;continue;}
+        down|=(now.Gamepad.wButtons&(XINPUT_GAMEPAD_START|XINPUT_GAMEPAD_BACK))!=0;
+    }
+    const bool pressed=down&&!was;
+    was=down;
+    return pressed;
+}
+/** Whether any switch of the boosters is held. */
+bool anyDown(){for(int n=0;n<10;++n)if(SwitchDown(SWITCH_LEFT+n))return true;return false;}
+/** What the player does in this frame. */
+Moves moves(bool key){
+    Moves m{};
+    const bool text=!pages.empty()&&pages.back()->types();
+    // Keys that type letters do not move anything meanwhile: W A S D and the space bar.
+    const auto by=[&](int n,char letter){return SwitchRepeated(n)&&!(text&&letter&&GetAsyncKeyState(letter)<0);};
+    m.up=by(SWITCH_LEFT,'W')||by(SWITCH_LEFT+5,0);
+    m.down=by(SWITCH_LEFT+1,'S')||by(SWITCH_LEFT+6,0);
+    m.left=by(SWITCH_LEFT+2,'A')||by(SWITCH_LEFT+7,0);
+    m.right=by(SWITCH_LEFT+3,'D')||by(SWITCH_LEFT+8,0);
+    m.button=(SwitchPressed(SWITCH_LEFT+4)&&!(text&&GetAsyncKeyState(VK_SPACE)<0))||SwitchPressed(SWITCH_LEFT+9)||arrows[4];
+    m.back=key;
+    m.typed.swap(typed);
+    std::fill(std::begin(arrows),std::end(arrows),false);
+    if(!orders.empty()&&--wait<=0){
+        const char c=orders[0];
+        orders.erase(0,1);
+        wait=8;
+        switch(c){
+        case 'U':m.up=true;break;
+        case 'D':m.down=true;break;
+        case 'L':m.left=true;break;
+        case 'R':m.right=true;break;
+        case 'B':m.button=true;break;
+        case 'M':m.back=true;break;
+        default:m.typed+=wchar_t(c);
+        }
+    }
+    return m;
+}
+/** Draws the uppermost page again. */
+void redraw(){
+    if(flow::noPicture)return;
+    sheet->clear();
+    if(!pages.empty())pages.back()->draw(*sheet);
+    else if(counting){
+        const auto number=std::to_wstring((count+kStep-1)/kStep);
+        sheet->box(280,330,160,200,PAINT_BACK,30,PAINT_PINK);
+        sheet->write(number,360,350,120,PAINT_WHITE,SIDE_MIDDLE,true);
+    }
+    changed=true;
+}
+/** Lets the game go on. */
+void resume(){
+    held=leaving=counting=false;
+    dropPictures();
+    runSound();
+    runClock();
+    const auto what=std::move(after);
+    after={};
+    if(what)what();
+}
+}
+void beep(const char* name){GuideVoice()->Start(SOUND_EFFECT,name,false,0,0,NULL);}
+
+Menu::Menu(std::wstring h,std::function<std::vector<Row>()> m):heading(std::move(h)),make(std::move(m)),rows(make()){}
+bool Menu::update(const Moves& m){
+    const int many=int(rows.size());
+    if(m.back){beep("SE_CANCEL");closePage();return true;}
+    if(m.up||m.down){at=(at+(m.up?many-1:1))%many;beep("SE_MOVE");}
+    else if((m.left||m.right)&&rows[size_t(at)].change){rows[size_t(at)].change(m.left?-1:1);beep("SE_MOVE");}
+    else if(m.button&&rows[size_t(at)].press){beep("SE_KETTEI");const auto press=rows[size_t(at)].press;press();}
+    else return false;
+    rows=make();
+    at=std::min(at,int(rows.size())-1);
+    return true;
+}
+void Menu::draw(Sheet& s){
+    constexpr float kRow=64;
+    const float height=110+kRow*float(rows.size())+80,top=std::max(60.f,(1280-height)/2);
+    s.box(50,top,620,height,PAINT_BACK,24,PAINT_PINK);
+    s.write(heading,360,top+30,38,PAINT_PINK,SIDE_MIDDLE,true);
+    float y=top+110;
+    for(size_t i=0;i<rows.size();++i,y+=kRow){
+        const auto& r=rows[i];
+        const bool on=int(i)==at;
+        if(on)s.box(74,y,572,kRow-8,PAINT_ROW,12,PAINT_PINK);
+        s.write(r.name,100,y+12,26,on?PAINT_WHITE:PAINT_SOFT,SIDE_LEFT,on,r.value.empty()?520:330.f);
+        if(!r.value.empty())s.write(on&&r.change?L"‹  "+r.value+L"  ›":r.value,622,y+12,26,PAINT_YELLOW,SIDE_RIGHT,on);
+    }
+    s.write(rows[size_t(at)].help,360,y+16,20,PAINT_SOFT,SIDE_MIDDLE);
+}
+
+void openPage(std::unique_ptr<Page> page){
+    if(!held){
+        held=true;
+        leaving=counting=closing=false;
+        stopClock();
+        // A menu may go on playing its music. A song has to stand still.
+        if(Tune()&&Tune()->Step()==STEP_PLAY)stopSound();
+        keepPicture();
+        if(!sheet)sheet=std::make_unique<Sheet>();
+        typed.clear();
+        wait=8;
+    }
+    pages.push_back(std::move(page));
+    redraw();
+}
+void closePage(){closing=true;}
+void closePanel(std::function<void()> then,bool countdown){
+    after=std::move(then);
+    leaving=true;
+    counting=countdown;
+    count=countdown?3*kStep:0;
+}
+bool panelOpen(){return held;}
+void panelFrame(bool key){
+    if(!leaving){
+        const auto m=moves(key);
+        if(!pages.empty()&&pages.back()->update(m)&&!closing&&!leaving)redraw();
+        if(closing){
+            closing=false;
+            if(!pages.empty())pages.pop_back();
+            if(pages.empty())closePanel({},flow::hasTask("CGameMainTask"));
+            redraw();
+        }
+        if(leaving){pages.clear();redraw();}
+    }else if(counting){
+        moves(false);
+        if(--count%kStep==0)redraw();
+        if(count<=0)resume();
+    }else if(!anyDown())resume();      // the game must not see the press that closed the menu
+    if(held)SoundDevice()->Update();   // refills the preview of the song list
+}
+void showPanel(){
+    showPicture(pages.empty()?0.f:.35f);
+    if(!pages.empty()||counting)showSheet(*sheet,changed);
+    changed=false;
+    if(!pages.empty())pages.back()->drawLive();
+}
+
+void watchWindow(){
+    if(!before)before=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(flow::window,GWLP_WNDPROC,LONG_PTR(listen)));
+}
+bool menuKey(){
+    const bool start=startButton();
+    return std::exchange(menu,false)||start;
+}
+int shortKey(){return std::exchange(function,0);}
+void pressMenuKey(){menu=true;}
+void setPanelOrders(const std::string& letters){orders=letters;}
+}

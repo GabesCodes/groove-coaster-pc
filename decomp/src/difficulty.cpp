@@ -778,6 +778,9 @@ static int Finish(CSeq_Base* script)
     Options()->skinId = skins.at(chosenSkin).id;
     Options()->soundId = sounds.at(chosenSound).id;
     if (Rule()->alternate == 0) {
+#ifdef PC_EDITION
+        pc::itemTaken(Options()->itemMode);
+#endif
         session->UseGoods(Options()->itemMode);
     }
     int theRole = LinkedMachines()->Role();
