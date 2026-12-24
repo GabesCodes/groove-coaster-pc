@@ -4,6 +4,7 @@
  * player has reached.
  */
 #pragma once
+#include <string>
 #include <vector>
 namespace pc {
 /** Which charts the finder shows. */
@@ -40,6 +41,20 @@ void rememberPlace(int tab,int song,int difficulty);
  * @param[in,out] difficulty  0 to 3.
  */
 void lastPlace(unsigned short* tab,unsigned short* song,unsigned short* difficulty);
+/**
+ * Closes all pages and lets the open song list go to a song.
+ * @param id          Song id.
+ * @param difficulty  0 to 3, or -1 for the one that is chosen.
+ * @return False when there is no list, or the song is not in it. Then nothing changes.
+ */
+bool goToSong(int id,int difficulty);
+/** Changes a text of the game's files, which the game keeps in Shift-JIS. */
+std::wstring gameText(const char* s);
+/**
+ * Makes texts comparable: small letters without accents and marks, no difference between wide and narrow or the two
+ * kinds of kana, and no spaces.
+ */
+std::wstring plainText(const std::wstring& s);
 /**
  * The song that the player has found, for the list to go there. Once.
  * @return Its id, or -1.

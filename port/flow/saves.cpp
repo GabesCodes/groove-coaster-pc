@@ -312,6 +312,7 @@ static int playable(int id){
     }
     return k;
 }
+int flow::playableCharts(int song){return Avatars()->Song(song)?playable(song):0;}
 void flow::checkSongs(){
     int count=0;
     for(int i=0;i<=Avatars()->lastSong;++i){

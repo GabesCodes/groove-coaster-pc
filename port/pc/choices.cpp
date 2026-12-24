@@ -10,6 +10,7 @@
 #include "free_play.hpp"
 #include "choices.hpp"
 #include "pages.hpp"
+#include "records.hpp"
 #include "store.hpp"
 #include "timing.hpp"
 #include <filesystem>
@@ -80,6 +81,7 @@ void openGameMenu(){
     openPage(std::make_unique<Menu>(L"Menu",[]{
         std::vector<Row> rows{{L"Continue",L"",L"",[]{closePanel();},{}}};
         if(canFind())rows.push_back({L"Find a song…",L"",L"Search all songs, or show what you have not cleared yet. Also F3.",openFinder,{}});
+        if(hasRecords())rows.push_back({L"Records…",L"",L"Your scores and progress on every chart. Also F2.",openRecords,{}});
         rows.push_back({L"Options…",L"",L"Timing, volume, full screen, quick start. Also F1.",openOptions,{}});
         rows.push_back({L"Quit the game",L"",L"Finished songs are saved.",[]{closePanel([]{if(!stays)DestroyWindow(flow::window);});},{}});
         return rows;

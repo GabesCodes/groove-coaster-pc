@@ -30,6 +30,7 @@
 #include "../pc/hold.hpp"
 #include "../pc/choices.hpp"
 #include "../pc/pace.hpp"
+#include "../pc/records.hpp"
 #include "../pc/pages.hpp"
 #include "../pc/quick.hpp"
 #include "../pc/song.hpp"
@@ -420,6 +421,7 @@ void openPanels(){
         else if(key==VK_F5)pc::restartSong();
     }else if(menu)pc::openGameMenu();
     else if(options||key==VK_F1)pc::openOptions();
+    else if(key==VK_F2)pc::openRecords();
     else if(key==VK_F3)pc::openFinder();
 }
 }

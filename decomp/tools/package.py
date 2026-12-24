@@ -23,7 +23,8 @@ What the PC edition adds
       In a song: continue after a count of three, restart, or go back to the song
       list. F5 restarts at once. A song you leave does not count, and you get the
       item back.
-      Elsewhere: options (F1), find a song (F3, in the song list), quit.
+      Elsewhere: options (F1), records (F2), find a song (F3, in the song list),
+      quit.
   - Options are also a card on "Select game mode": timing, volumes, full screen,
     quick start and more. They are kept in test-profile\\pc.ini.
   - Picture, in the options: "Sharpness" draws tracks and scenery with 2 or 3
@@ -35,6 +36,10 @@ What the PC edition adds
     delays. At 0, as at first, the game runs exactly like the cabinet.
   - Find a song: type a part of a title or artist, or choose what to show: not
     played, not cleared, no full chain, favorites, by difficulty and level.
+  - Records: what you have reached on every chart, from your card. An overview by
+    difficulty, your progress by level, and a list of charts to filter and sort,
+    with best score, rank, plays and the day of the score. Press the button on a
+    chart for all four difficulties, and again to go to the song. Not for guests.
   - Quick start (switch it on in the options): from the start of the program
     straight to the song list of Free Play, with your card.
   - The song list opens at the song you played last.

@@ -18,38 +18,12 @@ std::vector<int> songs;            ///< Songs of the open list. Empty without on
 int found=-1;                      ///< See foundSong().
 constexpr int kShown=10;           ///< Songs on the page at once.
 
-/** Changes a text of the game's files, which the game keeps in Shift-JIS. */
-std::wstring wide(const char* s){
-    if(!s||!*s)return {};
-    std::wstring out(size_t(MultiByteToWideChar(932,0,s,-1,nullptr,0)),0);
-    MultiByteToWideChar(932,0,s,-1,out.data(),int(out.size()));
-    out.resize(wcslen(out.c_str()));
-    return out;
-}
-/**
- * Makes texts comparable: small letters without accents and marks, no difference between wide and narrow or the two
- * kinds of kana, and no spaces.
- */
-std::wstring plain(const std::wstring& s){
-    if(s.empty())return {};
-    const auto map=[](const std::wstring& in,DWORD how){
-        std::wstring out(size_t(LCMapStringEx(LOCALE_NAME_INVARIANT,how,in.data(),int(in.size()),nullptr,0,nullptr,nullptr,0)),0);
-        LCMapStringEx(LOCALE_NAME_INVARIANT,how,in.data(),int(in.size()),out.data(),int(out.size()),nullptr,nullptr,0);
-        return out;
-    };
-    auto out=map(map(s,LCMAP_FULLWIDTH),LCMAP_HIRAGANA);
-    out=map(map(out,LCMAP_HALFWIDTH),LCMAP_LOWERCASE);
-    std::wstring apart(size_t(std::max(1,FoldStringW(MAP_COMPOSITE,out.data(),int(out.size()),nullptr,0))),0);
-    apart.resize(size_t(FoldStringW(MAP_COMPOSITE,out.data(),int(out.size()),apart.data(),int(apart.size()))));
-    std::erase_if(apart,[](wchar_t c){return iswspace(c)||(c>=0x300&&c<0x370);});
-    return apart;
-}
 /** A song with what the search looks at. */
 struct Entry {
     int id;                        ///< Its id.
     std::wstring title,            ///< Its title.
         artist,                    ///< Its artist.
-        words,                     ///< Title, artist and reading, see plain().
+        words,                     ///< Title, artist and reading, see plainText().
         order;                     ///< What it is sorted by.
 };
 /** The page. Its choices stay for the next time. */
@@ -77,7 +51,7 @@ class Finder:public Page {
     }
     /** Finds the songs again. */
     void find(){
-        const auto wanted=plain(text);
+        const auto wanted=plainText(text);
         shown.clear();
         for(auto& e:all){
             if(!wanted.empty()&&e.words.find(wanted)==e.words.npos)continue;
@@ -101,9 +75,9 @@ public:
         for(int id:songs){
             const auto* s=Avatars()->Song(id);
             if(!s||s->kind==3)continue;
-            Entry e{id,wide(s->title),wide(s->artist),{},{}};
-            e.words=plain(e.title)+L"\n"+plain(e.artist)+L"\n"+plain(wide(s->sortKey));
-            e.order=plain(wide(s->sortKey));
+            Entry e{id,gameText(s->title),gameText(s->artist),{},{}};
+            e.words=plainText(e.title)+L"\n"+plainText(e.artist)+L"\n"+plainText(gameText(s->sortKey));
+            e.order=plainText(gameText(s->sortKey));
             all.push_back(std::move(e));
         }
         std::stable_sort(all.begin(),all.end(),[](auto& a,auto& b){return a.order<b.order;});
@@ -140,11 +114,8 @@ public:
         if(at<4){if(!shown.empty()){at=4;beep("SE_MOVE");}return true;}
         const int id=shown[size_t(at-4)]->id;
         beep("SE_KETTEI");
-        if(difficulty>=0)Options()->difficulty=difficulty;
         flow::note("Found: song %d, one of %d",id,int(shown.size()));
-        found=id;
-        closePanel();
-        return true;
+        return goToSong(id,difficulty);
     }
     void draw(Sheet& s)override{
         s.box(30,50,660,1180,PAINT_BACK,24,PAINT_PINK);
@@ -187,6 +158,27 @@ public:
     }
 };
 }
+std::wstring gameText(const char* s){
+    if(!s||!*s)return {};
+    std::wstring out(size_t(MultiByteToWideChar(932,0,s,-1,nullptr,0)),0);
+    MultiByteToWideChar(932,0,s,-1,out.data(),int(out.size()));
+    out.resize(wcslen(out.c_str()));
+    return out;
+}
+std::wstring plainText(const std::wstring& s){
+    if(s.empty())return {};
+    const auto map=[](const std::wstring& in,DWORD how){
+        std::wstring out(size_t(LCMapStringEx(LOCALE_NAME_INVARIANT,how,in.data(),int(in.size()),nullptr,0,nullptr,nullptr,0)),0);
+        LCMapStringEx(LOCALE_NAME_INVARIANT,how,in.data(),int(in.size()),out.data(),int(out.size()),nullptr,nullptr,0);
+        return out;
+    };
+    auto out=map(map(s,LCMAP_FULLWIDTH),LCMAP_HIRAGANA);
+    out=map(map(out,LCMAP_HALFWIDTH),LCMAP_LOWERCASE);
+    std::wstring apart(size_t(std::max(1,FoldStringW(MAP_COMPOSITE,out.data(),int(out.size()),nullptr,0))),0);
+    apart.resize(size_t(FoldStringW(MAP_COMPOSITE,out.data(),int(out.size()),apart.data(),int(apart.size()))));
+    std::erase_if(apart,[](wchar_t c){return iswspace(c)||(c>=0x300&&c<0x370);});
+    return apart;
+}
 void listOpened(const std::vector<int>& ids){songs=ids;found=-1;}
 void listClosed(){songs.clear();found=-1;}
 bool canFind(){return !songs.empty()&&flow::hasTask("CSelectMusicTask");}
@@ -201,6 +193,13 @@ void lastPlace(unsigned short* tab,unsigned short* song,unsigned short* difficul
     *tab=static_cast<unsigned short>(t==SORT_RANDOM?SORT_GENRE:t);
     *song=static_cast<unsigned short>(s);
     *difficulty=static_cast<unsigned short>(d);
+}
+bool goToSong(int id,int difficulty){
+    if(!canFind()||std::find(songs.begin(),songs.end(),id)==songs.end())return false;
+    if(difficulty>=0)Options()->difficulty=difficulty;
+    found=id;
+    closePanel();
+    return true;
 }
 int foundSong(){return std::exchange(found,-1);}
 }

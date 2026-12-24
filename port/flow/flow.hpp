@@ -159,6 +159,12 @@ void openSaves(const wchar_t* folder);
  * @param startScreen  Whether the start screen is there. A card is only read then.
  */
 void cardReaderFrame(bool startScreen);
+/**
+ * Which charts of a song can be played, by the files that are there.
+ * @param song  Song id, 0 to `Avatars()->lastSong`.
+ * @return 0 none, 1 all but Extra, 2 all of them. 2 also for a song without an Extra chart.
+ */
+int playableCharts(int song);
 /** Finds out which songs have all their files. Ends the game with fail() if there is none. Once, while starting. */
 void checkSongs();
 /**
