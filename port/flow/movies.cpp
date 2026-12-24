@@ -12,6 +12,9 @@
 #include "../../decomp/src/common2d.h"
 #include "../../decomp/src/difficulty.h"
 #include "../../decomp/src/selectmusic.h"
+#ifdef PC_EDITION
+#include "../pc/cards.hpp"
+#endif
 #include <typeinfo>
 
 /** A movie, by the name it has in `common2d.cpp` of the game. */
@@ -324,6 +327,9 @@ void start(){
         readFile(path.c_str(),data);
         return std::vector<std::uint8_t>(data.begin(),data.end());
     });
+#ifdef PC_EDITION
+    cache->change=pc::addToMovie;
+#endif
 }
 }
 void drawMovie(const void* command){

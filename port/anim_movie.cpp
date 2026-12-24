@@ -1163,9 +1163,17 @@ int MovieCache::StartLoading() {
     for (auto& [rvb, e] : entries_) {
         if (e->started) continue;
         e->started = true;
+#ifdef PC_EDITION
+        e->work = std::async(std::launch::async, [read = read_, change = change, rvb = rvb, mtx = e->mtx] {
+            auto movie = MovieData::parse(read(rvb), read(mtx));
+            if (change) change(rvb, const_cast<MovieData&>(*movie));   // nobody else has it yet
+            return movie;
+        });
+#else
         e->work = std::async(std::launch::async, [read = read_, rvb = rvb, mtx = e->mtx] {
             return MovieData::parse(read(rvb), read(mtx));
         });
+#endif
     }
     return 1;
 }

@@ -1,0 +1,221 @@
+"""The PC edition: songs are the arcade's, and its additions work.
+
+    python decomp/tests/test_pc.py                  # about a minute and a half
+    python decomp/tests/test_pc.py --code           # only the comparison of the code, 20 seconds
+
+Build gc471_arcade and gc471_pc first.
+
+1. The code: every decompiled file outside of MENUS must compile to the same machine code in both programs, function by
+   function, with the same names in the same places. So nothing in a song can differ: judge, score, chart, clock, camera,
+   drawing, sound. MENUS may only grow by files that are no part of a song.
+2. The control: a file that did change has to be noticed.
+3. The menus: a test player plays Free Play, stops, waits, plays as a guest and plays an ordinary game after it.
+
+What songs do in the running game is a test of its own, `test_whole.py`, then
+`test_whole.py --arcade --exe build/Win32/Release/gc471_pc.exe --more "--free 99"`.
+"""
+import argparse
+import concurrent.futures
+import hashlib
+import os
+import pathlib
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tools"))
+from build_tests import OUT, game_data  # noqa: E402
+from image import ROOT  # noqa: E402
+
+BUILD = ROOT / "build/Win32"
+# Decompiled files that the PC edition may change. None of them runs during a song.
+MENUS = {"selectgame", "selectmusic", "difficulty", "result", "reward", "credit"}
+# Files of port/ with additions: menu movies, test players, command line.
+PORT = {"anim_movie", "movies", "autoplay", "main"}
+
+
+def functions(path):
+    """What an object file defines: name of each function or variable -> fingerprint of its bytes and of the names that
+    they refer to. Debug information is left out."""
+    data = path.read_bytes()
+    machine, sections = struct.unpack_from("<HH", data)
+    big = (machine, sections) == (0, 0xFFFF)                       # /bigobj
+    if big:
+        sections, table, count = struct.unpack_from("<III", data, 44)
+        start, size, form = 56, 20, "<8sIihBB"
+    else:
+        table, count = struct.unpack_from("<II", data, 8)
+        start, size, form = 20 + struct.unpack_from("<H", data, 16)[0], 18, "<8sIhhBB"
+    strings = table + size * count
+
+    def text(raw):
+        """A name of the symbol table."""
+        if raw[:4] != b"\0\0\0\0":
+            return raw.rstrip(b"\0").decode()
+        at = strings + struct.unpack("<I", raw[4:])[0]
+        return data[at:data.index(b"\0", at)].decode()
+
+    symbols, i = {}, 0
+    while i < count:
+        raw, value, section, _, kind, extra = struct.unpack_from(form, data, table + size * i)
+        symbols[i] = (text(raw), value, section, kind)
+        i += 1 + extra
+    # Names of the compiler with a number that only counts, such as $LN12 or __unwindfunclet$...$0
+    plain = {i: re.sub(r"^\$(\w*?)\d+(@.*)?$", r"$\1", s[0]) for i, s in symbols.items()}
+    # A hash of the file's path is in the names of what belongs to the file alone.
+    plain = {i: re.sub(r"\?A0x[0-9a-f]{8}", "?A0x", n) for i, n in plain.items()}
+    inside = {}
+    for i, s in symbols.items():
+        if s[3] in (2, 3) and not s[0].startswith("."):
+            inside.setdefault(s[2], []).append((s[1], plain[i]))
+    out = {}
+    for n in range(sections):
+        name, _, _, length, raw, relocations, _, many, _, flags = struct.unpack_from("<8sIIIIIIHHI", data, start + 40 * n)
+        if name.startswith((b".debug", b".drectve", b".chks")) or not length:
+            continue
+        body = b"" if flags & 0x80 else data[raw:raw + length]
+        refers = []
+        for k in range(many):
+            at, symbol, kind = struct.unpack_from("<IIH", data, relocations + 10 * k)
+            refers.append((at, plain[symbol], symbols[symbol][1] if symbols[symbol][3] == 3 else 0, kind))
+        what = sorted(inside.get(n + 1, []))
+        key = "|".join(w[1] for w in what[:3]) or f"{name.decode(errors='replace')} {len(out)}"
+        print_of = hashlib.sha256(repr((length, body, refers, what)).encode()).hexdigest()
+        out.setdefault(key, []).append(print_of)
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def compare_code():
+    """Compares the two programs file by file. Returns the faults, and a line about it."""
+    arcade, pc = BUILD / "gc471_arcade.dir/Release", BUILD / "gc471_pc.dir/Release"
+    names = sorted(p.stem for p in arcade.glob("*.obj"))
+    own = sorted(p.stem for p in (ROOT / "port/pc").glob("*.cpp"))
+    faults, count, changed = [], 0, set()
+    if not names:
+        return ["Build gc471_arcade first"], ""
+    if sorted(p.stem for p in pc.glob("*.obj")) != sorted(names + own):
+        faults.append("The programs consist of other files than expected")
+    with concurrent.futures.ProcessPoolExecutor(8) as pool:
+        read = list(pool.map(functions, [folder / f"{name}.obj" for name in names for folder in (arcade, pc)]))
+    for name, old, new in zip(names, read[::2], read[1::2]):
+        differ = [k for k in old.keys() | new.keys() if old.get(k) != new.get(k)]
+        count += len(old)
+        if differ:
+            changed.add(name)
+            if name not in MENUS | PORT:
+                faults.append(f"{name}.cpp is part of the songs but differs: {', '.join(sorted(differ)[:3])[:200]}")
+    for name in MENUS - changed:
+        faults.append(f"The control: nothing was noticed in {name}.cpp, which is changed")
+    source = {p.stem for p in (ROOT / "decomp/src").glob("*.*") if "PC_EDITION" in p.read_text(encoding="utf-8", errors="replace")}
+    if source - MENUS:
+        faults.append(f"PC_EDITION in files of the songs: {sorted(source - MENUS)}")
+    return faults, f"{len(names)} files with {count} functions and variables compared, {len(names) - len(changed)} files are the same, " \
+                   f"changed: {', '.join(sorted(changed))}"
+
+
+SCREENS = re.compile(r"^\s*(\d+) (?:Start (C\w+Task)|(Free Play .*))$", re.M)
+
+
+def play(job):
+    """One run of a program. Returns its name, exit code, the screens in order with their frames, and the whole log."""
+    name, exe, frames, args, card = job
+    folder = OUT / "pc" / name
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    if card:
+        shutil.copyfile(card, folder / "arcade.sav")
+    env = dict(game_data(), **{k: str(folder) for k in ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP")})
+    with (folder / "out.txt").open("w") as out:
+        try:
+            code = subprocess.run([exe, "--headless", "--fast", "--profile", str(folder), "--frames", str(frames), *args],
+                                  env=env, cwd=folder, stdout=out, stderr=out, timeout=300).returncode
+        except subprocess.TimeoutExpired:
+            code = "timeout"
+    log = folder / "arcade.log"
+    text = log.read_text(errors="replace") if log.exists() else ""
+    return name, code, [(int(a), b or c) for a, b, c in SCREENS.findall(text)], text
+
+
+def menus(exe, arcade):
+    """Plays Free Play in several ways. Returns the faults, and prints a line for each run."""
+    # The first run makes a card with a name, which the others use.
+    first = play(("one", exe, 30000, ["--free", "1"], None))
+    card = OUT / "pc/card.sav"
+    shutil.copyfile(OUT / "pc/one/arcade.sav", card)
+    jobs = [("seven", exe, 90000, ["--free", "7"], card),          # more songs than the reward screen has panels
+            ("none", exe, 7000, ["--free", "0"], card),            # stops at once
+            ("guest", exe, 30000, ["--free", "1", "--auto-guest"], None),
+            ("idle", exe, 14000, ["--free", "0", "--idle", "7000"], card),   # longer than the 90 seconds of the song list
+            ("solo", exe, 42000, ["--auto"], card),
+            ("arcade", arcade, 42000, ["--auto"], card),
+            ("refused", arcade, 100, ["--free", "1"], None)]
+    with concurrent.futures.ThreadPoolExecutor(7) as pool:
+        runs = {r[0]: r for r in [first, *pool.map(play, jobs)]}
+    faults = []
+
+    def expect(name, true, what):
+        """Notes a fault unless `true`."""
+        print(f"{'ok  ' if true else 'FAIL'} {name}: {what}")
+        if not true:
+            faults.append(f"{name}: {what}")
+
+    for name, (_, code, _, text) in runs.items():
+        if name != "refused":
+            expect(name, code == 0 and text.rstrip().endswith("Ended") and "Failed" not in text and "stays as it is" not in text,
+                   f"ends cleanly, exit {code}")
+
+    def game(name):
+        """The screens of the first game of a run, from the kind of game to the end."""
+        names = [s for _, s in runs[name][2]]
+        at = names.index("CSelectGameTask") if "CSelectGameTask" in names else len(names)
+        end = names.index("CGameOverTask", at) + 1 if "CGameOverTask" in names[at:] else len(names)
+        return [n for n in names[at:end] if n not in ("CUnlockRewardTask", "CVersionUpTask")]
+
+    song = ["CSelectMusicTask", "CDifficultyTask", "CGameMainTask", "CResultTask"]
+    for name, songs, rewards in (("one", 1, True), ("seven", 7, True), ("none", 0, False), ("guest", 1, False), ("idle", 0, False)):
+        want = ["CSelectGameTask", "Free Play begins"] + song * songs + ["CSelectMusicTask", f"Free Play ends after {songs} songs"] + (
+            ["CRewardTask"] if rewards else []) + ["CGameOverTask"]
+        expect(name, game(name) == want, f"{songs} songs, then {'rewards and ' if rewards else ''}game over")
+    times = {s: f for f, s in reversed(runs["idle"][2])}           # of the first game
+    waited = times.get("Free Play ends after 0 songs", 0) - times.get("Free Play begins", 0)
+    expect("idle", waited > 7000, f"no time limit: {waited} frames in the song list, the arcade allows 5,454")
+    want = ["CSelectGameTask"] + song * 3 + ["CRewardTask", "CGameOverTask"]
+    expect("solo", game("solo") == want, "an ordinary game still has three songs")
+
+    def lengths(name):
+        """How many frames each screen lasts until the next begins. Without startup and song list: they wait for threads
+        that load files, and there the arcade program itself differs by a few frames from run to run."""
+        list_of = runs[name][2]
+        list_of = list_of[[s for _, s in list_of].index("CNoticeTask"):]
+        return [(s, after - f) for (f, s), (after, _) in zip(list_of, list_of[1:]) if s != "CSelectMusicTask"]
+
+    expect("solo", lengths("solo") == lengths("arcade") and len(lengths("solo")) > 20,
+           f"{len(lengths('solo'))} screens and songs last exactly as long as in the arcade program")
+    expect("refused", runs["refused"][1] == 1, "the arcade program knows no Free Play")
+    # A song's record is on the card before the game is over.
+    expect("one", (OUT / "pc/one/arcade.sav").read_bytes() != (OUT / "pc/none/arcade.sav").read_bytes(), "the card has changed")
+    return faults
+
+
+def main():
+    """Runs all parts. Returns 1 when one fails."""
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--code", action="store_true", help="only compare the code")
+    a = p.parse_args()
+    clock = time.time()
+    faults, line = compare_code()
+    print(line)
+    if not a.code:
+        faults += menus(str(BUILD / "Release/gc471_pc.exe"), str(BUILD / "Release/gc471_arcade.exe"))
+    for f in faults:
+        print("FAULT", f)
+    print(f"{len(faults)} faults; {time.time() - clock:.0f}s")
+    return int(bool(faults))
+
+
+if __name__ == "__main__":
+    os.chdir(ROOT)
+    sys.exit(main())

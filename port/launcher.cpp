@@ -149,11 +149,13 @@ std::wstring list(const std::vector<std::wstring>& items){std::wstring s;for(aut
  *         `test-profile` cannot be made, 5 when the game did not start.
  */
 int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR commandLine,int){
-    const auto folder=here(),file=folder/"game-data.ini",game=folder/"gc471_arcade.exe";
-    auto settings=load(file);
     std::error_code e;
+    // The PC edition, if it is there. Otherwise the arcade game as it is.
+    const auto folder=here(),file=folder/"game-data.ini",
+        game=folder/(fs::is_regular_file(folder/"gc471_pc.exe",e)?"gc471_pc.exe":"gc471_arcade.exe");
+    auto settings=load(file);
     if(!fs::is_regular_file(game,e)){
-        MessageBoxW(nullptr,L"gc471_arcade.exe is missing. Keep all files of this folder together.",name,MB_OK|MB_ICONERROR);return 2;
+        MessageBoxW(nullptr,L"gc471_pc.exe is missing. Keep all files of this folder together.",name,MB_OK|MB_ICONERROR);return 2;
     }
     (void)CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
     bool changed=false;
@@ -192,7 +194,7 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR commandLine,int){
     std::wstring command=L"\""+game.wstring()+L"\" --profile \""+profile.wstring()+L"\" "+(commandLine?commandLine:L"");
     STARTUPINFOW start{sizeof start};PROCESS_INFORMATION process{};
     if(!CreateProcessW(game.c_str(),command.data(),nullptr,nullptr,FALSE,0,nullptr,folder.c_str(),&start,&process)){
-        MessageBoxW(nullptr,L"Could not start gc471_arcade.exe",name,MB_OK|MB_ICONERROR);return 5;
+        MessageBoxW(nullptr,(L"Could not start "+game.filename().wstring()).c_str(),name,MB_OK|MB_ICONERROR);return 5;
     }
     CloseHandle(process.hThread);CloseHandle(process.hProcess);
     return 0;

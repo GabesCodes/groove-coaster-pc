@@ -75,6 +75,30 @@ unsigned enterName(int where){
  * @return The buttons, as for pressForTest().
  */
 unsigned autoplay(bool guest);
+#ifdef PC_EDITION
+int freeWait=0;                    ///< `--idle`: frames that he waits in the song list before he stops.
+int freeSongs=-1;                  ///< `--free`: the test player plays so many songs in Free Play and then stops. -1 for
+                                   ///< an ordinary game.
+/**
+ * What the test player presses in Free Play, where it differs from an ordinary game.
+ * @param task       Name of the screen's task.
+ * @param age        Frames since the screen appeared.
+ * @param[out] bits  The buttons.
+ * @return False when he does the same as always.
+ */
+static bool playFree(const char* task,int age,unsigned& bits){
+    if(freeSongs<0)return false;
+    if(!strcmp(task,"CSelectGameTask")){   // the lowest card, wherever the cursor begins
+        bits=age<160?(age>=60&&age%20<3?DOWN:0):age%100<3?BUTTON:0;
+        return true;
+    }
+    if(!strcmp(task,"CSelectMusicTask")&&Options()->StageCount()-Options()->StagesLeft()>=freeSongs){
+        bits=age>=200+freeWait?LEFT|RIGHT<<5:0;
+        return true;
+    }
+    return false;
+}
+#endif
 unsigned autoplay(bool guest){
     if(const int where=naming())return enterName(where);
     static const Screen* now=nullptr;
@@ -90,6 +114,9 @@ unsigned autoplay(bool guest){
         if(hasTask("CGameMainTask"))return beat%30<3?BUTTON:beat%30>=15&&beat%30<18?BUTTON<<5:0;
         return 0;
     }
+#ifdef PC_EDITION
+    if(unsigned bits=0;playFree(now->task,age,bits))return bits;
+#endif
     if(guest&&!strcmp(now->task,"CStartTask"))return age%60==59?BUTTON:0;
     // Down and press, again and again: opens a folder, then takes a song in it, however long the list took to load.
     if(!strcmp(now->task,"CSelectMusicTask"))return age%180>=60&&age%180<63?DOWN:age%180>=120&&age%180<123?BUTTON:0;
@@ -199,6 +226,14 @@ unsigned wander(){
         if(left--<=0){left=int(roll(style==1?20:8));bits=roll(1024);}
         return left?bits:0;
     }
+#ifdef PC_EDITION
+    // Nobody pulls the sticks apart for a second by chance, so he does it on purpose after about every sixth song.
+    static bool stops=false;
+    if(!strcmp(now,"CSelectMusicTask")&&pc::freePlay()){
+        if(age==1)stops=roll(6)==0;
+        if(stops&&age>300)return LEFT|RIGHT<<5;
+    }
+#endif
     if(!strcmp(now,"CStartTask")&&card&&age<1500)return age>=300&&age%90<3?BUTTON:0;   // waits until the card is read, then takes it
     if(left--<=0){
         left=int(roll(roll(8)?12:90))+2;

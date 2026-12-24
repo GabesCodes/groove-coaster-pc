@@ -46,6 +46,10 @@ void traceTune();
  * @return The buttons, as for pressForTest().
  */
 unsigned autoplay(bool guest);
+#ifdef PC_EDITION
+extern int freeSongs,              ///< Songs that the test player plays in Free Play, see `autoplay.cpp`.
+    freeWait;                      ///< Frames that he then waits in the song list before he stops.
+#endif
 /** What the test player `--wild` presses in this frame, as for pressForTest(). In `autoplay.cpp`. */
 unsigned wander();
 /**
@@ -126,6 +130,8 @@ CCommon3DTask* scene=nullptr;      ///< The tunnel behind the menus. NULL before
  * | `--profile FOLDER` | Where card and log are |
  * | `--shots N FOLDER` | Save a picture every N frames |
  * | `--auto`, `--auto-guest` | A test player with or without a card |
+ * | `--free SONGS` | PC edition: the same player, but he plays so many songs in Free Play and then stops |
+ * | `--idle FRAMES` | PC edition: how long he waits in the song list before he stops |
  * | `--wild SEED` | A test player who presses anything |
  * | `--tour PART PARTS FRAMES` | Play the beginning of every chart |
  * | `--replay LIST FOLDER` | Play recorded input |
@@ -149,6 +155,10 @@ bool arguments(){
         else if(a==L"--auto")args.automatic=true;
         else if(a==L"--wild"){args.automatic=args.wild=true;flow::startWandering(unsigned(_wtoi(next().c_str())));}
         else if(a==L"--auto-guest")args.automatic=args.guest=true;
+#ifdef PC_EDITION
+        else if(a==L"--free"){args.automatic=true;flow::freeSongs=_wtoi(next().c_str());}
+        else if(a==L"--idle")flow::freeWait=_wtoi(next().c_str());
+#endif
         else if(a==L"--tour"){args.automatic=true;for(int& n:args.tour)n=_wtoi(next().c_str());}
         else if(a==L"--replay"){args.automatic=true;const auto list=fs::path(next()).string();flow::openReplay(list.c_str(),fs::path(next()).string().c_str());}
         else if(a==L"--missing")flow::spoilFiles(fs::path(next()).string(),"");

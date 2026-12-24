@@ -13,10 +13,17 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-README = """Groove Coaster 4MAX, decompiled
+README = """Groove Coaster 4MAX, PC edition
 {name}, source {commit}
 
 Start Play.exe.
+
+What the PC edition adds
+  - Free Play: the lowest card on the screen "Select game mode". Any number of
+    songs and no countdowns in its menus. To stop, hold the left stick to the left
+    and the right stick to the right for a second in the song list (keyboard: A
+    and the right arrow). Then come the rewards and the end of the game.
+  - The songs themselves are the arcade's: same code, timing, judging, score.
 
 Playing
   - Press a button at the title. Then wait about two seconds: your card is read
@@ -67,7 +74,7 @@ def main():
     name = sys.argv[1]
     out = ROOT / "build" / name
     out.mkdir(parents=True, exist_ok=True)
-    for f in ("Play.exe", "Controls.exe", "gc471_arcade.exe"):
+    for f in ("Play.exe", "Controls.exe", "gc471_pc.exe"):
         shutil.copy2(ROOT / "build/Win32/Release" / f, out / f)
         print(f, hashlib.sha256((out / f).read_bytes()).hexdigest())
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True, capture_output=True)

@@ -3020,6 +3020,11 @@ static void ShowFocus(MovieRef movie)
 // FUNCTION: GC471 0x005ae770
 static bool Handle(CSeq_Base* script, int button)
 {
+#ifdef PC_EDITION
+    if (button == -1 && pc::freePlay() && pc::sticksApart()) {
+        return false;                  // the sign to stop, see Browse()
+    }
+#endif
     if ((button == -1 && Inputs()->IsAnyPressed(EITHER_BUTTON, -1)) || button == EITHER_BUTTON) {
         return true;
     } else if ((repeat.Ready() && button == -1 && Inputs()->IsAnyDown(EITHER_UP, -1)) || button == EITHER_UP) {
@@ -3364,6 +3369,12 @@ static int Load(CSeq_Base* script)
         _snprintf_s(textNo, 64, _TRUNCATE, "%d", Options()->StageCount() - Options()->StagesLeft() + 1);
         script->Movie()->SetText("imc_tune/imc_tune_n_text/txt_tune_n", textNo);
         _snprintf_s(textNo, 64, _TRUNCATE, "%d", Options()->StageCount());
+#ifdef PC_EDITION
+        if (pc::freePlay()) {
+            _snprintf_s(textNo, 64, _TRUNCATE, "-");
+        }
+        script->Movie()->GotoAt("imc_navi/imc_pc_stop", pc::freePlay() ? "jf_pc_stop_on" : "jf_pc_stop_off");
+#endif
         script->Movie()->SetText("imc_tune/imc_tune_a_text/txt_tune_a", textNo);
         ShowScrollBar(script->Movie());
         result = LIST_NONE;
@@ -3410,6 +3421,9 @@ static int Greet(CSeq_Base* script)
         if (Rule()->alternate == 0) {
             timeLeft = 90.9f;
             Common2D()->time->Set((int)timeLeft, true, 10);
+#ifdef PC_EDITION
+            if (!pc::freePlay())
+#endif
             Common2D()->time->Show();
         }
         Common2D()->ShowControls(3, 3, 6, 11, false);
@@ -3452,6 +3466,14 @@ static int Browse(CSeq_Base* script)
     Rule();
     result = LIST_NONE;
     repeat.Update(Inputs()->IsAnyDown(EITHER_UP, -1) || Inputs()->IsAnyDown(EITHER_DOWN, -1));
+#ifdef PC_EDITION
+    if (pc::freePlay()) {              // no time limit, but a sign to stop
+        if (pc::watchForStop()) {
+            result = LIST_DECIDED;     // for the script the same as a song, see Decide()
+            return 1;
+        }
+    } else
+#endif
     if (Rule()->alternate == 0 && timeLeft > 0.0f) {
         timeLeft = max(timeLeft - AppTimer()->Seconds(), 0.0f);
         Common2D()->time->Set((int)timeLeft, true, 10);
@@ -3614,6 +3636,12 @@ static int Decide(CSeq_Base* script)
     }
     Common2D()->HideControls();
     VoiceTask()->Stop();
+#ifdef PC_EDITION
+    if (pc::freePlayStopped()) {       // no song: the script goes on to the end of the screen
+        deciding = false;
+        return 1;
+    }
+#endif
     if (result != LIST_HOST_DECIDED) {
         deciding = true;
         script->Movie()->Goto("jf_decision");
@@ -3912,8 +3940,14 @@ static int HideChosen(CSeq_Base* script)
 // FUNCTION: GC471 0x005aab50
 static int Leave(CSeq_Base* script)
 {
+#ifdef PC_EDITION
+    if (!pc::freePlayStopped()) {
+#endif
     Options()->keysEarned += CurrentSession()->KeysFor(Options()->stageId);
     AddDrawn(Options()->stageId);
+#ifdef PC_EDITION
+    }
+#endif
     Talker()->Close();
     Common3D()->Close();
     return 1;

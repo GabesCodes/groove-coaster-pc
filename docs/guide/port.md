@@ -9,6 +9,7 @@ Everything that is not decompiled: what replaces the cabinet, the tests and the 
 | `Play.exe` | `port/launcher.cpp` | Asks for the folders of the game data once and starts the game |
 | `Controls.exe` | `port/mapper.cpp`, `port/mapper.hpp` | Maps controllers to the boosters and keeps profiles. It only writes `controls.ini`, which the game reads when it starts |
 | `gc471_arcade.exe` | `decomp/src` and `port` | The game, from the title to game over |
+| `gc471_pc.exe` | the same, with `port/pc` | The PC edition. What it changes in the game stands between `#ifdef PC_EDITION`, and never in a file that runs during a song |
 | `anim_view.exe` | `port/anim_view.cpp` | A tool that plays the movies of the menus without the game |
 
 ## The folders
@@ -16,6 +17,7 @@ Everything that is not decompiled: what replaces the cabinet, the tests and the 
 | Folder | Contents |
 |---|---|
 | `port/flow` | What the game asks of its cabinet: window, input, files, card, network, coins. Begin with `main.cpp` and `flow.hpp` |
+| `port/pc` | What the PC edition adds: Free Play (`free_play.hpp`), and the cards and texts it puts into the menus (`cards.hpp`) |
 | `port` | The movie player for the menus (`anim_*`), the compiler for shaders, controllers (`devices.hpp`), and where the game data is on the disk (`library.hpp`) |
 | `decomp/tests` | Tests that run the original's functions in an emulator beside ours, and a Direct3D 9 in software for pictures without a display |
 | `decomp/tools` | Comparison with the original, tables, packaging, and this documentation |

@@ -1664,10 +1664,19 @@ static int SayBegin(CSeq_Base* script)
 // FUNCTION: GC471 0x006022e0
 static int LoadSongs(CSeq_Base* script)
 {
+#ifdef PC_EDITION                  // Free Play: only the last songs, a panel that the movie lacks would never open
+    const int firstSong = pc::songsNotShown((int)PlayerOf(Options()->localPlayer)->ResultCount());
+    songs.resize(PlayerOf(Options()->localPlayer)->ResultCount() - firstSong);
+#else
     songs.resize(PlayerOf(Options()->localPlayer)->ResultCount());
+#endif
     for (int i = 0; i < (int)songs.size(); i++) {
         PlayResult result;
+#ifdef PC_EDITION
+        PlayerOf(Options()->localPlayer)->GetResult(i + firstSong, &result);
+#else
         PlayerOf(Options()->localPlayer)->GetResult(i, &result);
+#endif
         songs.at(i).picture = NULL;
         songs.at(i).song = result.stage;
         songs.at(i).shared = false;
@@ -1944,9 +1953,21 @@ static int FillScreen(CSeq_Base* script)
     char text[128];
     TextField* fieldNo;
     int sumId = 0;
+#ifdef PC_EDITION                  // the total has the coins of all songs
+    const int firstSong = (int)PlayerOf(Options()->localPlayer)->ResultCount() - (int)songs.size();
+    for (int i = 0; i < firstSong; i++) {
+        PlayResult result;
+        PlayerOf(Options()->localPlayer)->GetResult(i, &result);
+        sumId += result.reward + result.bonusCoins;
+    }
+#endif
     for (int jNo = 0; jNo < (int)songs.size(); jNo++) {
         PlayResult result;
+#ifdef PC_EDITION
+        PlayerOf(Options()->localPlayer)->GetResult(jNo + firstSong, &result);
+#else
         PlayerOf(Options()->localPlayer)->GetResult(jNo, &result);
+#endif
         sprintf(text, "imc_music/imc_music_info%d", jNo + 1);
         if (result.difficulty == 0) {
             script->Movie()->GotoAt(text, "jf_info_simple");
@@ -1959,7 +1980,11 @@ static int FillScreen(CSeq_Base* script)
         }
         sprintf(text, "imc_music/imc_music_info%d/imc_info_tune_text/txt_info_tune", jNo + 1);
         fieldNo = script->Movie()->FindField(text);
+#ifdef PC_EDITION
+        sprintf(text, "%d", jNo + firstSong + 1);
+#else
         sprintf(text, "%d", jNo + 1);
+#endif
         fieldNo->SetText(text);
         sprintf(text, "imc_music/imc_music_info%d/imc_info_result", jNo + 1);
         if (result.perfect) {

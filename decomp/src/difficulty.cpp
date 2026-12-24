@@ -796,6 +796,9 @@ static int Start(CSeq_Base* script)
     if (Rule()->alternate == 0) {
         timeLeft = 35.9f;
         Common2D()->time->Set((int)timeLeft, true, 5);
+#ifdef PC_EDITION
+        if (!pc::freePlay())
+#endif
         Common2D()->time->Show();
     }
     showChoices = true;
@@ -1219,6 +1222,11 @@ static int SetupScreen(CSeq_Base* script)
     sprintf_s(text, 128, "%d", Options()->StageCount() - Options()->StagesLeft() + 1);
     script->Movie()->SetText("imc_tune/imc_tune_n_text/txt_tune_n", text);
     sprintf_s(text, 128, "%d", Options()->StageCount());
+#ifdef PC_EDITION
+    if (pc::freePlay()) {
+        sprintf_s(text, 128, "-");
+    }
+#endif
     script->Movie()->SetText("imc_tune/imc_tune_a_text/txt_tune_a", text);
     extraState = session->ExtraState(stage);
     if (extraState != EXTRA_NONE) {
@@ -1538,6 +1546,10 @@ static int Choose(CSeq_Base* script)
         goBack = false;
     } else {
         bool decided = false;
+#ifdef PC_EDITION
+        if (pc::freePlay()) {          // no time limit
+        } else
+#endif
         if (Rule()->alternate == 0 && timeLeft >= 0.0f) {
             timeLeft = max(timeLeft - AppTimer()->Seconds(), 0.0f);
             Common2D()->time->Set((int)timeLeft, true, 5);

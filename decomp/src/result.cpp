@@ -349,6 +349,10 @@ static int SayNextSong(CSeq_Base* script)
 static int WaitDecide(CSeq_Base* script)
 {
     bool decided = false;
+#ifdef PC_EDITION
+    if (pc::freePlay()) {              // no time limit
+    } else
+#endif
     if (Rule()->alternate == 0 && timeLeft > 0.0f) {
         timeLeft = max(timeLeft - AppTimer()->Seconds(), 0.0f);
         Common2D()->time->Set((int)timeLeft, true, 5);
@@ -471,6 +475,11 @@ static int SetupSong(CSeq_Base* script)
     sprintf_s(stage, 32, "%d", Options()->StageCount() - Options()->StagesLeft() + 1);
     script->Movie()->SetText("imc_tune/imc_tune_n_text/txt_tune_n", stage);
     sprintf_s(stage, 32, "%d", Options()->StageCount());
+#ifdef PC_EDITION
+    if (pc::freePlay()) {
+        sprintf_s(stage, 32, "-");
+    }
+#endif
     script->Movie()->SetText("imc_tune/imc_tune_a_text/txt_tune_a", stage);
     Talker()->Open(false);
     Common3D()->Open(2);
@@ -555,6 +564,9 @@ static int SayResult(CSeq_Base* script)
     if (Rule()->alternate == 0) {
         timeLeft = 20.9f;
         Common2D()->time->Set((int)timeLeft, true, 5);
+#ifdef PC_EDITION
+        if (!pc::freePlay())
+#endif
         Common2D()->time->Show();
     }
     CNesysCommTask* sessionNo = CurrentSession();

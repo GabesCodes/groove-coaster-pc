@@ -472,6 +472,12 @@ void CGameTask::Update()
                         Options()->SetStageCount(3);
                         credit = CREDIT_SELECT_MUSIC;
                         step = STEP_BEGIN;
+#ifdef PC_EDITION
+                    } else if (pc::freePlay()) {
+                        pc::beginFreePlay();
+                        credit = CREDIT_SELECT_MUSIC;
+                        step = STEP_BEGIN;
+#endif
                     } else {
                         Options()->AddStages(Rule()->stages);
                         Options()->SetStageCount(Rule()->stages);
@@ -533,6 +539,19 @@ void CGameTask::Update()
         }
         case STEP_WAIT:
             if (!HasChild(ID_SELECT_MUSIC)) {
+#ifdef PC_EDITION
+                if (pc::freePlayStopped()) {
+                    // The reward screen has the music of the result screen. It takes at least one song for granted.
+                    pc::endFreePlay();
+                    if (CurrentSession()->SignedIn() && PlayerOf(Options()->localPlayer)->ResultCount() > 0) {
+                        credit = CREDIT_MUSIC_RESULT;
+                    } else {
+                        credit = CREDIT_GAME_OVER;
+                    }
+                    step = STEP_BEGIN;
+                    break;
+                }
+#endif
                 credit = CREDIT_DIFFICULTY;
                 step = STEP_BEGIN;
             }
@@ -605,6 +624,11 @@ void CGameTask::Update()
                 GuideVoice()->StartMusic(0, true);
                 Voice()->Idle(170);
                 credit = CREDIT_RESULT;
+#ifdef PC_EDITION
+                if (Options()->StagesLeft() == 0) {
+                    credit = CREDIT_REWARD;     // the end of Free Play, there is no new result
+                }
+#endif
                 step = STEP_BEGIN;
             }
             break;
@@ -634,6 +658,11 @@ void CGameTask::Update()
             break;
         case STEP_WAIT:
             if (!HasChild(ID_RESULT)) {
+#ifdef PC_EDITION
+                if (pc::freePlay()) {
+                    pc::nextFreeSong();
+                } else
+#endif
                 Options()->UseStages(1);
                 if (Options()->StagesLeft() <= 0) {
                     Session* session = CurrentSession();

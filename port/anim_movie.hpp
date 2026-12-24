@@ -781,6 +781,10 @@ public:
     int Drop(const char* rvb);
     /** Name of the last file that failed, with the reason. Empty when none did. */
     std::string error() const { return error_; }
+#ifdef PC_EDITION
+    std::function<void(const std::string& path, MovieData& movie)> change; ///< Called for each movie that was read,
+                                    ///< with the path of its `.rvb` file, to add something. On the thread that loads it.
+#endif
 private:
     struct Entry;
     ReadFile read_;                 ///< How to read a file.

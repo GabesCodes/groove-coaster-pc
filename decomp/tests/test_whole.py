@@ -312,13 +312,13 @@ def report_branches(pool, traces):
 
 def play_arcade(job):
     """The arcade EXE plays a part of the recorded plays, without a display and in a profile of its own."""
-    exe, part, names, env = job
+    exe, part, names, env, more = job
     folder = ARCADE / f"run{part}"
     folder.mkdir()
     (folder / "list.txt").write_text("\n".join(names))
     env = dict(env, **{k: str(folder) for k in ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP")})
     try:
-        code = subprocess.run([exe, "--headless", "--fast", "--profile", str(folder), "--replay", str(folder / "list.txt"), str(ARCADE)],
+        code = subprocess.run([exe, "--headless", "--fast", "--profile", str(folder), "--replay", str(folder / "list.txt"), str(ARCADE), *more],
                               env=env, cwd=folder, timeout=120).returncode
     except subprocess.TimeoutExpired:
         code = "timeout"
@@ -348,7 +348,7 @@ def existing(a, clock):
         ARCADE.mkdir()
         env = game_data()
         parts = min(a.jobs, len(traces), 8)
-        runs = list(pool.map(play_arcade, [(a.exe, k, traces[k::parts], env) for k in range(parts)]))
+        runs = list(pool.map(play_arcade, [(a.exe, k, traces[k::parts], env, a.more.split()) for k in range(parts)]))
         broken = [r for r in runs if r[0] or r[1]]
         made = sorted(map(str, ARCADE.glob("*.trace")), key=lambda t: -os.path.getsize(t))
         print(f"{len(made)} of {len(traces)} plays recorded in the arcade EXE, {time.time() - clock:.0f}s")
@@ -375,6 +375,7 @@ def main():
     p.add_argument("--jobs", type=int, default=12)
     p.add_argument("--arcade", action="store_true")
     p.add_argument("--branches", action="store_true")
+    p.add_argument("--more", default="", help="further options for the EXE, such as '--free 99' of the PC edition")
     p.add_argument("--exe", default=str(ROOT / "build/Win32/Release/gc471_arcade.exe"))
     a = p.parse_args()
     clock = time.time()

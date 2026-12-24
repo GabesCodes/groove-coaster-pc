@@ -1,4 +1,22 @@
-# Working on this decompilation
+# Working on the PC edition
+
+This branch is the PC edition: the finished arcade decompilation, tag `arcade-1.0`, plus conveniences for playing at home. `gc471_pc.exe` is the PC edition. `gc471_arcade.exe` is still built from the same sources and stays the arcade game as it is.
+
+## The hard rule: songs are the arcade's, 1:1
+
+Whatever happens in a song stays exactly as in the arcade game: charts, judging, timing, score, gauge, chain, camera, scenery, notes, effects, sound. Additions go around the songs, never into them.
+
+- **Files of the songs are not changed.** Decompiled files may only differ between `#ifdef PC_EDITION` and `#endif`, and only those in `MENUS` in `decomp/tests/test_pc.py`. The test compares the machine code of all others in both programs, function by function. A file only joins `MENUS` or `PORT` if nothing in it runs during a song.
+- A feature that has to touch a song (pause, higher frame rates, calibration) needs the owner's yes for exactly that, must be off or without effect at first, and needs a test that judge and score stay the same in every frame.
+- **Build on this code.** The home version before it (tag `home-version-final`, not public) is only a list of ideas. Its code is not taken over.
+- The original's game files are never changed or shipped. New pictures are made while the game runs, see `port/pc/cards.cpp`.
+- No feature the owner has not asked for.
+
+Before every commit: `match.py --quiet` (2,617 of 2,637), `test_pc.py`, and `docs.py`. After changes near a song also `test_whole.py`, then `test_whole.py --arcade --exe <full path of gc471_pc.exe> --more "--free 99"`, which plays whole songs inside Free Play and compares every frame with the original.
+
+What follows are the rules of the arcade decompilation. They hold here too, except that this branch has new features.
+
+# Working on the decompilation
 
 Rules and commands for everybody who changes something here, people and AI models. If `private/AGENTS.md` exists, read it first: it has the rules of the owner of this copy, and they win.
 
@@ -82,7 +100,8 @@ py decomp\tools\package.py <name>          # a playable build in build\<name>
 | `test_select.py` | Song and difficulty select | 2 min |
 | `test_credit.py`, `test_frame.py`, `test_buttons.py` | Order of the screens, of one frame, and held buttons | 10 s each |
 | `test_settings.py`, `test_config.py` | Settings files | 35 s each |
-| `test_mapper.py` | That the game understands what `Controls.exe` writes, and its window with simulated controllers | 30 s |
+| `test_pc.py`, `--code` | The PC edition: songs have the same machine code as in the arcade program, and Free Play works | 30 s |
+| `test_mapper.py` | That the game understands what `Controls.exe` writes, and its window with simulated controllers. Unplug real Xbox controllers first: their triggers count instead of the simulated ones, and "An own controls" fails | 30 s |
 | `test_append.py`, `test_lamps.py`, `test_profile.py` | Functions that do not match | 1 min each |
 | `test_movies.py`, `--all` | The movie player on every movie of the menus. `--all` plays every label | 2 and 20 min |
 | `test_arcade.py` | The EXE through all screens, damaged files and cards, quitting and saving | 30 s |

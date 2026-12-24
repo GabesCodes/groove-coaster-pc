@@ -80,6 +80,9 @@ unsigned long gameTime();
  * @return The thread's handle, which the caller has to close, or 0 when it failed.
  */
 uintptr_t startWorker(void* security,unsigned stack,unsigned (__stdcall* run)(void*),void* argument,unsigned flags,unsigned* id);
+#ifdef PC_EDITION
+#include "../pc/free_play.hpp"
+#endif
 #ifndef PORT_FLOW
 /** Sends the game's call to startWorker(). Not for our own files: `std::thread` uses the same function. */
 #define _beginthreadex startWorker

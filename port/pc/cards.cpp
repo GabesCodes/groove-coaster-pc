@@ -1,0 +1,458 @@
+/**
+ * @file
+ * Adds our own cards and texts to the game's menu movies, see `cards.hpp`.
+ *
+ * A menu movie is a tree of clips with timelines (`anim_movie.hpp`). The screen "kind of game" has two clips for each
+ * card, a small one for the list and a large one for the cursor. The clip around them has one frame for each card under
+ * the cursor. A new card is a copy of these two clips with other pictures, and one more frame.
+ */
+#include "../flow/flow.hpp"
+#include "cards.hpp"
+#include "free_play.hpp"
+#include <atomic>
+#include <cstdint>
+#include <objidl.h>
+#include <stdexcept>
+namespace Gdiplus{using std::max;using std::min;}
+#include <gdiplus.h>
+
+namespace pc {
+namespace {
+using namespace anim;
+std::atomic<bool> offered=false;   ///< The card for Free Play is in the menu.
+
+// ---- Pictures
+/** Pink of the cards' names. */
+const Gdiplus::Color kPink(255,255,68,161);
+/** Almost black, for descriptions. */
+const Gdiplus::Color kDark(255,52,42,42);
+/** Purple of what the navigator says. */
+const Gdiplus::Color kPurple(255,72,32,128);
+
+/** Draws into one of the movie's pictures. */
+class Canvas {
+public:
+    /**
+     * Takes a picture.
+     * @param picture  The picture. It must stay where it is as long as this object lives.
+     */
+    explicit Canvas(Bitmap& picture):
+        room(INT(picture.width),INT(picture.height),INT(picture.width*4),PixelFormat32bppARGB,picture.bgra.data()),on(&room){
+        if(on.GetLastStatus()!=Gdiplus::Ok)throw std::runtime_error("GDI+ cannot draw");
+        on.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+        on.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+    }
+    /**
+     * Writes a line in the style of the menus, with a white edge.
+     * @param text    The text.
+     * @param size    Size of the letters in pixels.
+     * @param bold    Bold letters.
+     * @param color   Color of the letters.
+     * @param edge    Thickness of the edge in pixels.
+     * @param x       Left end, or the right end if `right` is true.
+     * @param middle  Middle of the capital letters.
+     * @param right   Whether the text ends at `x`.
+     */
+    void write(const wchar_t* text,float size,bool bold,Gdiplus::Color color,float edge,float x,float middle,bool right){
+        const Gdiplus::FontFamily wanted(L"Segoe UI");
+        const auto* family=wanted.IsAvailable()?&wanted:Gdiplus::FontFamily::GenericSansSerif();
+        Gdiplus::GraphicsPath path,capital;
+        const int style=bold?Gdiplus::FontStyleBold:Gdiplus::FontStyleRegular;
+        const auto* format=Gdiplus::StringFormat::GenericTypographic();
+        path.AddString(text,-1,family,style,size,Gdiplus::PointF(0,0),format);
+        capital.AddString(L"F",-1,family,style,size,Gdiplus::PointF(0,0),format);
+        Gdiplus::RectF box,height;
+        path.GetBounds(&box);
+        capital.GetBounds(&height);
+        Gdiplus::Matrix move(1,0,0,1,x-box.X-(right?box.Width:0),middle-height.Y-height.Height/2);
+        path.Transform(&move);
+        Gdiplus::Pen pen(Gdiplus::Color(255,255,255,255),edge*2);
+        pen.SetLineJoin(Gdiplus::LineJoinRound);
+        on.DrawPath(&pen,&path);
+        Gdiplus::SolidBrush brush(color);
+        on.FillPath(&brush,&path);
+    }
+    /**
+     * Draws the sign for "without end", a lying eight, as a band with two edges like the game's own signs.
+     * @param x      Middle.
+     * @param y      Middle.
+     * @param width  Width of the middle line in pixels.
+     * @param band   Thickness of the band in pixels.
+     * @param alpha  0 invisible to 255 solid.
+     */
+    void endless(float x,float y,float width,float band,int alpha){
+        const float w=width/2,h=width*.31f;
+        Gdiplus::GraphicsPath path;
+        path.AddBezier(x,y,x+w*.42f,y-h,x+w,y-h,x+w,y);
+        path.AddBezier(x+w,y,x+w,y+h,x+w*.42f,y+h,x,y);
+        path.AddBezier(x,y,x-w*.42f,y-h,x-w,y-h,x-w,y);
+        path.AddBezier(x-w,y,x-w,y+h,x-w*.42f,y+h,x,y);
+        path.CloseFigure();
+        // The bands lie on each other, so they are drawn solid first and made transparent together.
+        Bitmap layer;
+        layer.width=room.GetWidth();
+        layer.height=room.GetHeight();
+        layer.bgra.resize(size_t(layer.width)*layer.height*4);
+        {
+            Canvas solid(layer);
+            const std::pair<Gdiplus::Color,float> bands[]={{{255,237,81,45},band},{{255,231,181,60},band-2},{{255,251,214,172},band-6}};
+            for(auto& [color,thick]:bands){
+                if(thick<=0)continue;
+                Gdiplus::Pen pen(color,thick);
+                pen.SetLineJoin(Gdiplus::LineJoinRound);
+                solid.on.DrawPath(&pen,&path);
+            }
+        }
+        for(size_t i=3;i<layer.bgra.size();i+=4)layer.bgra[i]=std::uint8_t(layer.bgra[i]*alpha/255);
+        Gdiplus::Bitmap from(INT(layer.width),INT(layer.height),INT(layer.width*4),PixelFormat32bppARGB,layer.bgra.data());
+        on.DrawImage(&from,0,0,INT(layer.width),INT(layer.height));
+    }
+    /**
+     * Limits drawing to a rectangle.
+     * @param left    Left edge in pixels.
+     * @param top     Upper edge.
+     * @param width   Width.
+     * @param height  Height.
+     */
+    void limit(int left,int top,int width,int height){on.SetClip(Gdiplus::Rect(left,top,width,height));}
+private:
+    Gdiplus::Bitmap room;          ///< The picture, for GDI+.
+    Gdiplus::Graphics on;          ///< Draws into #room.
+};
+/**
+ * An empty picture.
+ * @param width   Width in pixels.
+ * @param height  Height in pixels.
+ * @return It, all transparent.
+ */
+Bitmap blank(unsigned width,unsigned height){
+    Bitmap out;
+    out.width=width;out.height=height;
+    out.bgra.resize(size_t(width)*height*4);
+    return out;
+}
+/**
+ * The background of a small card, without its sign and name. They are painted over with what is beside them: the
+ * background only changes from left to right.
+ * @param card  The game's picture of the card "Solo Play", 442 x 58 pixels.
+ * @return The same without sign and name.
+ */
+Bitmap emptyCard(const Bitmap& card){
+    if(card.width!=442||card.height!=58)throw std::runtime_error("The small card has another size");
+    Bitmap out=card;
+    // The sign is between columns 40 and 125, the name right of the slanted edge, which ends at column 245.
+    constexpr int kFrom=40,kTo=125,kClean=260,kNameTo=432;
+    for(unsigned y=2;y+2<out.height;++y){
+        auto* row=&out.bgra[size_t(y)*out.width*4];
+        for(int x=kFrom+1;x<kTo;++x)for(int c=0;c<4;++c)
+            row[x*4+c]=std::uint8_t((row[kFrom*4+c]*(kTo-x)+row[kTo*4+c]*(x-kFrom))/(kTo-kFrom));
+        for(int x=kClean+1;x<kNameTo;++x)std::copy_n(row+kClean*4,4,row+x*4);
+    }
+    return out;
+}
+
+// ---- Movies
+/**
+ * A symbol. Throws if there is none.
+ * @param movie  The movie.
+ * @param id     Its name in the file.
+ * @return The symbol.
+ */
+Symbol& symbol(MovieData& movie,const std::string& id){
+    const auto at=movie.symbols.find(id);
+    if(at==movie.symbols.end())throw std::runtime_error("No symbol "+id);
+    return at->second;
+}
+/**
+ * The clip with a label. Throws if there is none.
+ * @param movie  The movie.
+ * @param label  The label.
+ * @return The clip's symbol.
+ */
+Symbol& clipWith(MovieData& movie,const char* label){
+    for(auto& [id,s]:movie.symbols)if(s.kind==Symbol::ClipKind&&s.timeline.label(label))return s;
+    throw std::runtime_error(std::string("No label ")+label);
+}
+/**
+ * What a clip puts somewhere, by the name of the instance. Throws if there is none.
+ * @param timeline  The clip's frames.
+ * @param name      Name of the instance.
+ * @return The name of the symbol.
+ */
+std::string childOf(const Timeline& timeline,const char* name){
+    for(auto& f:timeline.frames)for(auto& c:f.commands)if(c.name==name&&!c.symbol.empty())return c.symbol;
+    throw std::runtime_error(std::string("No clip ")+name);
+}
+/**
+ * The frame with a label. Throws if there is none.
+ * @param timeline  The clip's frames.
+ * @param label     The label.
+ * @return The frame.
+ */
+FrameDef& frameAt(Timeline& timeline,const char* label){
+    const int number=timeline.label(label);
+    if(!number)throw std::runtime_error(std::string("No label ")+label);
+    return timeline.frames[size_t(timeline.at[size_t(number)])];
+}
+/**
+ * The first picture that a shape shows. Throws if it is not a shape with a picture.
+ * @param s  The symbol.
+ * @return Index in MovieData::images.
+ */
+int pictureOf(const Symbol& s){
+    if(s.kind!=Symbol::ShapeKind||s.shape.parts.empty()||s.shape.parts[0].image<0)throw std::runtime_error("No picture in "+s.id);
+    return s.shape.parts[0].image;
+}
+/**
+ * Adds a symbol. Throws if there is one with that name.
+ * @param movie  The movie.
+ * @param s      The symbol, complete.
+ */
+void add(MovieData& movie,Symbol s){
+    const auto id=s.id;
+    if(!movie.symbols.emplace(id,std::move(s)).second)throw std::runtime_error("There already is a symbol "+id);
+}
+/**
+ * Adds a picture as a symbol.
+ * @param movie    The movie.
+ * @param id       Name of the new symbol.
+ * @param picture  The picture.
+ * @param left     Place of its left edge, in pixels of the symbol.
+ * @param top      Place of its upper edge.
+ */
+void addPicture(MovieData& movie,const char* id,Bitmap picture,float left,float top){
+    const float right=left+float(picture.width),bottom=top+float(picture.height);
+    Symbol s;
+    s.id=id;
+    s.kind=Symbol::ShapeKind;
+    s.shape.triangles={{left,top,0,0},{right,top,1,0},{left,bottom,0,1},{right,top,1,0},{right,bottom,1,1},{left,bottom,0,1}};
+    s.shape.parts.push_back({int(movie.images.size()),0xffffffff,0,6,false});
+    movie.images.push_back(std::move(picture));
+    add(movie,std::move(s));
+}
+/**
+ * Adds a frame at the end of a clip.
+ * @param timeline  The clip's frames.
+ * @param frame     The frame. Gets its number here.
+ */
+void append(Timeline& timeline,FrameDef frame){
+    frame.number=++timeline.length;
+    timeline.at.resize(size_t(timeline.length)+1,-1);
+    timeline.inForce.resize(size_t(timeline.length)+1,-1);
+    timeline.at.back()=timeline.inForce.back()=int(timeline.frames.size());
+    timeline.frames.push_back(std::move(frame));
+}
+/**
+ * A command that puts a symbol somewhere for the first time.
+ * @param depth   Its depth.
+ * @param symbol  What to put there.
+ * @param name    Name of the instance.
+ * @param x       Place to the right.
+ * @param y       Place down.
+ * @param alpha   0 invisible to 1 solid.
+ * @return The command.
+ */
+Command put(int depth,const char* symbol,const char* name,float x,float y,float alpha=1){
+    Command c;
+    c.depth=depth;c.symbol=symbol;c.name=name;
+    c.hasMatrix=c.hasColor=true;
+    c.matrix.tx=x;c.matrix.ty=y;
+    c.color.mul[3]=alpha;
+    return c;
+}
+/**
+ * A command that changes the place of what is there.
+ * @param depth  Its depth.
+ * @param x      Place to the right.
+ * @param y      Place down.
+ * @param alpha  0 invisible to 1 solid.
+ * @param flip   Upside down, for the lower arrow.
+ * @return The command.
+ */
+Command change(int depth,float x,float y,float alpha,bool flip=false){
+    Command c=put(depth,"","",x,y,alpha);
+    c.move=true;
+    if(flip)c.matrix.d=-1;
+    return c;
+}
+/**
+ * A command that shows or hides what is there.
+ * @param depth  Its depth.
+ * @param alpha  0 invisible to 1 solid.
+ * @return The command.
+ */
+Command fade(int depth,float alpha){
+    Command c;
+    c.depth=depth;c.move=c.hasColor=true;c.color.mul[3]=alpha;
+    return c;
+}
+/** The command that stops a clip at its frame. */
+Action stop(){return {Action::Stop};}
+/**
+ * The command that sends one of the cards to a label.
+ * @param clip   Name of the card's clip.
+ * @param label  The label.
+ * @return The command.
+ */
+Action tell(const char* clip,const char* label){
+    return {Action::Tell,std::string("../../imc_select/imc_select_evon/")+clip,1,{{Action::GotoPlay,label}}};
+}
+/**
+ * A copy of a clip for the new card.
+ * @param from  The clip of the card "Solo Play".
+ * @param id    Name of the copy.
+ * @return The copy, with `free` instead of `solo` in its labels.
+ */
+Symbol copyClip(const Symbol& from,const char* id){
+    Symbol out=from;
+    out.id=id;
+    for(auto& f:out.timeline.frames)for(auto& l:f.labels)if(const auto at=l.find("solo");at!=l.npos)l.replace(at,4,"free");
+    return out;
+}
+/**
+ * Puts another symbol wherever a clip has a certain one.
+ * @param clip  The clip.
+ * @param from  Name of the old symbol.
+ * @param to    Name of the new symbol.
+ */
+void swap(Symbol& clip,const std::string& from,const char* to){
+    int found=0;
+    for(auto& f:clip.timeline.frames)for(auto& c:f.commands)if(c.symbol==from){c.symbol=to;++found;}
+    if(!found)throw std::runtime_error("No "+from+" in "+clip.id);
+}
+/**
+ * The symbol that a clip has at a depth. Throws if there is none.
+ * @param clip   The clip.
+ * @param depth  The depth.
+ * @return Name of the first one.
+ */
+std::string atDepth(const Symbol& clip,int depth){
+    for(auto& f:clip.timeline.frames)for(auto& c:f.commands)if(c.depth==depth&&!c.symbol.empty())return c.symbol;
+    throw std::runtime_error("Nothing at depth "+std::to_string(depth)+" of "+clip.id);
+}
+/**
+ * Adds the card for Free Play below the tutorial, to the screen "kind of game".
+ * @param movie  The movie `selectgame2_eng`.
+ */
+void addFreePlay(MovieData& movie){
+    auto& list=clipWith(movie,"jf_s_tutorial");
+    auto& frames=list.timeline;
+    if(frames.length!=5)throw std::runtime_error("The list of cards has another length");
+    const auto slide=childOf(frames,"imc_solo_n_anim"),large=childOf(frames,"imc_solo"),
+        little=childOf(symbol(movie,slide).timeline,"imc_solo_n");
+
+    // The small card
+    const auto smallPicture=atDepth(symbol(movie,little),1);
+    auto card=emptyCard(movie.images[size_t(pictureOf(symbol(movie,smallPicture)))]);
+    {
+        Canvas on(card);
+        on.write(L"Free Play",23.5f,true,kPink,3,401,28.5f,true);
+        on.limit(5,5,430,48);
+        on.endless(87,29,76,17,255);
+    }
+    addPicture(movie,"pc_free_n_dds",std::move(card),-221,-29);
+    auto copy=copyClip(symbol(movie,little),"pc_free_n");
+    swap(copy,smallPicture,"pc_free_n_dds");
+    add(movie,std::move(copy));
+    copy=copyClip(symbol(movie,slide),"pc_free_n_anim");
+    swap(copy,little,"pc_free_n");
+    copy.timeline.frames.at(0).labels.push_back("jf_free_n_off");      // invisible, for the question about the tutorial
+    add(movie,std::move(copy));
+
+    // The large card: name, sign, and what it says
+    auto name=blank(170,45),sign=blank(168,128),text=blank(440,24),number=blank(40,20);
+    Canvas(name).write(L"Free Play",34,true,kPink,3.5f,166,19,true);
+    Canvas(sign).endless(84,64,140,22,129);
+    Canvas(text).write(L"Play as many songs as you like, without time limits.",16.5f,false,kDark,2,437,11,true);
+    Canvas(number).endless(20,10,26,7,255);
+    addPicture(movie,"pc_free_name",std::move(name),-97,-19);
+    addPicture(movie,"pc_free_sign",std::move(sign),-84,-64);
+    addPicture(movie,"pc_free_text",std::move(text),-440,-12);
+    addPicture(movie,"pc_free_number",std::move(number),-20,-10);
+    const auto& from=symbol(movie,large);
+    const auto songs=childOf(from.timeline,"imc_msc");
+    Symbol says;                   // instead of the number of songs: "Songs available", the endless sign, and the text
+    says.id="pc_free_msc";
+    FrameDef only;
+    only.commands={put(1,"pc_free_text","",341,41),put(2,"pc_free_number","",345,0),put(4,atDepth(symbol(movie,songs),4).c_str(),"",223,0)};
+    only.actions={stop()};
+    only.script=true;
+    append(says.timeline,std::move(only));
+    add(movie,std::move(says));
+    copy=copyClip(from,"pc_free");
+    swap(copy,songs,"pc_free_msc");
+    swap(copy,atDepth(from,18),"pc_free_sign");
+    swap(copy,atDepth(from,25),"pc_free_name");
+    add(movie,std::move(copy));
+
+    // The list. A row is 96 pixels high. Rows above the cursor's card are 80 pixels higher than those below it.
+    constexpr int kSmall=108,kLarge=110,kUp=139,kDown=137;
+    auto& first=frameAt(frames,"lf_select_ini").commands;
+    first.push_back(put(kSmall,"pc_free_n_anim","imc_free_n_anim",-206,396,0));
+    first.push_back(put(kLarge,"pc_free","imc_free",-153,356,0));
+    frameAt(frames,"jf_s_solo").commands.push_back(fade(kSmall,1));
+    for(auto* label:{"jf_s_solo","jf_s_local","jf_s_event","jf_s_tutorial"})
+        frameAt(frames,label).actions.push_back(tell("imc_free_n_anim","lf_free_n_on"));
+    for(auto& c:frameAt(frames,"jf_s_tutorial").commands)if(c.depth==kDown)c.color.mul[3]=1;  // there is a card below it now
+    FrameDef chosen;
+    chosen.labels={"jf_s_free"};
+    chosen.commands={change(1,-206,220,1),fade(3,0),change(kDown,-23,431,0,true),change(kUp,-23,281,1),fade(kSmall,0),fade(kLarge,1)};
+    chosen.actions={stop(),tell("imc_free","lf_free_focus")};
+    for(auto [clip,label]:{std::pair{"imc_solo_n_anim","lf_solo_n_on"},{"imc_local_n_anim","lf_local_n_on"},
+                           {"imc_event_n_anim","lf_event_n_on"},{"imc_tutorial_n_anim","lf_tutorial_n_on"}})
+        chosen.actions.push_back(tell(clip,label));
+    chosen.script=true;
+    append(frames,std::move(chosen));
+}
+/**
+ * Adds the hint how to stop Free Play to the navigator's words in the song list. It is hidden at first.
+ * @param movie  The movie `selectmusic2_eng`.
+ */
+void addStopHint(MovieData& movie){
+    auto text=blank(420,24);
+    Canvas(text).write(L"Hold both sticks apart to stop playing.",17,false,kPurple,2,4,12,false);
+    addPicture(movie,"pc_stop_dds",std::move(text),0,-12);
+    Symbol hint;
+    hint.id="pc_stop";
+    FrameDef off,on;
+    off.labels={"jf_pc_stop_off"};
+    off.actions={stop()};
+    off.script=true;
+    on.labels={"jf_pc_stop_on"};
+    on.commands={put(1,"pc_stop_dds","",0,0)};
+    on.actions={stop()};
+    on.script=true;
+    append(hint.timeline,std::move(off));
+    append(hint.timeline,std::move(on));
+    add(movie,std::move(hint));
+    // It moves and fades with the line above it.
+    for(auto& f:symbol(movie,childOf(movie.root,"imc_navi")).timeline.frames){
+        const auto commands=f.commands;
+        for(auto c:commands){
+            if(c.depth!=1)continue;
+            c.depth=2;
+            if(!c.symbol.empty()){c.symbol="pc_stop";c.name="imc_pc_stop";}
+            if(c.hasMatrix){c.matrix.tx-=167;c.matrix.ty+=10;}
+            f.commands.push_back(std::move(c));
+        }
+    }
+}
+}
+bool freePlayOffered(){return offered;}
+void addToMovie(const std::string& path,MovieData& movie){
+    const bool game=path.ends_with("/selectgame2_eng.rvb"),music=path.ends_with("/selectmusic2_eng.rvb");
+    if(!game&&!music)return;
+    try{
+        static ULONG_PTR gdi=[]{ULONG_PTR token=0;Gdiplus::GdiplusStartupInput in;Gdiplus::GdiplusStartup(&token,&in,nullptr);return token;}();
+        if(!gdi)throw std::runtime_error("GDI+ does not start");
+        MovieData changed=movie;                                       // all of it or nothing
+        if(game)addFreePlay(changed);
+        else addStopHint(changed);
+        // The text fields point into movie.fonts, also those of the copy, so the fonts stay.
+        movie.images=std::move(changed.images);
+        movie.root=std::move(changed.root);
+        movie.symbols=std::move(changed.symbols);
+        if(game)offered=true;
+    }catch(const std::exception& e){flow::note("%s stays as it is: %s",path.c_str(),e.what());}
+}
+}
