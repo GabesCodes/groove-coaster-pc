@@ -11,6 +11,7 @@
  */
 #pragma once
 #include <string>
+#include <vector>
 struct PlayResult;
 namespace pc {
 /** Whether there are missions: for a player with a card, outside of a song. */
@@ -32,6 +33,16 @@ int missionDay();
 void earnTrophy(const wchar_t* heading,const std::wstring& text);
 /** Watches the card: gives a player who was just read his trophies, and finds long missions that are done. Once a frame. */
 void watchMissions();
+/** A mission of the day, for the sides of the window. */
+struct MissionLine {
+    std::wstring text;             ///< What it wants.
+    int have,                      ///< How much there is.
+        amount;                    ///< How much is wanted.
+    /** The same line. */
+    bool operator==(const MissionLine&)const=default;
+};
+/** The missions of the day. Empty for a guest, and before they were chosen. Chooses none itself. */
+std::vector<MissionLine> missionLines();
 /** Draws the message about a mission that is done, in the menus after a song. After the game's own drawing. */
 void showMissionNotice();
 }

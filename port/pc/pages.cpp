@@ -4,6 +4,7 @@
  */
 #include "pages.hpp"
 #include "hold.hpp"
+#include "sides.hpp"
 #include "../../decomp/src/input.h"
 #include "../../decomp/src/tune.h"
 #include "../../decomp/src/sound.h"
@@ -39,6 +40,7 @@ LRESULT CALLBACK listen(HWND h,UINT m,WPARAM w,LPARAM l){
         const WPARAM keys[]={VK_UP,VK_DOWN,VK_LEFT,VK_RIGHT,VK_RETURN};
         for(int i=0;i<5;++i)if(w==keys[i]&&(i<4||!(l&0x40000000)))arrows[i]=true;
     }
+    if(m==WM_PAINT&&paintSides(h))return 0;
     if(m==WM_CHAR&&(w>=32||w==8)){typed+=wchar_t(w);return 0;}
     return CallWindowProcW(before,h,m,w,l);
 }

@@ -209,6 +209,9 @@ bool neverPlayed(CNesysCommTask& s){
     }
     return true;
 }
+#ifdef PC_EDITION
+bool cardPutAway(){return putAway;}
+#endif
 bool saveProblem(){return failed&&!told&&(told=true);}
 const wchar_t* savePath(){return file.c_str();}
 void cardReaderFrame(bool startScreen){
@@ -222,7 +225,13 @@ using namespace flow;
 CardReader* Cards(){static CardReader one;return &one;}
 int CardReader::State(){return state;}
 bool CardReader::CanStart(int){return asked&&(state==CARD_NONE||state==CARD_OVER);}
+#ifdef PC_EDITION
+// The card is there at once. With the cabinet's wait, a press that came a little early began a game without it. Only a
+// player who has just said no to the card gets the time to go on as a guest.
+bool CardReader::Start(){state=putAway?CARD_WAITING:CARD_READ;frames=0;return true;}
+#else
 bool CardReader::Start(){state=CARD_WAITING;frames=0;return true;}
+#endif
 void CardReader::Stop(){if(state==CARD_READ)putAway=true;state=CARD_NONE;frames=0;}
 bool CardReader::Number(char* out){memcpy(out,"0000000000000001",16);return true;}
 

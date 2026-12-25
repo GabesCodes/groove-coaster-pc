@@ -13,6 +13,7 @@
 #include "choices.hpp"
 #include "pages.hpp"
 #include "records.hpp"
+#include "sides.hpp"
 #include "store.hpp"
 #include "timing.hpp"
 #include <filesystem>
@@ -56,6 +57,7 @@ void openPicture(){
                 L"Drawn at 2160 x 3840 pixels. Needs a good graphics card.",{},[scale](int to){set("picture.scale",(scale+to+2)%3+1);tryAgain();}},
             {L"Smooth motion",smoothMotion()?L"On":L"Off",rate?L"In songs, all "+std::to_wstring(rate)+L" pictures a second of your monitor.":L"In songs, all pictures of your monitor.",
                 motion,[motion](int){motion();}},
+            {L"Beside the picture",sidesOn()?L"Song and records":L"Black",L"Fills the sides in full screen or a wide window.",[]{showSides(!sidesOn());},[](int){showSides(!sidesOn());}},
             {L"Full screen",full()?L"On":L"Off",L"The same as F11. The game remembers it.",turn,[turn](int){turn();}},
             {L"Back",L"",L"The game itself always runs at 60 frames a second.",[]{closePage();},{}}};
     }));

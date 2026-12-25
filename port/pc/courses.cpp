@@ -610,6 +610,16 @@ void courseListReady(){
     listThere=true;
     if(setting("courses.always",0)&&canMark()&&canBegin())begin(readOwn(1)); // for tests: the random player hardly finds the page
 }
+CourseView courseView(){
+    CourseView v;
+    if(state!=STATE_RUNNING&&state!=STATE_OVER)return v;
+    v.name=running.name;
+    v.finished=int(done.size());
+    v.total=total();
+    v.best=before.score;
+    for(size_t i=0;i<running.songs.size();++i)v.songs.push_back({titleOf(running.songs[i]),chartName(running.songs[i]),i<done.size()?done[i].score:0});
+    return v;
+}
 bool courseBegins(){return state==STATE_CHOSEN;}
 bool nextCourseSong(){
     if(state==STATE_STOPPED)dropCourse();

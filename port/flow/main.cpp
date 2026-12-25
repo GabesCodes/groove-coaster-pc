@@ -33,6 +33,8 @@
 #include "../pc/missions.hpp"
 #include "../pc/records.hpp"
 #include "../pc/pages.hpp"
+#include "../pc/preview.hpp"
+#include "../pc/sides.hpp"
 #include "../pc/quick.hpp"
 #include "../pc/song.hpp"
 #include "../pc/store.hpp"
@@ -361,6 +363,8 @@ void stop(){
     if(boot<7)flow::note("Ended while starting, step %d, %d %d",boot,flat?flat->State():0,scene?scene->State():0);
 #ifdef PC_EDITION
     pc::dropPanel();
+    pc::closeSides();
+    pc::closePreview();
 #endif
     flow::endTasks();
     flow::closeTune();
@@ -533,6 +537,7 @@ int run(){
         if(pc::panelOpen()){                   // the game is held
             flow::readControls();
             pc::panelFrame(pc::menuKey());
+            pc::watchSides();                  // the window can change its size meanwhile
             if(flow::beginFrame(0xff000000)){pc::showPanel();flow::endFrame();}
             ++main;
             goto over;
@@ -550,6 +555,9 @@ int run(){
 #endif
         if(!failure.empty())break;
         if(args.fast)flow::finishMovies();
+#ifdef PC_EDITION
+        if(!args.fast&&!rush)pc::watchPreview();
+#endif
         if(args.wild)flow::joinWorkers();      // the frames would run away from the song list's thread, which has the lowest priority
         flow::updateTasks();
         order("tasks");
@@ -574,6 +582,7 @@ int run(){
         pc::watchSong();
         pc::watchMissions();
         pc::watchCourses();
+        pc::watchSides();
         // The icons for the online service and the other cabinets mean nothing here. In a song they stay, like everything.
         if(boot==7){
             const bool song=flow::hasTask("CGameMainTask")||flow::hasTask("CDemoPlayTask");

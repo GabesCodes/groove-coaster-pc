@@ -11,6 +11,9 @@
 #include "../library.hpp"
 #include "../../decomp/src/loaders.h"
 #include "../../decomp/src/sound.h"
+#ifdef PC_EDITION
+#include "../pc/preview.hpp"
+#endif
 #include <condition_variable>
 #include <deque>
 #include <mutex>
@@ -241,6 +244,9 @@ char* LoadFile(const char* path,int* size){
 bool OpenStreamFile(FILE** out,const char* name);
 bool OpenStreamFile(FILE** out,const char* name){
     *out=nullptr;
+#ifdef PC_EDITION
+    if(pc::takePreview(out,name))return true;
+#endif
     const auto file=locate(name);
     if(!file){note("Missing %s",name);return false;}
     if(file.sha1.empty())return !_wfopen_s(out,file.path.c_str(),L"rb");

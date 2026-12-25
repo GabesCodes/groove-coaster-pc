@@ -11,8 +11,30 @@
  * The player's own and all best results are kept in `pc.ini`.
  */
 #pragma once
+#include <string>
+#include <vector>
 struct PlayResult;
 namespace pc {
+/** A running course, for the sides of the window. */
+struct CourseView {
+    /** One of its songs. */
+    struct Song {
+        std::wstring title,        ///< Its title.
+            chart;                 ///< Its chart, such as "Hard 9".
+        unsigned score;            ///< Its points, when it is finished.
+        /** The same line. */
+        bool operator==(const Song&)const=default;
+    };
+    std::wstring name;             ///< Its name. Empty without a course.
+    std::vector<Song> songs;       ///< Its songs in order.
+    int finished=0;                ///< How many are finished.
+    unsigned total=0,              ///< Points so far.
+        best=0;                    ///< The highest total before, 0 for none.
+    /** The same view. */
+    bool operator==(const CourseView&)const=default;
+};
+/** The course that runs. */
+CourseView courseView();
 /** Whether there are courses: for a player with a card, outside of a song and of a running course. */
 bool hasCourses();
 /** Opens the page. Nothing happens without courses. */

@@ -155,10 +155,14 @@ void pressForTest(unsigned bits);
 void openSaves(const wchar_t* folder);
 /**
  * Moves the card reader on by a frame. It finds the card 90 frames after the game began to wait for it, or 600 frames
- * if the player has just put it away.
+ * if the player has just put it away. In the PC edition it is there at once, apart from the second case.
  * @param startScreen  Whether the start screen is there. A card is only read then.
  */
 void cardReaderFrame(bool startScreen);
+#ifdef PC_EDITION
+/** Whether the player has said no to his card on this start screen, so that he can begin as a guest now. */
+bool cardPutAway();
+#endif
 /**
  * Which charts of a song can be played, by the files that are there.
  * @param song  Song id, 0 to `Avatars()->lastSong`.

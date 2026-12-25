@@ -125,6 +125,8 @@ unsigned autoplay(bool guest){
 #ifdef PC_EDITION
     if(unsigned bits=0;!strcmp(now->task,"CSelectMusicTask")&&pc::followListOrders(bits))return bits;
     if(unsigned bits=0;playFree(now->task,age,bits))return bits;
+    // "No" to the card, then a press on the screen that waits for one.
+    if(guest&&!cardPutAway()&&!strcmp(now->task,"CStartTask"))return age%97<94?age%6<3?DOWN:0:age%97==96?BUTTON:0;
 #endif
     if(guest&&!strcmp(now->task,"CStartTask"))return age%60==59?BUTTON:0;
     // Down and press, again and again: opens a folder, then takes a song in it, however long the list took to load.

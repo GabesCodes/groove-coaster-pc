@@ -415,6 +415,11 @@ void earnTrophy(const wchar_t* heading,const std::wstring& text){
     set("missions.trophies",earned()+1);
     tell(heading+(L": "+prize(1)),text);
 }
+std::vector<MissionLine> missionLines(){
+    std::vector<MissionLine> out;
+    if(present&&canMark())for(auto& m:today)out.push_back({words(m),m.have,m.amount});
+    return out;
+}
 bool hasMissions(){return present&&canMark()&&!flow::hasTask("CGameMainTask");}
 void openMissions(){if(hasMissions())openPage(std::make_unique<Missions>());}
 

@@ -31,6 +31,10 @@ What the PC edition adds
     times the pixels. "Smooth motion" shows as many pictures a second as your
     monitor can, such as 120 or 144, while a song is played. The game and its judging stay at 60 frames a
     second. Both are off at first. Measure the timing again after you change them.
+  - Beside the picture: in full screen (F11) or a wide window, the sides show the
+    song with its art and levels, your best result, and the course you play or
+    today's missions. They stand still during a song. Options, Picture, "Beside
+    the picture" makes them black again.
   - Timing: screens and speakers at home are later than the cabinet's. "Measure"
     lets you press along with a beat, first by ear, then by eye, and sets both
     delays. At 0, as at first, the game runs exactly like the cabinet.
@@ -69,8 +73,9 @@ What the PC edition adds
   - The songs themselves are the arcade's: same code, judging and score.
 
 Playing
-  - Press a button at the title. Then wait about two seconds: your card is read
-    by itself. Pressing a button at the card screen plays as a guest instead.
+  - Press a button at the title, then again to play with your card. To play as a
+    guest, whose scores are not saved, answer "No" (stick down) and then press a
+    button within ten seconds.
   - A new card asks for a name first. Move with the stick, choose Confirm at the
     end, then Yes. A card that already has a save keeps its name.
   - The first game of a new card starts with a welcome and 20,000 coins.
