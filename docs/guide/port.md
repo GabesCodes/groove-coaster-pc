@@ -11,6 +11,7 @@ Everything that is not decompiled: what replaces the cabinet, the tests and the 
 | `gc471_arcade.exe` | `decomp/src` and `port` | The game, from the title to game over |
 | `gc471_pc.exe` | the same, with `port/pc` | The PC edition. What it changes in the game stands between `#ifdef PC_EDITION`, and never in a file that runs during a song |
 | `anim_view.exe` | `port/anim_view.cpp` | A tool that plays the movies of the menus without the game |
+| `Delays.exe` | `port/delays.cpp` | A tool that measures how late sound and picture are, on the game's ways and on newer ones of Windows. Build the target `delays` |
 
 ## The folders
 

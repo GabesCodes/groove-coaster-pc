@@ -59,3 +59,9 @@ target_compile_options(soft9 PRIVATE /arch:AVX2)
 target_link_libraries(soft9 PRIVATE user32 gdi32)
 set_target_properties(soft9 PROPERTIES OUTPUT_NAME d3d9 ARCHIVE_OUTPUT_NAME soft9
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/soft9")
+
+# A tool that measures how late sound and picture are, on the game's ways and on newer ones of Windows.
+add_executable(delays WIN32 EXCLUDE_FROM_ALL port/delays.cpp)
+set_target_properties(delays PROPERTIES OUTPUT_NAME Delays)
+target_compile_options(delays PRIVATE /W4 /permissive- /wd4100 /wd4456 /wd4459 /wd4996)
+target_link_libraries(delays PRIVATE avrt d3d9 d3d11 dxgi dsound dwmapi dxguid ole32 user32 gdi32 winmm)
