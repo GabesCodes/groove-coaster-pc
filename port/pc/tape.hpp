@@ -3,8 +3,11 @@
  * Records what the game draws in a frame, and draws it again: larger, or a part of a frame later.
  *
  * The game draws its 60 pictures a second as always, on the device that it gets from recordOn(). That device passes
- * everything on and notes each draw call with all that it depends on. play() repeats the notes on another target. For a
- * moment between two frames it moves everything on by a part of the way that it moved from the last frame to this one.
+ * everything on and notes each draw call with all that it depends on. play() repeats the notes on another target.
+ *
+ * For a moment between two frames, play() moves the scene of a song on. Camera and player are where the song itself puts
+ * them at that time, because both only depend on it. Everything else keeps its place in the world, unless it was found in
+ * the frame before without a doubt and moves steadily. What is flat never moves on: menus, texts, and the song's display.
  * The game takes no part in that and knows nothing of it: not its clock, its judge, or its random numbers.
  */
 #pragma once
@@ -38,8 +41,10 @@ bool play(IDirect3DSurface9* to,IDirect3DSurface9* depth,int scale,float part);
 /** What the last endTape() found, for tests. */
 struct TapeReport {
     int calls,                     ///< Draw calls.
-        things,                    ///< Matrices and sets of corners in them.
+        things,                    ///< Things in their scenes.
         moving;                    ///< Those of them that go on moving in play().
+    double usual,                  ///< Milliseconds that it takes to find them, on average.
+        longest;                   ///< The longest time.
 };
 /** The report of the last frame. */
 TapeReport tapeReport();

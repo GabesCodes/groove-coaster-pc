@@ -305,7 +305,7 @@ bool captureDisplay(const char* file){
 void displayTotals(){
     if(!frames)return;
     const auto r=tapeReport();
-    flow::note("Pictures: %d times the size, %s, monitor %d Hz; %d frames, %d pictures, %d missed, %.1f ms each; last frame %d calls, %d of %d things move",
-               scaleNow(),smoothMotion()&&!tooSmooth?"smooth":"60 a second",monitorRate(),frames,pictures,late,cost*1000/double(rate),r.calls,r.moving,r.things);
+    flow::note("Pictures: %d times the size, %s, monitor %d Hz; %d frames, %d pictures, %d missed, %.1f ms each; last frame %d calls, %d of %d things move; found in %.2f ms, %.2f at most",
+               scaleNow(),smoothMotion()&&!tooSmooth?"smooth":"60 a second",monitorRate(),frames,pictures,late,cost*1000/double(rate),r.calls,r.moving,r.things,r.usual,r.longest);
 }
 }

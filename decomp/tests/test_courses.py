@@ -17,7 +17,7 @@ from test_missions import kept, left_out, read  # noqa: E402
 from test_records import catalog  # noqa: E402
 
 DAYS = 20270101, 20270102
-DAY_LEVELS = (2, 3, 3, 4), (5, 6, 6, 7), (8, 9, 10, 11), (12, 12, 13, 14)
+DAY_LEVELS = (0, (2, 3, 3, 4)), (1, (4, 5, 6, 7)), (2, (8, 9, 10, 11)), (2, (12, 12, 13, 14))   # difficulty and levels
 SONGS = (65, 1), (3, 0)                # the course of the test: song and difficulty
 PAGE = "DDDDB"                         # from the menu in the song list to the page of courses
 OWN = PAGE + "LDB"                     # to the first course of the player
@@ -34,11 +34,11 @@ def lot(text):
     return h ^ h >> 16
 
 
-def draw(charts, seed, levels, used):
-    """The songs of a ready-made course."""
+def draw(charts, seed, levels, used, only=None):
+    """The songs of a ready-made course, of any difficulty or only one."""
     out = []
     for level in levels:
-        song, d = min((k for k in charts[max(1, level)] if k[0] not in used), key=lambda k: lot(f"{seed}:{len(out)}:{k[0]}:{k[1]}"))
+        song, d = min((k for k in charts[max(1, level)] if k[0] not in used and only in (None, k[1])), key=lambda k: lot(f"{seed}:{len(out)}:{k[0]}:{k[1]}"))
         out.append((song, d))
         used.add(song)
     return out
@@ -106,10 +106,11 @@ def main():
                 charts[min(max(levels[d], 1), 15)].append((song, d))
     for name, day in zip(("courses-whole", "courses-tomorrow"), DAYS):
         used, want = set(), {}
-        for n, levels in enumerate(DAY_LEVELS, 1):
-            want[n] = draw(charts, f"day:{day}:{n}", levels, used)
+        for n, (difficulty, levels) in enumerate(DAY_LEVELS, 1):
+            want[n] = draw(charts, f"day:{day}:{n}", levels, used, difficulty)
         got = {int(n): pairs(p) for n, p in re.findall(rf"Courses: day {day}, (\d): (.*)", logs[name])}
         expect(got == want and sum(map(len, want.values())) == 16 == len(used), f"the four courses of {day}: {got}")
+        expect([{d for _, d in got[n]} for n in (1, 2, 3, 4)] == [{0}, {1}, {2}, {2}], "each has only charts of the difficulty in its name")
     want = {}
     for level in range(1, 16):
         used = set()

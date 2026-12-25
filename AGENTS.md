@@ -107,7 +107,7 @@ py decomp\tools\package.py <name>          # a playable build in build\<name>
 | `test_records.py` | The PC edition's records page shows what the card says, and does not change the card | 40 s |
 | `test_missions.py` | The PC edition's missions count what was played, by the card before and after, and their trophies become the game's own rewards | 60 s |
 | `test_courses.py` | The PC edition's courses have the right songs, follow each other with the right total, and take nothing from the card when they are stopped | 60 s |
-| `test_picture.py` | The PC edition's picture: drawn again it is identical, the pace on monitors from 60 to 240 Hz. Needs `soft9` | 3 min |
+| `test_picture.py`, `--loose` | The PC edition's picture: drawn again it is identical, nothing comes loose with smooth motion, the pace on monitors from 60 to 240 Hz. Needs `soft9` | 3 min |
 | `test_late.py` | The PC edition's timing: a delay that is set makes up for a player who is as late. After `test_whole.py` | 40 s |
 | `test_mapper.py` | That the game understands what `Controls.exe` writes, and its window with simulated controllers. Unplug real Xbox controllers first: their triggers count instead of the simulated ones, and "An own controls" fails | 30 s |
 | `test_append.py`, `test_lamps.py`, `test_profile.py` | Functions that do not match | 1 min each |

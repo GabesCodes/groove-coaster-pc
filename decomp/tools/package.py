@@ -29,7 +29,7 @@ What the PC edition adds
     quick start and more. They are kept in test-profile\\pc.ini.
   - Picture, in the options: "Sharpness" draws tracks and scenery with 2 or 3
     times the pixels. "Smooth motion" shows as many pictures a second as your
-    monitor can, such as 120 or 144. The game and its judging stay at 60 frames a
+    monitor can, such as 120 or 144, while a song is played. The game and its judging stay at 60 frames a
     second. Both are off at first. Measure the timing again after you change them.
   - Timing: screens and speakers at home are later than the cabinet's. "Measure"
     lets you press along with a beat, first by ear, then by eye, and sets both
@@ -46,7 +46,7 @@ What the PC edition adds
     next game. A message in the menus says when one is done (it can be switched
     off in the options). Press the button on "Clear <song>" to go to that song.
   - Courses: several songs in a row with one total and a best result. Four new ones
-    every day, the same for everybody, two for each level, and up to twelve of your
+    every day, the same for everybody (Simple, Normal, Hard and Hard Expert), two for each level, and up to twelve of your
     own with two to eight songs. Start one in the song list of Free Play. Every song
     also counts on your card as always. Clearing all songs of a ready-made course
     earns a trophy the first time. In a course a song cannot be restarted: the menu

@@ -54,7 +54,7 @@ void openPicture(){
         return std::vector<Row>{
             {L"Sharpness",names[scale-1],scale==1?L"720 x 1280 pixels, as in the arcade.":scale==2?L"Drawn at 1440 x 2560 pixels.":
                 L"Drawn at 2160 x 3840 pixels. Needs a good graphics card.",{},[scale](int to){set("picture.scale",(scale+to+2)%3+1);tryAgain();}},
-            {L"Smooth motion",smoothMotion()?L"On":L"Off",rate?L"All "+std::to_wstring(rate)+L" pictures a second of your monitor.":L"All pictures of your monitor.",
+            {L"Smooth motion",smoothMotion()?L"On":L"Off",rate?L"In songs, all "+std::to_wstring(rate)+L" pictures a second of your monitor.":L"In songs, all pictures of your monitor.",
                 motion,[motion](int){motion();}},
             {L"Full screen",full()?L"On":L"Off",L"The same as F11. The game remembers it.",turn,[turn](int){turn();}},
             {L"Back",L"",L"The game itself always runs at 60 frames a second.",[]{closePage();},{}}};

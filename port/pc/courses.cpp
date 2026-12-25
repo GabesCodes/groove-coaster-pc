@@ -83,8 +83,9 @@ int levelOf(const Entry& e){return std::clamp(Avatars()->Song(e.song)->level[e.d
  * @param seed          Another text gives other songs.
  * @param levels        The levels in order.
  * @param[in,out] used  Songs that must not come. The new ones are added.
+ * @param difficulty    0 to 2 for charts of this difficulty only, -1 for any.
  */
-std::vector<Entry> drawSongs(const std::string& seed,const std::vector<int>& levels,std::vector<int>& used){
+std::vector<Entry> drawSongs(const std::string& seed,const std::vector<int>& levels,std::vector<int>& used,int difficulty=-1){
     static std::vector<Entry> charts[kLevels+1];                       // by level
     static bool sorted=false;
     if(!std::exchange(sorted,true))for(int id=0;id<=Avatars()->lastSong;++id)
@@ -94,7 +95,7 @@ std::vector<Entry> drawSongs(const std::string& seed,const std::vector<int>& lev
         const Entry* best=nullptr;
         unsigned lowest=0;
         for(auto& e:charts[std::clamp(level,1,kLevels)]){
-            if(std::find(used.begin(),used.end(),e.song)!=used.end())continue;
+            if((difficulty>=0&&e.difficulty!=difficulty)||std::find(used.begin(),used.end(),e.song)!=used.end())continue;
             const unsigned h=lot(seed+":"+std::to_string(out.size())+":"+std::to_string(e.song)+":"+std::to_string(e.difficulty));
             if(!best||h<lowest){best=&e;lowest=h;}
         }
@@ -116,12 +117,13 @@ const std::vector<Course>& dayCourses(){
     if(made==day)return all;
     made=day;
     all.clear();
-    const std::pair<const wchar_t*,std::vector<int>> kinds[kStrengths]={
-        {L"Easy",{2,3,3,4}},{L"Medium",{5,6,6,7}},{L"Hard",{8,9,10,11}},{L"Expert",{12,12,13,14}}};
+    /** A course of the day: its name, difficulty and levels. */
+    struct Kind {const wchar_t* name;int difficulty;std::vector<int> levels;};
+    const Kind kinds[kStrengths]={{L"Simple",0,{2,3,3,4}},{L"Normal",1,{4,5,6,7}},{L"Hard",2,{8,9,10,11}},{L"Hard Expert",2,{12,12,13,14}}};
     std::vector<int> used;
     for(int i=0;i<kStrengths;++i){
         const auto n=std::to_string(i+1);
-        all.push_back({"day-"+n,std::wstring(L"Today: ")+kinds[i].first,drawSongs("day:"+std::to_string(day)+":"+n,kinds[i].second,used),day});
+        all.push_back({"day-"+n,std::wstring(L"Today: ")+kinds[i].name,drawSongs("day:"+std::to_string(day)+":"+n,kinds[i].levels,used,kinds[i].difficulty),day});
         flow::note("Courses: day %d, %s:%s",day,n.c_str(),charts(all.back()).c_str());
     }
     return all;
@@ -263,12 +265,15 @@ void finish(){
 std::wstring chartName(const Entry& e){return std::wstring(difficultyName(e.difficulty))+L" "+std::to_wstring(levelOf(e));}
 /** Title of a song. */
 std::wstring titleOf(const Entry& e){return gameText(Avatars()->Song(e.song)->title);}
-/** "4 songs, level 5 to 7". */
+/** "4 songs,  Normal + Hard,  level 5 to 7". */
 std::wstring summary(const Course& c){
     if(c.songs.empty())return L"No songs yet";
     int low=99,high=0;
-    for(auto& e:c.songs){low=std::min(low,levelOf(e));high=std::max(high,levelOf(e));}
-    return std::to_wstring(c.songs.size())+(c.songs.size()==1?L" song":L" songs")+L",  level "+std::to_wstring(low)+(low<high?L" – "+std::to_wstring(high):L"");
+    bool with[4]{};
+    for(auto& e:c.songs){low=std::min(low,levelOf(e));high=std::max(high,levelOf(e));with[e.difficulty]=true;}
+    std::wstring names;
+    for(int d=0;d<4;++d)if(with[d])names+=(names.empty()?L"":L" + ")+std::wstring(difficultyName(d));
+    return std::to_wstring(c.songs.size())+(c.songs.size()==1?L" song":L" songs")+L",  "+names+L",  level "+std::to_wstring(low)+(low<high?L" – "+std::to_wstring(high):L"");
 }
 /** A line that can be pressed. */
 void button(Sheet& s,float y,const std::wstring& name,bool on,bool possible=true){

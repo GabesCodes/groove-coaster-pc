@@ -5,11 +5,18 @@
 #include "tape.hpp"
 #include "../../decomp/src/avatar.h"
 #include "../../decomp/src/draw.h"
+/** Opens the private fields of the game's classes to this file: it reads the time of the song. */
+#define private public
+#include "../../decomp/src/tune.h"
+#undef private
 #include "display.hpp"
 #include "store.hpp"
+#include <array>
 #include <cstdint>
 #include <cstring>
+#include <tuple>
 #include <unordered_map>
+#include <utility>
 #include <wrl/client.h>
 using Microsoft::WRL::ComPtr;
 
@@ -54,12 +61,35 @@ struct Look {
     ComPtr<IDirect3DSurface9> target; ///< The target. None for the screen.
     bool deep=false;               ///< There is a depth buffer.
 };
-/** Something that has a place: a matrix, or the corners of a shape. */
+/** A matrix in double precision, for vectors on its left as Direct3D has it: x, y and z of the place are 12 to 14. */
+using Matrix4=std::array<double,16>;
+/** What a camera sees: view times projection, and how that goes on. */
+struct Camera {
+    D3DMATRIX view,                ///< From the world to the camera.
+        projection;                ///< From there to the screen.
+    Matrix4 back;                  ///< From the screen to the world.
+    Matrix4 by{};                  ///< What #view changed by since the last frame.
+    bool known=false,              ///< #by is known.
+        moving=false;              ///< It changed in the last two frames in nearly the same way, so it will go on.
+};
+/** A thing in the scene of a camera. */
 struct Thing {
-    std::uint64_t kind=0;          ///< Things of the same kind can be the same one in two frames.
-    std::vector<float> at,         ///< Its numbers in this frame.
-        by;                        ///< What they changed by since the last frame. Empty for a new one.
-    bool moving=false;             ///< It changed in the last two frames in nearly the same way, so it will go on.
+    std::uint64_t kind=0,          ///< Things of the same kind can be the same one in two frames.
+        looks=0;                   ///< Its corners. Tells apart two that are at the same place.
+    Matrix4 at{},                  ///< Its place in the world, which has nothing to do with the camera.
+        by{};                      ///< What that changed by since the last frame.
+    bool known=false,              ///< #by is known: it was found in the frame before without a doubt.
+        moving=false,              ///< Its place changed in the last two frames in nearly the same way.
+        turning=false,             ///< The same for its direction and size.
+        faces=false,               ///< It is a flat picture that always looks at the camera.
+        still=false,               ///< It has kept its place.
+        rides=false;               ///< It goes along the track with the player. This counts more than #moving.
+};
+/** A matrix in the registers of a shader, or in a list of copies, that takes a thing to the screen. */
+struct Placed {
+    UINT where;                    ///< The register, or the number of the copy.
+    int thing;                     ///< Place in Frame::things.
+    bool turned;                   ///< Rows and columns are swapped.
 };
 /** A call that was noted. */
 struct Call {
@@ -77,30 +107,34 @@ struct Call {
     DWORD flags=0,                 ///< #CLEAR: what is cleared.
         color=0;                   ///< The color.
     float z=1;                     ///< The depth.
-    std::vector<std::pair<UINT,int>> matrices; ///< Registers that hold a matrix, and its place in Frame::things.
-    int space=-1,                  ///< Place of world, view and projection in Frame::things, or -1.
-        shape=-1,                  ///< Place of the corners in #data, or -1.
-        firstCopy=-1;              ///< Place of the first of the #copies, or -1.
-    int axes=0;                    ///< Numbers of a corner that are its place: x, y, and perhaps z.
+    int camera=-1,                 ///< Place in Frame::cameras. -1 for everything flat, such as menus and texts.
+        thing=-1;                  ///< Place in Frame::things of what is drawn without a shader, or -1.
+    std::vector<Placed> matrices,  ///< Things in the registers.
+        copied;                    ///< Things in #copies.
+    std::vector<UINT> riders;      ///< Corners in #data that are at the player: ends of the track and of long notes.
 };
 /** A frame that was noted. */
 struct Frame {
     std::vector<Call> calls;       ///< The calls in order.
-    std::vector<Thing> things;     ///< What has a place in them.
+    std::vector<Camera> cameras;   ///< The cameras in them, by the time of their first use.
+    std::vector<Thing> things;     ///< What has a place in their scenes.
+    bool song=false;               ///< A song is played, and the next two count.
+    Vec3 player{};                 ///< Where the player is on the track.
+    float time=0;                  ///< Time in the song in milliseconds.
     /** Forgets it. */
-    void clear(){calls.clear();things.clear();}
+    void clear(){song=false;calls.clear();cameras.clear();things.clear();}
 };
 Frame writing,                     ///< The frame that is being drawn.
     now,                           ///< The last complete one.
     before;                        ///< The one before it.
 bool on=false;                     ///< Calls are noted.
-unsigned matrixAt=0;               ///< Register where the last matrix was written, plus 1. 0 for none.
 std::vector<UINT> matrixRegisters; ///< Where matrices were written since the last draw call.
 ComPtr<IDirect3DSurface9> screen;  ///< The game's own back buffer.
 ComPtr<IDirect3DVertexBuffer9> copyRoom; ///< Room for the copies of a mesh, for play().
 UINT copyAt=0;                     ///< Where it is free.
 constexpr UINT kCopyRoom=1<<20;    ///< Its size in bytes.
 TapeReport report{};               ///< See tapeReport().
+double longest=0;                  ///< See TapeReport::longest.
 
 /** How many corners a call uses. */
 UINT cornersOf(D3DPRIMITIVETYPE type,UINT shapes){
@@ -148,39 +182,141 @@ void place(IDirect3DDevice9* d,Look& l){
     d->GetDepthStencilSurface(&depth);
     l.deep=depth!=nullptr;
 }
+/** First `a`, then `b`. */
+Matrix4 product(const Matrix4& a,const Matrix4& b){
+    Matrix4 m{};
+    for(int y=0;y<4;++y)for(int x=0;x<4;++x)for(int i=0;i<4;++i)m[y*4+x]+=a[y*4+i]*b[i*4+x];
+    return m;
+}
+/** The same numbers in double precision, also with rows and columns swapped. */
+Matrix4 precise(const float* from,bool turned=false){
+    Matrix4 m;
+    for(int y=0;y<4;++y)for(int x=0;x<4;++x)m[y*4+x]=turned?from[x*4+y]:from[y*4+x];
+    return m;
+}
+/** Undoes a matrix. False if it cannot be undone. */
+bool undo(Matrix4 m,Matrix4& out){
+    out={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+    for(int c=0;c<4;++c){
+        int best=c;
+        for(int y=c+1;y<4;++y)if(std::abs(m[y*4+c])>std::abs(m[best*4+c]))best=y;
+        const double top=m[best*4+c];
+        if(std::abs(top)<1e-12)return false;
+        for(int x=0;x<4;++x){std::swap(m[c*4+x],m[best*4+x]);std::swap(out[c*4+x],out[best*4+x]);}
+        for(int x=0;x<4;++x){m[c*4+x]/=top;out[c*4+x]/=top;}
+        for(int y=0;y<4;++y)if(y!=c){
+            const double f=m[y*4+c];
+            for(int x=0;x<4;++x){m[y*4+x]-=f*m[c*4+x];out[y*4+x]-=f*out[c*4+x];}
+        }
+    }
+    return true;
+}
+/** The camera of a call, new or known. -1 when its picture is flat: only a projection with a depth makes a scene. */
+int cameraOf(const Look& l){
+    if(std::abs(l.projection._34)<1e-6f)return -1;
+    for(size_t i=writing.cameras.size();i-->0;)
+        if(!memcmp(&writing.cameras[i].view,&l.view,64)&&!memcmp(&writing.cameras[i].projection,&l.projection,64))return int(i);
+    Camera c;
+    c.view=l.view;c.projection=l.projection;
+    if(!undo(product(precise(&l.view._11),precise(&l.projection._11)),c.back))return -1;
+    writing.cameras.push_back(c);
+    return int(writing.cameras.size())-1;
+}
 /** Adds a thing to the frame that is being written. */
-int thing(std::uint64_t kind,const float* from,size_t count){
-    writing.things.push_back({kind,{from,from+count},{},false});
+int thing(std::uint64_t kind,std::uint64_t looks,const Matrix4& at){
+    Thing t;
+    t.kind=kind;t.looks=looks;t.at=at;
+    writing.things.push_back(t);
     return int(writing.things.size())-1;
 }
 /**
- * Finds everything in a draw call that has a place.
- * @param c      The call.
- * @param track  A piece of the track. Its number of corners changes all the time and says nothing about which one it is.
+ * Finds the place in the world of something that a matrix takes straight to the screen.
+ * @param from      The matrix.
+ * @param camera    The camera that is part of it.
+ * @param kind      Its kind.
+ * @param[out] out  The thing.
+ * @return False when the matrix is something else: without the camera there has to be a plain place in the world.
  */
-void findThings(Call& c,bool track=false){
+bool findPlace(const float* from,const Camera& camera,std::uint64_t kind,Placed& out){
+    for(const bool turned:{true,false}){
+        const auto at=product(precise(from,turned),camera.back);
+        const double size=1+std::abs(at[12])+std::abs(at[13])+std::abs(at[14]);
+        if(std::abs(at[3])+std::abs(at[7])+std::abs(at[11])<1e-3&&std::abs(at[15]-1)<1e-3*size){
+            out.thing=thing(kind,0,at);
+            out.turned=turned;
+            return true;
+        }
+    }
+    return false;
+}
+/** The song that is drawn now, or NULL. */
+CTuneGameManager* song(){auto* t=Tune();return t&&t->Step()==STEP_PLAY&&t->stage?t:nullptr;}
+/** Finds the corners of a call that are at the player. A band has two for each point, on both sides of it or one on it. */
+void findRiders(Call& c){
+    auto* t=song();
+    if(!t||c.stride<12||(c.type!=D3DPT_LINELIST&&c.type!=D3DPT_LINESTRIP&&c.type!=D3DPT_TRIANGLESTRIP))return;
+    const auto& me=t->Here();
+    const auto corner=[&](size_t i){std::array<float,3> v;memcpy(v.data(),&c.data[i*c.stride],12);return v;};
+    const auto near_=[&](float x,float y,float z){return std::hypot(x-me.x,y-me.y,z-me.z)<.04f;}; // more than a millisecond of way
+    const size_t many=c.data.size()/c.stride;
+    const bool band=c.type==D3DPT_TRIANGLESTRIP;
+    if(band&&many>=6&&many%6==0&&corner(0)==corner(1)&&corner(4)==corner(5)){ // CTuneGameManager::DrawBand(): from twice, its side, to
+        for(size_t i=0;i<many;i+=6)if(const auto v=corner(i);near_(v[0],v[1],v[2]))for(size_t k=0;k<3;++k)c.riders.push_back(UINT(i+k));
+        return;
+    }
+    size_t other=1;                    // from one side of the band to the other: a single piece may lie either way
+    if(band&&many==4){
+        const auto a=corner(0),b=corner(1),c_=corner(2);
+        const auto& last=t->Before();
+        const double x=me.x-last.x,y=me.y-last.y,z=me.z-last.z;
+        const auto along=[&](const auto& w){
+            const double dx=w[0]-a[0],dy=w[1]-a[1],dz=w[2]-a[2];
+            return std::abs(dx*x+dy*y+dz*z)/std::max(1e-9,std::hypot(dx,dy,dz));
+        };
+        if(along(b)>along(c_))other=2;
+    }
+    for(size_t i=0;i<many;++i){
+        const auto v=corner(i);
+        bool here=near_(v[0],v[1],v[2]);
+        if(!here&&band&&(i^other)<many){
+            const auto w=corner(i^other);
+            here=near_(w[0],w[1],w[2])||near_((v[0]+w[0])/2,(v[1]+w[1])/2,(v[2]+w[2])/2);
+        }
+        if(here)c.riders.push_back(UINT(i));
+    }
+}
+/** Finds everything in a draw call that has a place in a scene. */
+void findThings(Call& c){
     const auto& l=c.look;
+    const auto matrices=std::exchange(matrixRegisters,{});
+    c.camera=cameraOf(l);
+    if(c.camera<0)return;
+    const auto& camera=writing.cameras[size_t(c.camera)];
     std::uint64_t kind=mixed(mixed(mixed(14695981039346656037ull,c.what*16+c.type),l.vertexShader.Get()),l.textures[0].Get());
-    kind=mixed(mixed(mixed(kind,track?0:c.shapes),c.stride),l.target.Get());
-    if(c.what!=Call::CORNERS)kind=mixed(mixed(mixed(kind,l.streams[0].Get()),l.indices.Get()),c.start);
-    if(l.vertexShader)for(UINT r:matrixRegisters){
-        if(r+4<=kConstants)c.matrices.push_back({r,thing(mixed(kind,r+1),l.constants[r],16)});
+    kind=mixed(mixed(kind,c.stride),l.target.Get());
+    if(c.what!=Call::CORNERS)kind=mixed(mixed(mixed(mixed(kind,l.streams[0].Get()),l.indices.Get()),c.start),c.shapes);
+    if(l.vertexShader)for(const UINT r:matrices){
+        Placed p{r,-1,false};
+        if(r+4<=kConstants&&findPlace(l.constants[r],camera,mixed(kind,r+1),p))c.matrices.push_back(p);
     }else if((l.format&D3DFVF_POSITION_MASK)!=D3DFVF_XYZRHW){
-        float all[48];
-        memcpy(all,&l.world,64);memcpy(all+16,&l.view,64);memcpy(all+32,&l.projection,64);
-        c.space=thing(mixed(kind,100),all,48);
+        std::uint64_t looks=c.data.size();
+        for(size_t i=0;i+4<=std::min<size_t>(c.data.size(),256);i+=4){unsigned v;memcpy(&v,&c.data[i],4);looks=mixed(looks,v);}
+        c.thing=thing(mixed(kind,100),looks,precise(&l.world._11));
+        auto& t=writing.things.back();                                 // its third axis against that of the camera
+        const double z[]={l.view._13,l.view._23,l.view._33},size=std::hypot(t.at[8],t.at[9],t.at[10]);
+        t.faces=c.what==Call::CORNERS&&size>0&&std::abs(std::abs(t.at[8]*z[0]+t.at[9]*z[1]+t.at[10]*z[2])/size-1)<1e-5;
     }
-    if(c.what==Call::CORNERS&&!c.data.empty()&&(l.format||c.stride==kMovieCorner)){
-        c.axes=(l.format&D3DFVF_POSITION_MASK)==D3DFVF_XYZ?3:2;        // the movies' corners have a layout, x and y
-        const size_t many=c.data.size()/c.stride;
-        std::vector<float> at(many*c.axes);
-        for(size_t i=0;i<many;++i)memcpy(&at[i*c.axes],&c.data[i*c.stride],size_t(c.axes)*4);
-        c.shape=thing(mixed(kind,101),at.data(),at.size());
+    for(size_t i=0;(i+1)*sizeof(ModelInstance)<=c.copies.size();++i){
+        Placed p{UINT(i),-1,false};
+        float at[16];
+        memcpy(at,&c.copies[i*sizeof(ModelInstance)],64);
+        if(findPlace(at,camera,mixed(mixed(mixed(0,l.streams[0].Get()),l.indices.Get()),c.type),p))c.copied.push_back(p);
     }
-    for(size_t i=0;i*sizeof(ModelInstance)<c.copies.size();++i){
-        const int n=thing(mixed(mixed(mixed(0,l.streams[0].Get()),l.indices.Get()),c.type),
-                          reinterpret_cast<const float*>(&c.copies[i*sizeof(ModelInstance)]),16);
-        if(!i)c.firstCopy=n;
+    if(!c.data.empty()&&(c.thing>=0||c.matrices.size()==1)){            // corners that are places in the world themselves
+        const auto& at=writing.things[size_t(c.thing>=0?c.thing:c.matrices[0].thing)].at;
+        double off=0;
+        for(int i=0;i<16;++i)off+=std::abs(at[i]-(i%5==0));
+        if(off<.01)findRiders(c);
     }
 }
 /** Copies a part of a buffer that the game writes anew in every frame. */
@@ -213,10 +349,8 @@ void note(IDirect3DDevice9* d,Call&& c){
         l.streams[0].Reset();
         c.what=Call::CORNERS;
         c.start=0;
-        // It is made anew around the player in each frame, so only its matrix moves.
-        const auto kept=std::move(c.data);
-        findThings(c,true);
-        c.data=kept;
+        // Its corners stay where they are in the world, and only the camera moves.
+        findThings(c);
     }else{
         if(c.what!=Call::CORNERS&&changes(l.streams[1].Get())&&(l.often[0]&D3DSTREAMSOURCE_INDEXEDDATA)){
             c.copies=copyOf(l.streams[1].Get(),l.offsets[1],(l.often[0]&0x3fffffff)*l.strides[1]);
@@ -225,56 +359,214 @@ void note(IDirect3DDevice9* d,Call&& c){
         if(c.what!=Call::CORNERS)c.stride=l.strides[0];
         findThings(c);
     }
-    matrixRegisters.clear();
     writing.calls.push_back(std::move(c));
 }
-/** How far two sets of numbers are apart, by at most 48 of them. The second is moved on by `by`. */
-float apart(const std::vector<float>& a,const std::vector<float>& b,const std::vector<float>& by){
-    const size_t step=std::max<size_t>(1,a.size()/48);
-    float sum=0;
-    for(size_t i=0;i<a.size();i+=step)sum+=std::abs(a[i]-b[i]-(by.empty()?0:by[i]));
-    return sum;
+/** How far the places of two things are apart. */
+double apart(const Matrix4& a,const Matrix4& b){return std::hypot(a[12]-b[12],a[13]-b[13],a[14]-b[14]);}
+/** How well two things of a kind fit: the place counts, the rest only decides between two at the same place. */
+double misfit(const Thing& a,const Thing& b){
+    double rest=a.looks==b.looks?0:1e-3;
+    for(int i=0;i<11;++i)rest+=std::abs(a.at[i]-b.at[i])*1e-3;
+    return apart(a.at,b.at)+rest;
 }
 /**
- * Finds each thing of this frame in the one before, and out of that how it moves.
+ * Notes that a thing of this frame is one of the frame before.
  *
- * Things that look alike are told apart by where they should be now. One only counts as moving when it has done the same
- * for two frames in a row, or nearly. So a new picture, a jump, or a cut of the camera is never drawn half way.
+ * It only counts as moving when it has done the same for two frames in a row, or nearly. So a new picture, a jump, or a
+ * sharp bend is never drawn half way.
+ */
+void same(Thing& t,const Thing& old){
+    static const double most=setting("picture.most",25)/100.;
+    double way=0,change=0,turn=0,turned=0;
+    bool grows=false;                  // what pulses with the beat turns back at any moment, so only plain turns go on
+    for(int y=0;y<12;y+=4){
+        const double a=std::hypot(t.at[y],t.at[y+1],t.at[y+2]),b=std::hypot(old.at[y],old.at[y+1],old.at[y+2]);
+        grows|=std::abs(a-b)>1e-3*std::max(a,b);
+    }
+    for(int i=0;i<16;++i){
+        t.by[i]=t.at[i]-old.at[i];
+        const double other=t.by[i]-(old.known?old.by[i]:0);
+        if(i<12){turn+=t.by[i]*t.by[i];turned+=other*other;}
+        else{way+=t.by[i]*t.by[i];change+=other*other;}
+    }
+    t.known=true;
+    t.moving=old.known&&way>0&&change<=most*most*way;
+    t.turning=old.known&&turn>0&&turned<=most*most*turn&&!grows;
+    // The pieces of a model that turns also change their places. Both go on, or neither, or the pieces come apart.
+    if(!t.faces&&way>1e-6&&turn>1e-9&&t.moving!=t.turning)t.moving=t.turning=false;
+}
+/**
+ * Finds the pieces of scenery that move as one, such as the tiles of a floor that slides past. All of them get the same
+ * way, or the floor would come apart where one piece is known and the next is not.
+ * @param[in,out] these  Things of this frame, all of a kind. Those that were found become -1.
+ * @param[in,out] those  The same for the frame before.
+ */
+void together(std::vector<int>& these,std::vector<int>& those){
+    if(these.size()<3||those.size()<3||these.size()>600||those.size()>600)return;
+    using Way=std::array<double,3>;
+    /** The thing of the frame before from which one has come, if it went this way. */
+    const auto from=[&](int a,const Way& w)->int*{
+        const auto& at=now.things[size_t(a)].at;
+        const double x=at[12]-w[0],y=at[13]-w[1],z=at[14]-w[2],near_=2e-6*(std::abs(x)+std::abs(y)+std::abs(z))+2e-4;
+        for(int& b:those)if(b>=0){
+            const auto& o=before.things[size_t(b)].at;
+            if(std::abs(o[12]-x)<near_&&std::abs(o[13]-y)<near_&&std::abs(o[14]-z)<near_)return &b;
+        }
+        return nullptr;
+    };
+    // Each way that a piece from the middle could have come is tried with some others. The shortest that fits is it.
+    const auto& first=now.things[size_t(these[these.size()/2])].at;
+    std::vector<std::pair<double,Way>> ways;
+    for(const int b:those){
+        const auto& o=before.things[size_t(b)].at;
+        const Way w{first[12]-o[12],first[13]-o[13],first[14]-o[14]};
+        if(const double d=std::hypot(w[0],w[1],w[2]);d<5)ways.push_back({d,w});
+    }
+    std::sort(ways.begin(),ways.end());
+    if(ways.size()>30)ways.resize(30);
+    for(auto& [d,w]:ways){
+        size_t tried=0,good=0;
+        for(size_t i=0;i<these.size();i+=std::max<size_t>(1,these.size()/12)){++tried;good+=from(these[i],w)!=nullptr;}
+        if(good*4<tried*3)continue;
+        const Thing* sample=nullptr;
+        for(int& a:these)if(int* b=from(a,w)){
+            auto& t=now.things[size_t(a)];
+            same(t,before.things[size_t(*b)]);
+            if(t.moving)sample=&t;
+            a=-1;
+        }
+        // One that has just gone from one end of the floor to the other.
+        for(int& a:these)if(a>=0&&sample){
+            auto& t=now.things[size_t(a)];
+            for(size_t i=12;i<15;++i)t.by[i]=w[i-12];
+            t.known=t.moving=true;
+            a=-1;
+        }
+        for(int& b:those)b=-1;
+        return;
+    }
+}
+/**
+ * Looks at the ways that were found once more. A model has parts of several kinds, such as a body and its outline. If one
+ * of them goes on and another was in doubt, but fits exactly to the same way, it goes on too.
+ */
+void joinParts(){
+    std::vector<const Thing*> ways;
+    for(auto& t:now.things){
+        if(!t.moving||t.faces||t.rides||ways.size()>=40)continue;
+        if(std::none_of(ways.begin(),ways.end(),[&](auto* w){return std::hypot(w->by[12]-t.by[12],w->by[13]-t.by[13],w->by[14]-t.by[14])<1e-3;}))ways.push_back(&t);
+    }
+    if(ways.empty())return;
+    std::unordered_map<std::uint64_t,std::vector<const Thing*>> old;
+    for(auto& t:before.things)old[t.kind].push_back(&t);
+    for(auto& t:now.things){
+        if(t.still||t.moving||t.faces||t.rides)continue;
+        const auto those=old.find(t.kind);
+        if(those==old.end())continue;
+        const double near_=2e-6*(std::abs(t.at[12])+std::abs(t.at[13])+std::abs(t.at[14]))+5e-4;
+        const Thing* from=nullptr;
+        for(auto* w:ways)for(auto* o:those->second)if(!from&&std::abs(t.at[12]-o->at[12]-w->by[12])<near_&&std::abs(t.at[13]-o->at[13]-w->by[13])<near_&&
+            std::abs(t.at[14]-o->at[14]-w->by[14])<near_)from=o;
+        if(!from)continue;
+        same(t,*from);
+        double turn=0;
+        for(int i=0;i<12;++i)turn+=t.by[i]*t.by[i];
+        t.moving=turn<1e-9||t.turning;
+    }
+}
+/**
+ * Finds the things of this frame in the one before.
+ *
+ * Notes in a row look alike, and each is where the next one was a moment ago. So nothing is concluded from how things
+ * have moved until now, or one mistake would confirm itself in every frame. What has not moved in the world is found
+ * first: nearly everything. For the rest the nearest one is taken, if no other could be meant as well. What stays unknown
+ * keeps its place in the world, which is the right one within a sixtieth of a second.
  */
 void follow(){
-    std::unordered_map<std::uint64_t,std::vector<int>> old;
-    for(size_t i=0;i<before.things.size();++i)old[before.things[i].kind].push_back(int(i));
-    std::unordered_map<std::uint64_t,int> turn;
-    std::vector<bool> taken(before.things.size());
-    report={int(now.calls.size()),int(now.things.size()),0};
-    for(auto& t:now.things){
-        const auto at=old.find(t.kind);
-        const int number=turn[t.kind]++;
-        if(at==old.end())continue;
-        const auto& list=at->second;
-        int best=-1;
-        float least=0;
-        for(int i=std::max(0,number-12);i<std::min(int(list.size()),number+13);++i){
-            const auto& other=before.things[size_t(list[size_t(i)])];
-            if(taken[size_t(list[size_t(i)])]||other.at.size()!=t.at.size())continue;
-            const float d=apart(t.at,other.at,other.by);
-            if(best<0||d<least){best=list[size_t(i)];least=d;}
+    report={int(now.calls.size()),int(now.things.size()),0,0,0};
+    for(size_t i=0;i<now.cameras.size()&&now.cameras.size()==before.cameras.size();++i){
+        auto& c=now.cameras[i];
+        const auto& old=before.cameras[i];
+        double way=0,change=0;
+        for(int k=0;k<16;++k){
+            c.by[k]=double((&c.view._11)[k])-double((&old.view._11)[k]);
+            const double other=c.by[k]-(old.known?old.by[k]:0);
+            way+=c.by[k]*c.by[k];
+            change+=other*other;
         }
-        if(best<0)continue;
-        taken[size_t(best)]=true;
-        const auto& other=before.things[size_t(best)];
-        t.by.resize(t.at.size());
-        float way=0,turned=0;
-        for(size_t i=0;i<t.at.size();++i){
-            t.by[i]=t.at[i]-other.at[i];
-            way+=t.by[i]*t.by[i];
-            const float change=t.by[i]-(other.by.empty()?0:other.by[i]);
-            turned+=change*change;
-        }
-        static const float most=float(setting("picture.most",25))/100;
-        t.moving=!other.by.empty()&&way>0&&turned<=most*most*way;
-        report.moving+=t.moving;
+        c.known=true;
+        static const double most=setting("picture.most",25)/100.;
+        c.moving=old.known&&way>0&&change<=most*most*way;
+        report.moving+=c.moving;
     }
+    std::unordered_map<std::uint64_t,std::pair<std::vector<int>,std::vector<int>>> kinds; // by kind: those of now, and those before
+    for(size_t i=0;i<now.things.size();++i)kinds[now.things[i].kind].first.push_back(int(i));
+    for(size_t i=0;i<before.things.size();++i)if(const auto at=kinds.find(before.things[i].kind);at!=kinds.end())at->second.second.push_back(int(i));
+    for(auto& [kind,both]:kinds){
+        auto& [these,those]=both;
+        const auto of=[](std::vector<Thing>& all,int i)->Thing&{return all[size_t(i)];};
+        for(int& a:these){                                             // what has kept its place
+            auto& t=of(now.things,a);
+            const double near_=1e-4*(1+std::abs(t.at[12])+std::abs(t.at[13])+std::abs(t.at[14]));
+            int* best=nullptr;
+            double least=0;
+            for(int& b:those)if(b>=0&&apart(t.at,of(before.things,b).at)<=near_)
+                if(const double d=misfit(t,of(before.things,b));!best||d<least){best=&b;least=d;}
+            if(best){same(t,of(before.things,*best));t.moving=false;t.still=true;a=*best=-1;}
+        }
+        if(now.song&&before.song)for(int& a:these)if(a>=0){             // what has gone the player's way
+            auto& t=of(now.things,a);
+            const auto& me=now.player;
+            const auto& me_=before.player;
+            t.rides=std::hypot(t.at[12]-me.x,t.at[13]-me.y,t.at[14]-me.z)<.04;
+            auto from=t.at;
+            from[12]-=me.x-me_.x;from[13]-=me.y-me_.y;from[14]-=me.z-me_.z;
+            for(int& b:those)if(b>=0&&apart(from,of(before.things,b).at)<1e-3){
+                same(t,of(before.things,b));
+                t.rides=true;
+                a=b=-1;
+                break;
+            }
+        }
+        std::erase(these,-1);
+        std::erase(those,-1);
+        together(these,those);
+        std::erase(these,-1);
+        std::erase(those,-1);
+        if(these.size()>50||those.size()>50)continue;                  // a cloud of sparks: nobody could tell them apart
+        std::vector<std::tuple<double,int,int>> pairs;
+        for(int a:these)for(int b:those)pairs.push_back({misfit(of(now.things,a),of(before.things,b)),a,b});
+        std::sort(pairs.begin(),pairs.end());
+        std::vector<bool> takenNow(now.things.size()),takenOld(before.things.size());
+        for(size_t i=0;i<pairs.size();++i){
+            const auto [d,a,b]=pairs[i];
+            if(takenNow[size_t(a)]||takenOld[size_t(b)])continue;
+            // Another one that is nearly as near, somewhere else, makes it doubtful.
+            bool sure=true;
+            for(size_t k=0;k<pairs.size()&&sure;++k){
+                const auto [e,x,y]=pairs[k];
+                if(e*.4>d)break;
+                if(x==a&&y!=b&&!takenOld[size_t(y)])sure=apart(of(before.things,y).at,of(before.things,b).at)<d*.2;
+                if(y==b&&x!=a&&!takenNow[size_t(x)])sure=sure&&apart(of(now.things,x).at,of(now.things,a).at)<d*.2;
+            }
+            takenNow[size_t(a)]=takenOld[size_t(b)]=true;
+            if(sure)same(of(now.things,a),of(before.things,b));
+        }
+        // What trembles around the player, such as the word MISS: nearer to where it would be if it went with him.
+        if(now.song&&before.song)for(int a:these){
+            auto& t=of(now.things,a);
+            const auto& me=now.player;
+            const auto& me_=before.player;
+            if(t.rides||std::hypot(t.at[12]-me.x,t.at[13]-me.y,t.at[14]-me.z)>3)continue;
+            auto from=t.at;
+            from[12]-=me.x-me_.x;from[13]-=me.y-me_.y;from[14]-=me.z-me_.z;
+            double along=1e9,still=1e9;
+            for(int b:those){along=std::min(along,apart(from,of(before.things,b).at));still=std::min(still,apart(t.at,of(before.things,b).at));}
+            t.rides=along<still;
+        }
+    }
+    joinParts();
+    for(auto& t:now.things)report.moving+=t.moving||t.turning||t.rides;
 }
 
 /** The device that the game draws with: passes everything on and notes what is drawn. */
@@ -611,11 +903,96 @@ public:
         first=false;
     }
 };
-/** Moves numbers on, if their thing is moving. */
-void moveOn(float* numbers,int which,size_t from,size_t count,float part){
-    if(which<0||part==0)return;
-    const auto& t=now.things[size_t(which)];
-    if(t.moving)for(size_t i=0;i<count;++i)numbers[i]+=t.by[from+i]*part;
+/** The picture that is being drawn: what the song has moved on to. */
+struct Later {
+    std::array<double,3> way{};    ///< How far the player gets on the track.
+    bool known=false;              ///< #view and #projection are the song's.
+    Matrix4 before,                ///< The song's camera in the last frame.
+        view,                      ///< The same later.
+        projection;                ///< To the screen, later.
+    bool sameScreen=false;         ///< The song's projection was the one that was drawn with. Some items mirror it.
+} soon;
+/** The numbers of one of the game's matrices. */
+Matrix4 precise(const Matrix& m){return precise(&m.m[0][0]);}
+/** How far two matrices are apart. */
+double distance(const Matrix4& a,const Matrix4& b){
+    double d=0;
+    for(int i=0;i<16;++i)d+=(a[i]-b[i])*(a[i]-b[i]);
+    return std::sqrt(d);
+}
+/**
+ * Asks the song where camera and player will be. Both only depend on its time, so nobody has to guess.
+ * @param part  Part of a frame.
+ * @return False right before the camera jumps. Then the last frame has to stay until the next one is there.
+ */
+bool askSong(double part){
+    soon={};
+    auto* t=song();
+    const float step=now.time-before.time;
+    if(part==0||!now.song||!before.song||!t||t->time!=now.time||step<=0||step>50)return true;
+    const int from=int(now.time);
+    const double when=from+step*part;
+    const int ms=int(when);
+    const double rest=when-ms;                                         // the game itself counts whole milliseconds
+    const auto a=t->stage->PositionAt(ms),b=t->stage->PositionAt(ms+1);
+    soon.way={a.x+(b.x-a.x)*rest-now.player.x,a.y+(b.y-a.y)*rest-now.player.y,a.z+(b.z-a.z)*rest-now.player.z};
+    /** Camera and projection at a time. */
+    const auto at=[&](int time,Matrix4& view,Matrix4& projection){
+        const auto v=t->stage->ViewAt(time,true);
+        Matrix m;
+        m.View(v);
+        view=precise(m);
+        projection=precise(Projection(v,t->zoom));
+    };
+    Matrix4 view2,projection2,projection1;
+    at(from,soon.before,projection1);
+    at(ms,soon.view,soon.projection);
+    at(ms+1,view2,projection2);
+    double usual=0;
+    for(auto& c:now.cameras)if(distance(precise(&c.view._11),soon.before)<1e-3){
+        soon.known=true;
+        soon.sameScreen=distance(precise(&c.projection._11),projection1)<1e-3;
+        if(c.known){double w=0;for(const double d:c.by)w+=d*d;usual=std::sqrt(w);}
+    }
+    if(distance(view2,soon.before)>.5+4*usual*part)return false;
+    for(int i=0;i<16;++i){
+        soon.view[i]+=(view2[i]-soon.view[i])*rest;
+        soon.projection[i]+=(projection2[i]-soon.projection[i])*rest;
+    }
+    return true;
+}
+/** A camera a part of a frame later. */
+Matrix4 later(const Camera& c,double part){
+    auto m=precise(&c.view._11);
+    if(soon.known&&distance(m,soon.before)<1e-3)return soon.view;
+    if(c.moving)for(int i=0;i<16;++i)m[i]+=c.by[i]*part;
+    return m;
+}
+/** Its projection. */
+Matrix4 projectionLater(const Camera& c){
+    return soon.known&&soon.sameScreen&&distance(precise(&c.view._11),soon.before)<1e-3?soon.projection:precise(&c.projection._11);
+}
+/** A thing's place in the world a part of a frame later. */
+Matrix4 later(const Thing& t,double part,const Camera& c){
+    auto m=t.at;
+    for(int i=0;i<16;++i)if(i<12?t.turning&&!t.faces:t.moving&&!t.rides)m[i]+=t.by[i]*part;
+    if(t.rides)for(size_t i=0;i<3;++i)m[12+i]+=soon.way[i];
+    if(t.faces){                                                       // turned as the camera turns: there and back again
+        const auto from=precise(&c.view._11),to=later(c,part);
+        for(int y=0;y<3;++y){
+            double seen[3]{};
+            for(int x=0;x<3;++x)for(int i=0;i<3;++i)seen[x]+=t.at[y*4+i]*from[i*4+x];
+            for(int x=0;x<3;++x){m[y*4+x]=0;for(int i=0;i<3;++i)m[y*4+x]+=seen[i]*to[x*4+i];}
+        }
+    }
+    return m;
+}
+/** Writes the matrix from a thing to the screen for a later moment, unless nothing moves. */
+void moveOn(float* to,const Placed& p,const Camera& c,double part){
+    const auto& t=now.things[size_t(p.thing)];
+    if(part==0||(!soon.known&&!c.moving&&!t.moving&&!t.turning&&!t.rides))return;
+    const auto m=product(product(later(t,part,c),later(c,part)),projectionLater(c));
+    for(int y=0;y<4;++y)for(int x=0;x<4;++x)to[y*4+x]=float(p.turned?m[x*4+y]:m[y*4+x]);
 }
 }
 
@@ -632,7 +1009,18 @@ void endTape(){
     std::swap(now,writing);
     writing.clear();
     matrixRegisters.clear();
+    if(auto* t=song()){now.song=true;now.player=t->Here();now.time=t->time;}
+    LARGE_INTEGER from,to,rate;
+    QueryPerformanceFrequency(&rate);
+    QueryPerformanceCounter(&from);
     follow();
+    QueryPerformanceCounter(&to);
+    const double ms=double(to.QuadPart-from.QuadPart)*1000/double(rate.QuadPart);
+    static double sum=0;
+    static int many=0;
+    if(!now.things.empty()){sum+=ms;++many;}
+    report.usual=many?sum/many:0;
+    report.longest=longest=std::max(longest,ms);
 }
 void dropTape(){
     writing.clear();now.clear();before.clear();
@@ -652,6 +1040,7 @@ bool play(IDirect3DSurface9* to,IDirect3DSurface9* depth,int scale,float part){
     IDirect3DSurface9* at=nullptr;     // the target now
     DWORD mark=0;                      // for lines, see below
     std::vector<char> data;
+    if(!askSong(part)){part=0;soon={};}
     for(auto& c:now.calls){
         const auto& l=c.look;
         const bool own=l.target!=nullptr;                              // the game draws into a picture of its own
@@ -683,29 +1072,37 @@ bool play(IDirect3DSurface9* to,IDirect3DSurface9* depth,int scale,float part){
         if(l.vertexShader){
             float constants[kConstants][4];
             memcpy(constants,l.constants,sizeof constants);
-            for(auto [r,n]:c.matrices)moveOn(constants[r],n,0,16,part);
+            for(auto& p:c.matrices)moveOn(constants[p.where],p,now.cameras[size_t(c.camera)],part);
             check(d->SetVertexShaderConstantF(0,constants[0],kConstants));
         }
         D3DMATRIX space[3]={l.world,l.view,l.projection};
-        for(size_t i=0;i<3;++i)moveOn(&space[i]._11,c.space,i*16,16,part);
+        if(c.thing>=0&&part!=0){
+            const auto& camera=now.cameras[size_t(c.camera)];
+            const auto world=later(now.things[size_t(c.thing)],part,camera),view_=later(camera,part),screen_=projectionLater(camera);
+            for(int i=0;i<16;++i){(&space[0]._11)[i]=float(world[i]);(&space[1]._11)[i]=float(view_[i]);(&space[2]._11)[i]=float(screen_[i]);}
+        }
         d->SetTransform(D3DTS_WORLD,&space[0]);d->SetTransform(D3DTS_VIEW,&space[1]);d->SetTransform(D3DTS_PROJECTION,&space[2]);
         const bool flat=(l.format&D3DFVF_POSITION_MASK)==D3DFVF_XYZRHW; // corners in pixels of the screen
         if(c.what==Call::CORNERS){
             data=c.data;
-            if(c.shape>=0||(flat&&k>1))for(size_t i=0;i*c.stride<data.size();++i){
+            if(part!=0)for(const UINT i:c.riders){
                 float place[3];
                 memcpy(place,&data[i*c.stride],12);
-                if(c.shape>=0)moveOn(place,c.shape,i*size_t(c.axes),size_t(c.axes),part);
-                if(flat){place[0]*=float(k);place[1]*=float(k);}
+                for(size_t a=0;a<3;++a)place[a]+=float(soon.way[a]);
                 memcpy(&data[i*c.stride],place,12);
+            }
+            if(flat&&k>1)for(size_t i=0;i*c.stride<data.size();++i){
+                float place[2];
+                memcpy(place,&data[i*c.stride],8);
+                place[0]*=float(k);place[1]*=float(k);
+                memcpy(&data[i*c.stride],place,8);
             }
         }else{
             check(d->SetStreamSource(0,l.streams[0].Get(),l.offsets[0],l.strides[0]));
             check(d->SetIndices(l.indices.Get()));
             if(!c.copies.empty()){
                 data=c.copies;
-                for(size_t i=0;i*sizeof(ModelInstance)<data.size();++i)
-                    moveOn(reinterpret_cast<float*>(&data[i*sizeof(ModelInstance)]),c.firstCopy+int(i),0,16,part);
+                for(auto& p:c.copied)moveOn(reinterpret_cast<float*>(&data[p.where*sizeof(ModelInstance)]),p,now.cameras[size_t(c.camera)],part);
                 if(!copyRoom&&FAILED(d->CreateVertexBuffer(kCopyRoom,D3DUSAGE_DYNAMIC|D3DUSAGE_WRITEONLY,0,D3DPOOL_DEFAULT,&copyRoom,nullptr)))return false;
                 if(data.size()>kCopyRoom)continue;
                 void* room=nullptr;

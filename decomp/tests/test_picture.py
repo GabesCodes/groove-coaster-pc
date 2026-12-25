@@ -2,16 +2,19 @@
 
     cmake --build --preset Win32 --target gc471_pc soft9
     python decomp/tests/test_picture.py             # four minutes, all processors
+    python decomp/tests/test_picture.py --loose     # only part 5, one minute
 
 Draws with the software renderer `soft9`, because the pictures have to be compared pixel by pixel.
 
 1. The same: a noted frame that is drawn again at the same size, for the same moment, must be identical to the picture
    that the game itself has drawn. In menus and in a song.
 2. Smooth motion: a frame that is moved on by a whole frame is compared with the next one of the game. It has to be
-   nearer to that than the old picture is, on average and in most cases.
+   nearer to that than the old picture is, on average and in most cases. In songs, because nothing else moves on.
 3. Larger: brought back to the game's size it has to show the same as the game's picture, apart from edges.
 4. The pace: 100 seconds with monitors from 60 to 240 Hz. Each picture of the monitor gets its own, and the game's
    frames are never late.
+5. Nothing loose: a picture that is moved on may only show what one of the game's two frames has there, or close by. A
+   note beside the track, or a bar missing in the song list, is seen, although it is only a few pixels of the picture.
 
 That songs are judged the same meanwhile: `test_whole.py --arcade` runs without a display, so that is checked by hand, see
 `AGENTS.md`.
@@ -50,6 +53,59 @@ def run(name, frames, every, *options):
     return folder / "pictures"
 
 
+def spread(picture, choose):
+    """The brightest or darkest value within 8 pixels of each."""
+    for axis in (0, 1):
+        for way in (1, 2, 4, 1):
+            picture = choose(choose(picture, np.roll(picture, way, axis)), np.roll(picture, -way, axis))
+    return picture
+
+
+def loose(path):
+    """How many pixels of a picture that was moved on are in neither of the game's frames around it."""
+    told, now, later = (pixels(path.with_name(path.name[:6] + s + ".bmp")).astype(np.int16) for s in ("", "-game", "-next"))
+    high, low = spread(np.maximum(now, later), np.maximum), spread(np.minimum(now, later), np.minimum)
+    return int(((told > high + 40) | (told < low - 40)).any(2).sum())
+
+
+def nothing_loose(expect):
+    """Part 5: two songs with many notes that look alike, and the song list while it scrolls."""
+    card = HERE / "card"
+    card.mkdir()
+    env = dict(game_data(), LOCALAPPDATA=str(card))
+    subprocess.run([str(HERE / "exe/gc471_pc.exe"), "--headless", "--fast", "--free", "0", "--profile", str(card), "--frames", "8000"], env=env, cwd=card)
+    jobs = {"song-847": (6200, 43, "847:1", 100), "song-889": (6200, 43, "889:2", 100), "list": (4800, 5, None, 100), "control": (6200, 43, "847:1", 500)}
+
+    def play(name):
+        """One run. Returns the loose pixels of each picture of the song, or of the list."""
+        frames, every, song, part = jobs[name]
+        folder = HERE / name
+        folder.mkdir()
+        shutil.copyfile(card / "arcade.sav", folder / "arcade.sav")
+        settings = ["picture.smooth=1", "picture.compare=1", f"picture.phase={part}"] + (["courses.always=1", f"course.own-1={song} {song} |x"] if song else [])
+        (folder / "pc.ini").write_text("\n".join(settings) + "\n")
+        subprocess.run([str(HERE / "exe/gc471_pc.exe"), "--fast", "--quick", *(["--free", "9"] if song else ["--auto", "--list", "BDDDDUUUDDDDUUU" * 9]),
+                        "--frames", str(frames), "--profile", str(folder), "--shots", str(every), str(folder / "pictures")],
+                       env=dict(game_data(), LOCALAPPDATA=str(folder)), cwd=folder)
+        log = (folder / "arcade.log").read_text(errors="replace")
+        began = re.search(rf"^ *(\d+) {'Start CGameMainTask' if song else 'List:'}", log, re.M)
+        if not began or not log.rstrip().endswith("Ended"):
+            return []
+        with concurrent.futures.ThreadPoolExecutor(4) as pool:
+            return list(pool.map(loose, [p for p in sorted((folder / "pictures").glob("*-next.bmp")) if int(p.name[:6]) > int(began[1]) + 60 * bool(song)]))
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        counts = dict(zip(jobs, pool.map(play, jobs)))
+    for name, found in counts.items():
+        some, usual = sum(n > 50 for n in found), np.median(found) if found else -1
+        text = f"{len(found)} pictures of {name}: {usual:.0f} loose pixels in the usual one, more than 50 in {some}"
+        if name == "list":
+            expect(len(found) > 60 and not any(found), text)
+        elif name == "control":                                    # five frames ahead instead of one
+            expect(len(found) > 20 and usual > 50, text + ", and that has to be noticed")
+        else:                                                      # scenery that the game switches on and off counts too
+            expect(len(found) > 30 and usual <= 5 and some < len(found) * .3, text)
+
+
 def pixels(path):
     """A picture as numbers."""
     return np.asarray(Image.open(path).convert("RGB")).astype(int)
@@ -68,6 +124,10 @@ def main():
         if not true:
             faults.append(what)
 
+    nothing_loose(expect)
+    if "--loose" in sys.argv:
+        print(f"{len(faults)} faults; {time.time() - clock:.0f}s")
+        return int(bool(faults))
     subprocess.run([str(HERE / "exe/gc471_pc.exe"), "--headless", "--pace", "--profile", str(HERE / "pace")], check=True)
     pace = re.findall(r"Pace at ([\d.]+) Hz: (\d+) pictures in 100 s, (\d+) missed, (\d+) twice, the game's frame late (\d+) times",
                       (HERE / "pace/arcade.log").read_text())
@@ -75,15 +135,19 @@ def main():
            f"the pace on monitors with {', '.join(p[0] for p in pace)} Hz")
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         same = pool.submit(run, "same", 6000, 97, "picture.smooth=1")
-        ahead = pool.submit(run, "ahead", 7000, 59, "picture.smooth=1", "picture.phase=100")
+        ahead = pool.submit(run, "ahead", 7000, 37, "picture.smooth=1", "picture.phase=100")
         large = pool.submit(run, "large", 5200, 260, "picture.scale=2")
         same, ahead, large = same.result(), ahead.result(), large.result()
     pairs = [(p, p.with_name(p.stem + "-game.bmp")) for p in sorted(same.glob("??????.bmp"))]
     odd = [p.stem for p, game in pairs if not np.array_equal(pixels(p), pixels(game))]
     expect(len(pairs) > 50 and not odd, f"{len(pairs) - len(odd)} of {len(pairs)} pictures drawn again are identical {odd[:5] or ''}")
     held, told = [], []
+    # Only a song moves on between the game's frames. Menus stay as they are, which part 5 checks.
+    songs = [int(n) for n in re.findall(r"^ *(\d+) Start CGameMainTask", (ahead.parent / "arcade.log").read_text(errors="replace"), re.M)]
     for real in sorted(ahead.glob("*-next.bmp")):
         frame = real.name[:6]
+        if not songs or int(frame) < songs[0]:
+            continue
         want = pixels(real)
         still = np.abs(pixels(real.with_name(f"{frame}-game.bmp")) - want).mean()
         if still > .02:
