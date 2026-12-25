@@ -6,16 +6,15 @@
 #include "../flow/flow.hpp"
 #include <memory>
 #include <string>
+namespace Gdiplus { class Graphics; }
 namespace pc {
 /** Colors of the panels, ARGB. */
 enum Paint : unsigned {
     PAINT_WHITE=0xffffffff,        ///< Text.
-    PAINT_SOFT=0xffc9bfe8,         ///< Text that matters less.
-    PAINT_FAINT=0xff80769f,        ///< What cannot be chosen.
+    PAINT_SOFT=0xffeee8ff,         ///< Text that matters less.
+    PAINT_FAINT=0xffb7aada,        ///< What cannot be chosen.
     PAINT_PINK=0xffff5fae,         ///< Headings and what is chosen.
     PAINT_YELLOW=0xffffe27a,       ///< Values.
-    PAINT_BACK=0xe81c1238,         ///< Behind a panel.
-    PAINT_ROW=0xff4a2a8c,          ///< Behind the chosen row.
     PAINT_FIELD=0xff120a28         ///< Behind a field for text.
 };
 /** Where a text is written, in relation to the given place. */
@@ -52,6 +51,12 @@ public:
      * @param width  Room for it, 0 for all.
      */
     void write(const std::wstring& text,float x,float y,float size,unsigned color,Side side=SIDE_LEFT,bool bold=false,float width=0);
+    /** The same drawing surface for gradients, paths and lettering. */
+    Gdiplus::Graphics& graphics();
+    /** Copies the whole background before any lettering.
+     * @param other  The finished sheet.
+     */
+    void copyFrom(const Sheet& other);
     /** The pixels, 720 in a row, each ARGB with straight alpha. */
     const unsigned* pixels()const{return dots.data();}
 private:

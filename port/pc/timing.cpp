@@ -2,6 +2,7 @@
  * @file
  * Measures and sets the delays of screen and loudspeakers, see `timing.hpp`.
  */
+#include "theme.hpp"
 #include "../flow/flow.hpp"
 #include "../../decomp/src/sound.h"
 #include "../../decomp/src/game.h"
@@ -108,8 +109,9 @@ public:
         return true;
     }
     void draw(Sheet& s)override{
-        s.box(50,250,620,780,PAINT_BACK,24,PAINT_PINK);
-        s.write(L"Timing calibration",360,280,38,PAINT_PINK,SIDE_MIDDLE,true);
+        theme::page(s,L"Timing calibration");
+        theme::strip(s,300,738);
+        theme::icon(s,L"Timing",360,218,78);
         if(part==Done){
             const bool good=ear.clear&&eye.clear;
             s.write(good?L"This is what I measured.":L"Your presses were far apart. Better try again.",360,370,26,good?PAINT_WHITE:PAINT_YELLOW,SIDE_MIDDLE);
@@ -129,9 +131,9 @@ public:
         s.write(part==Hear?L"Press a button exactly with the clicks.\nDo not look at anything, only listen.":
                            L"Press a button exactly when the bar\nreaches the pink line in the middle.",360,400,24,PAINT_SOFT,SIDE_MIDDLE);
         const int many=skipped<kSkip?0:int(presses.size());
-        for(int i=0;i<kCount;++i)s.box(128.f+float(i)*29.5f,900,22,22,i<many?PAINT_PINK:PAINT_FIELD,6,PAINT_FAINT);
+        for(int i=0;i<kCount;++i)s.box(128.f+float(i)*29.5f,900,22,22,i<many?PAINT_PINK:PAINT_FIELD,0,PAINT_FAINT);
         s.write(skipped<kSkip?L"Get into the beat. The first four do not count.":L"Keep going.",360,945,22,PAINT_SOFT,SIDE_MIDDLE);
-        if(part==See){s.box(110,560,500,200,PAINT_FIELD,14);s.box(354,540,12,240,PAINT_PINK);}
+        if(part==See){s.box(110,560,500,200,PAINT_FIELD,0,PAINT_SOFT);s.box(354,540,12,240,PAINT_PINK);}
     }
     /** The marker crosses the line on every beat, at an even speed like the avatar on its track. */
     void drawLive()override{

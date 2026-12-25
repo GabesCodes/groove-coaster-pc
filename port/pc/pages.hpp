@@ -41,7 +41,7 @@ public:
 struct Row {
     std::wstring name,             ///< What it is.
         value,                     ///< Its value, on the right. Empty for a line that is only pressed.
-        help;                      ///< Explains it below the menu while it is chosen.
+        help;                      ///< Explains the selected line inside its ribbon.
     std::function<void()> press;   ///< What the button does. May be empty.
     std::function<void(int)> change; ///< What left (-1) and right (1) do. May be empty.
 };
@@ -51,12 +51,14 @@ public:
     /**
      * Makes one.
      * @param heading  The heading.
+     * @param overlay  True for the pause menu over a song.
      * @param make     Gives the lines. Asked again after everything that the player does.
      */
-    Menu(std::wstring heading,std::function<std::vector<Row>()> make);
+    Menu(std::wstring heading,std::function<std::vector<Row>()> make,bool overlay=false);
     bool update(const Moves& moves)override;
     void draw(Sheet& sheet)override;
 private:
+    bool pause;                   ///< Keep the song visible.
     std::wstring heading;          ///< The heading.
     std::function<std::vector<Row>()> make; ///< Gives the lines.
     std::vector<Row> rows;         ///< The lines as they are now.

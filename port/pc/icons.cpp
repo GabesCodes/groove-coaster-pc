@@ -1,0 +1,100 @@
+/** @file Small symbols for the PC menus. Drawn at the size of each row. */
+#include "theme.hpp"
+#include <objidl.h>
+namespace Gdiplus{using std::max;using std::min;}
+#include <gdiplus.h>
+
+namespace pc::theme {
+using namespace Gdiplus;
+void icon(Sheet& s,const std::wstring& name,float x,float y,float size){
+    auto& g=s.graphics();
+    const auto state=g.Save();
+    g.TranslateTransform(x,y);
+    g.ScaleTransform(size/40,size/40);
+    GraphicsPath path;
+    const auto line=[&](std::initializer_list<PointF> points){
+        path.StartFigure();
+        path.AddLines(points.begin(),int(points.size()));
+    };
+    const auto round=[&](int cx,int cy,int r){path.AddEllipse(cx-r,cy-r,r*2,r*2);};
+    if(name==L"Continue")line({{-12,-18},{17,0},{-12,18},{-12,-18}});
+    else if(name==L"Music"){
+        line({{-6,10},{-6,-12},{15,-18},{15,5}});
+        line({{-6,-6},{15,-12}});
+        path.AddEllipse(-17,6,11,9);path.AddEllipse(4,1,11,9);
+    }else if(name==L"Effects and voices"||name==L"Sound delay"){
+        line({{-18,-6},{-11,-6},{-3,-14},{-3,14},{-11,6},{-18,6},{-18,-6}});
+        for(int r:{10,17}){path.StartFigure();path.AddArc(-r,-r,r*2,r*2,-48,96);}
+    }else if(name==L"Picture"||name==L"Sharpness"||name==L"Full screen"||name==L"Beside the picture"||name==L"Picture delay"){
+        path.AddRectangle(Rect(-18,-14,36,24));
+        line({{0,10},{0,16}});line({{-9,16},{9,16}});
+        if(name==L"Beside the picture"){line({{-9,-14},{-9,10}});line({{9,-14},{9,10}});}
+    }else if(name==L"Quick start"||name==L"Smooth motion"){
+        for(float a:{-17.f,0.f})line({{a,-14},{a+17,0},{a,14},{a,-14}});
+    }else if(name==L"Timing"||name==L"Measure"){
+        round(0,3,15);line({{-5,-18},{5,-18}});line({{0,-18},{0,-9}});line({{0,3},{7,-4}});
+    }else if(name==L"Countdowns"){
+        round(0,0,16);line({{0,-10},{0,0},{8,4}});
+    }else if(name==L"Pause when I leave"){
+        for(int a:{-12,5})path.AddRectangle(Rect(a,-15,7,30));
+    }else if(name==L"Mission messages"){
+        line({{-17,-14},{17,-14},{17,9},{1,9},{-9,17},{-9,9},{-17,9},{-17,-14}});
+        line({{0,-8},{0,-2}});round(0,4,1);
+    }else if(name==L"Controllers"||name==L"Like the arcade"){
+        line({{-18,9},{-14,-10},{-9,-13},{9,-13},{14,-10},{18,9},{14,13},{6,5},{-6,5},{-14,13},{-18,9}});
+        line({{-11,-4},{-4,-4}});line({{-7.5f,-7.5f},{-7.5f,-.5f}});round(6,-2,1);round(10,-6,1);
+    }else if(name==L"Restart"||name==L"Begin the course again"){
+        path.AddArc(-15,-15,30,30,5,302);line({{0,-10},{11,-10},{11,-20}});
+    }else if(name==L"Back to the song list"||name==L"Courses"||name==L"Records"){
+        for(float a:{-12.f,0.f,12.f}){line({{-6,a},{16,a}});line({{-16,a},{-14,a}});}
+    }else if(name==L"Find a song"||name==L"Choose another song"){
+        round(-4,-4,12);line({{5,5},{17,17}});
+    }else if(name==L"Quit the game"||name==L"Stop the course"||name==L"Delete it"||name==L"Take it out"){
+        path.AddArc(-15,-15,30,30,-55,290);line({{0,-18},{0,-2}});
+    }else if(name==L"Star"||name==L"Missions")
+        line({{0,-18},{6,-6},{18,-5},{9,4},{11,17},{0,11},{-11,17},{-9,4},{-18,-5},{-6,-6},{0,-18}});
+    else if(name==L"Crown")line({{-17,-11},{-9,-2},{0,-16},{9,-2},{17,-11},{13,13},{-13,13},{-17,-11}});
+    else if(name==L"Options"){
+        round(0,0,6);round(0,0,14);
+        for(int i=0;i<8;++i){
+            Matrix turn;turn.Rotate(45);
+            path.Transform(&turn);line({{0,-14},{0,-18}});
+        }
+    }else if(name==L"Move up"||name==L"Move down"){
+        const float a=name==L"Move up"?-1.f:1.f;
+        line({{-15,7*a},{0,-8*a},{15,7*a}});
+    }else{
+        line({{-7,-17},{-17,-8},{-7,1}});line({{-17,-8},{7,-8}});
+        path.AddArc(-3,-8,20,20,-90,180);line({{7,12},{-9,12}});
+    }
+    for(int i=0;i<2;++i){
+        Pen pen(Color(i?0xffff8200:0xfffce6f8),i?3.f:5.f);
+        pen.SetLineJoin(LineJoinRound);
+        pen.SetLineCap(LineCapRound,LineCapRound,DashCapRound);
+        g.DrawPath(&pen,&path);
+    }
+    g.Restore(state);
+}
+void booster(Sheet& s,float x,float y,bool button,bool horizontal){
+    auto& g=s.graphics();
+    const auto state=g.Save();
+    g.TranslateTransform(x,y);
+    const auto disc=[&](int r,int cy,unsigned a,unsigned b){
+        LinearGradientBrush brush(Point(0,cy-r-1),Point(0,cy+r+1),Color(a),Color(b));
+        g.FillEllipse(&brush,-r,cy-r,r*2,r*2);
+    };
+    if(button)g.ScaleTransform(1.22f,.76f);
+    disc(26,0,0xfffd6ce5,0xff4092fb);disc(23,0,0xff39394a,0xff090914);
+    disc(20,0,0xffffffff,0xff778095);disc(17,0,0xff191928,0xff060609);
+    disc(13,button?-9:0,0xff606071,0xff171722);disc(10,button?-11:0,0xffffffff,0xffc0bcce);
+    if(horizontal)g.RotateTransform(90);
+    for(int i=0;i<(button?1:2);++i){
+        const float edge=button?-31.f:-24.f;
+        PointF arrow[]={{-8,edge-9},{8,edge-9},{0,edge+1}};
+        SolidBrush color(Color(button?0xff56ff15:0xffff00bf));
+        g.FillPolygon(&color,arrow,3);
+        g.RotateTransform(180);
+    }
+    g.Restore(state);
+}
+}

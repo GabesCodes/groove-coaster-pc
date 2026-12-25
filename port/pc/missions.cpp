@@ -2,6 +2,7 @@
  * @file
  * The missions, see `missions.hpp`.
  */
+#include "theme.hpp"
 #include "../flow/flow.hpp"
 #include "../../decomp/src/flow.h"
 #include "../../decomp/src/selectmusic.h"
@@ -323,19 +324,19 @@ class Missions:public Page {
             const float y=218.f+float(i)*160;
             const bool on=at==i+1;
             done+=m.done();
-            s.box(60,y,600,148,on?PAINT_ROW:PAINT_FIELD,14,on?PAINT_PINK:0);
+            theme::strip(s,y,148,on);
             s.write(pc::words(m),84,y+16,26,m.done()?PAINT_YELLOW:PAINT_WHITE,SIDE_LEFT,true,552);
             if(m.kind==KIND_SONG){
                 const auto* song=Avatars()->Song(m.a);
                 s.write(std::wstring(difficultyName(m.b))+L" "+std::to_wstring(std::min(song->level[m.b],15))+(song->artist&&*song->artist?L"  –  "+gameText(song->artist):L""),84,y+56,20,PAINT_SOFT,SIDE_LEFT,false,552);
             }
-            if(on)s.box(84,y+96,400,12,PAINT_FIELD);
             bar(s,84,y+96,400,float(m.have)/float(m.amount),m.done());
             s.write(m.done()?L"Done":number(unsigned(m.have))+L" / "+number(unsigned(m.amount)),636,y+84,24,m.done()?PAINT_YELLOW:PAINT_WHITE,SIDE_RIGHT,m.done());
             s.write(prize(1),84,y+116,17,PAINT_SOFT);
         }
         s.write(L"All three: "+prize(kAllDone)+L" more"+(done==kDaily?L".  Done!":L"."),360,704,22,done==kDaily?PAINT_YELLOW:PAINT_SOFT,SIDE_MIDDLE,done==kDaily);
-        s.box(60,764,600,300,PAINT_FIELD,14);
+        theme::strip(s,764,300);
+        theme::icon(s,L"Crown",310,801,34);
         s.write(L"Your trophies",84,784,22,PAINT_SOFT);
         s.write(number(unsigned(count)),636,776,40,PAINT_YELLOW,SIDE_RIGHT,true);
         s.write(L"Also one for every chart you clear for the first time.",84,824,18,PAINT_SOFT);
@@ -364,7 +365,7 @@ class Missions:public Page {
             const bool over=done==many;
             const int goal=all[size_t(over?many-1:done)];
             const float y=218.f+float(k)*94;
-            s.box(60,y,600,86,PAINT_FIELD,12);
+            theme::strip(s,y,86);
             s.write(kLadders[k].name,84,y+10,24,over?PAINT_YELLOW:PAINT_WHITE,SIDE_LEFT,true);
             s.write(number(unsigned(have))+(over?L"":L" / "+number(unsigned(goal))),636,y+10,24,over?PAINT_YELLOW:PAINT_WHITE,SIDE_RIGHT);
             bar(s,84,y+48,400,float(have)/float(goal),over);
@@ -394,13 +395,8 @@ public:
         return there;
     }
     void draw(Sheet& s)override{
-        s.box(30,50,660,1180,PAINT_BACK,24,PAINT_PINK);
-        s.write(L"Missions",360,66,34,PAINT_PINK,SIDE_MIDDLE,true);
-        const bool on=at==0;
-        if(on)s.box(60,124,600,42,PAINT_ROW,10,PAINT_PINK);
-        s.write(L"View",80,129,23,on?PAINT_WHITE:PAINT_SOFT);
-        const std::wstring name=longOnes?L"Long missions":L"Today";
-        s.write(on?L"‹  "+name+L"  ›":name,640,129,23,PAINT_YELLOW,SIDE_RIGHT);
+        theme::page(s,L"Missions");
+        theme::tabs(s,{L"Today",L"Long missions"},longOnes?1:0,at==0);
         if(longOnes)drawLong(s);else drawDay(s);
     }
 };
@@ -496,7 +492,7 @@ void showMissionNotice(){
         if(!shown){
             if(!sheet)sheet=std::make_unique<Sheet>();
             sheet->clear();
-            sheet->box(60,4,600,80,PAINT_BACK,16,PAINT_PINK);       // above the headings, where the screens have nothing
+            theme::strip(*sheet,4,80);       // above the headings, where the screens have nothing
             sheet->write(notices[0].heading,360,9,20,PAINT_YELLOW,SIDE_MIDDLE,true,560);
             sheet->write(notices[0].text,360,40,25,PAINT_WHITE,SIDE_MIDDLE,false,560);
         }

@@ -2,6 +2,7 @@
  * @file
  * The courses, see `courses.hpp`.
  */
+#include "theme.hpp"
 #include "../flow/flow.hpp"
 #include "../../decomp/src/flow.h"
 #include "../../decomp/src/result.h"
@@ -277,7 +278,7 @@ std::wstring summary(const Course& c){
 }
 /** A line that can be pressed. */
 void button(Sheet& s,float y,const std::wstring& name,bool on,bool possible=true){
-    s.box(160,y,400,50,on?PAINT_ROW:PAINT_FIELD,12,on?PAINT_PINK:0);
+    theme::strip(s,y,50,on,160,400);
     s.write(name,360,y+10,25,possible?on?PAINT_WHITE:PAINT_SOFT:PAINT_FAINT,SIDE_MIDDLE,on);
 }
 
@@ -348,16 +349,15 @@ public:
         return true;
     }
     void draw(Sheet& s)override{
-        s.box(30,50,660,1180,PAINT_BACK,24,PAINT_PINK);
-        s.write(L"My course",360,66,34,PAINT_PINK,SIDE_MIDDLE,true);
+        theme::page(s,L"My course");
         s.write(L"Name",64,128,20,PAINT_SOFT);
-        s.box(60,156,600,54,at==0?PAINT_ROW:PAINT_FIELD,12,at==0?PAINT_PINK:PAINT_FAINT);
+        theme::strip(s,156,54,at==0);
         s.write(course.name+(at==0?L"|":L""),80,166,27,PAINT_WHITE,SIDE_LEFT,true,560);
         float y=228;
         for(int i=0;i<many();++i,y+=88){
             const auto& e=course.songs[size_t(i)];
             const bool on=at==i+1;
-            s.box(60,y,600,80,on?PAINT_ROW:PAINT_FIELD,12,on?PAINT_PINK:0);
+            theme::strip(s,y,80,on);
             s.write(std::to_wstring(i+1),84,y+20,30,PAINT_PINK,SIDE_LEFT,true);
             s.write(titleOf(e),124,y+10,25,on?PAINT_WHITE:PAINT_SOFT,SIDE_LEFT,on,510);
             const auto kind=chartName(e);
@@ -408,14 +408,13 @@ public:
     }
     void draw(Sheet& s)override{
         refresh();
-        s.box(30,50,660,1180,PAINT_BACK,24,PAINT_PINK);
-        s.write(course.name,360,66,34,PAINT_PINK,SIDE_MIDDLE,true,600);
+        theme::page(s,course.name);
         s.write(summary(course),360,116,21,PAINT_SOFT,SIDE_MIDDLE);
         float y=160;
         for(size_t i=0;i<course.songs.size();++i,y+=80){
             const auto& e=course.songs[i];
             const auto c=readChart(e.song,e.difficulty);
-            s.box(60,y,600,72,PAINT_FIELD,12);
+            theme::strip(s,y,72);
             s.write(std::to_wstring(i+1),84,y+16,30,PAINT_PINK,SIDE_LEFT,true);
             s.write(titleOf(e),124,y+8,24,PAINT_WHITE,SIDE_LEFT,true,510);
             s.write(chartName(e),124,y+42,19,PAINT_YELLOW);
@@ -492,13 +491,8 @@ public:
     void draw(Sheet& s)override{
         refresh();
         at=std::min(at,lines());
-        s.box(30,50,660,1180,PAINT_BACK,24,PAINT_PINK);
-        s.write(L"Courses",360,66,34,PAINT_PINK,SIDE_MIDDLE,true);
-        const bool on=at==0;
-        if(on)s.box(60,124,600,42,PAINT_ROW,10,PAINT_PINK);
-        s.write(L"View",80,129,23,on?PAINT_WHITE:PAINT_SOFT);
-        static const wchar_t* const names[]={L"Today",L"By level",L"My courses"};
-        s.write(on?std::wstring(L"‹  ")+names[view]+L"  ›":names[view],640,129,23,PAINT_YELLOW,SIDE_RIGHT);
+        theme::page(s,L"Courses");
+        theme::tabs(s,{L"Today",L"By level",L"My courses"},view,at==0);
         static const wchar_t* const about[]={L"Four courses for today. Everybody gets the same songs.",L"Two courses for every level, each with four songs.",
             L"Up to twelve courses of your own, with two to eight songs."};
         s.write(about[view],360,178,20,PAINT_SOFT,SIDE_MIDDLE);
@@ -509,7 +503,7 @@ public:
             if(top+i==int(list.size())){button(s,y+22,L"New course…",here);break;}
             const auto& c=list[size_t(top+i)];
             const auto best=readBest(c);
-            s.box(60,y,600,96,here?PAINT_ROW:PAINT_FIELD,14,here?PAINT_PINK:0);
+            theme::strip(s,y,96,here);
             s.write(c.name,84,y+12,27,best.cleared?PAINT_YELLOW:PAINT_WHITE,SIDE_LEFT,true,340);
             s.write(summary(c),84,y+54,20,PAINT_SOFT);
             if(!best.plays)continue;
@@ -540,15 +534,14 @@ public:
     void draw(Sheet& s)override{
         unsigned sum=0;
         bool cleared=true,chain=true;
-        s.box(30,50,660,1180,PAINT_BACK,24,PAINT_PINK);
-        s.write(L"Course result",360,66,34,PAINT_PINK,SIDE_MIDDLE,true);
+        theme::page(s,L"Course result");
         s.write(course.name,360,114,25,PAINT_WHITE,SIDE_MIDDLE,true,600);
         float y=164;
         for(size_t i=0;i<songs.size();++i,y+=80){
             const auto& e=course.songs[i];
             const auto& d=songs[i];
             sum+=d.score;cleared&=d.clear;chain&=d.chain;
-            s.box(60,y,600,72,PAINT_FIELD,12);
+            theme::strip(s,y,72);
             s.write(std::to_wstring(i+1),84,y+16,30,PAINT_PINK,SIDE_LEFT,true);
             s.write(titleOf(e),124,y+8,24,PAINT_WHITE,SIDE_LEFT,true,330);
             s.write(chartName(e),124,y+42,19,PAINT_SOFT);
@@ -599,7 +592,7 @@ void showCourseStrip(){
     if(fresh){
         if(!sheet)sheet=std::make_unique<Sheet>();
         sheet->clear();
-        sheet->box(60,4,600,80,PAINT_BACK,16,PAINT_PINK);              // the free strip above the headings, as for the missions
+        theme::strip(*sheet,4,80);              // the free strip above the headings, as for the missions
         sheet->write(running.name+L",  song "+std::to_wstring(done.size()+1)+L" of "+std::to_wstring(running.songs.size()),360,9,20,PAINT_YELLOW,SIDE_MIDDLE,true,560);
         sheet->write(done.empty()?titleOf(running.songs[0]):L"So far  "+number(total()),360,40,25,PAINT_WHITE,SIDE_MIDDLE,false,560);
     }

@@ -109,6 +109,7 @@ py decomp\tools\package.py <name>          # a playable build in build\<name>
 | `test_courses.py` | The PC edition's courses have the right songs, follow each other with the right total, and take nothing from the card when they are stopped | 60 s |
 | `test_picture.py`, `--loose` | The PC edition's picture: drawn again it is identical, nothing comes loose with smooth motion, the pace on monitors from 60 to 240 Hz. Needs `soft9` | 3 min |
 | `test_sides.py` | The PC edition: a player begins with the card, the song list never halts for a preview, and what is beside the picture is right and leaves the picture alone | 60 s |
+| `test_menu_style.py` | Draws eight PC menus with `soft9` and checks their headings and cursor or content. After `test_pc.py`. See `build/decomp/menu-style/<menu>/preview.png` | 3 to 5 min |
 | `test_late.py` | The PC edition's timing: a delay that is set makes up for a player who is as late. After `test_whole.py` | 40 s |
 | `test_mapper.py` | That the game understands what `Controls.exe` writes, and its window with simulated controllers. Unplug real Xbox controllers first: their triggers count instead of the simulated ones, and "An own controls" fails | 30 s |
 | `test_append.py`, `test_lamps.py`, `test_profile.py` | Functions that do not match | 1 min each |

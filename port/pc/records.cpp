@@ -2,6 +2,7 @@
  * @file
  * The records page, see `records.hpp`.
  */
+#include "theme.hpp"
 #include "../flow/flow.hpp"
 #include "../../decomp/src/flow.h"
 #include "../../decomp/src/selectmusic.h"
@@ -86,14 +87,13 @@ public:
         return true;
     }
     void draw(Sheet& s)override{
-        s.box(30,50,660,1180,PAINT_BACK,24,PAINT_PINK);
-        s.write(song.title,360,70,34,PAINT_PINK,SIDE_MIDDLE,true,600);
+        theme::page(s,song.title);
         s.write(song.artist,360,120,22,PAINT_SOFT,SIDE_MIDDLE,false,600);
         for(size_t i=0;i<charts.size();++i){
             const auto& c=charts[i];
             const float y=170.f+float(i)*236;
             const bool on=int(i)==at;
-            s.box(60,y,600,224,on?PAINT_ROW:PAINT_FIELD,14,on?PAINT_PINK:0);
+            theme::strip(s,y,224,on);
             s.write(std::wstring(kNames[c.difficulty])+L"  "+std::to_wstring(c.level),84,y+12,28,kColors[c.difficulty],SIDE_LEFT,true);
             if(!c.plays){s.write(L"Not played yet",360,y+100,24,PAINT_SOFT,SIDE_MIDDLE);continue;}
             s.write(day(c.when),636,y+18,20,PAINT_SOFT,SIDE_RIGHT);
@@ -167,7 +167,7 @@ class Records:public Page {
     /** Writes a line with a choice. */
     void choice(Sheet& s,int line,float y,const wchar_t* name,const std::wstring& value){
         const bool on=at==line;
-        if(on)s.box(60,y,600,42,PAINT_ROW,10,PAINT_PINK);
+        theme::strip(s,y,42,on);
         s.write(name,80,y+5,23,on?PAINT_WHITE:PAINT_SOFT);
         s.write(on?L"‹  "+value+L"  ›":value,640,y+5,23,PAINT_YELLOW,SIDE_RIGHT);
     }
@@ -187,18 +187,21 @@ class Records:public Page {
             if(c.plays&&(!most||c.plays>most->plays))most=&c;
             if(c.when&&(!newest||unsigned(c.when)>unsigned(newest->when)))newest=&c;
         }
-        const auto x=[](int d){return 290.f+float(d)*89;};
-        float y=205;
-        for(int d=0;d<=kDifficulties;++d)s.write(d<kDifficulties?kNames[d]:L"All",x(d),y,20,d<kDifficulties?kColors[d]:PAINT_WHITE,SIDE_RIGHT,true);
-        y+=36;
+        const auto x=[](int d){return 284.f+float(d)*102;};
+        float y=207;
+        for(int d=0;d<=kDifficulties;++d)
+            theme::tag(s,x(d)-94,y,102,d<kDifficulties?kNames[d]:L"All",d<kDifficulties?kColors[d]:unsigned(PAINT_WHITE));
+        y+=42;
         const auto row=[&](const wchar_t* name,auto value,bool strong=false){
-            s.write(name,70,y,22,strong?PAINT_WHITE:PAINT_SOFT);
-            for(int d=0;d<=kDifficulties;++d)s.write(value(sums[d]),x(d),y,22,PAINT_WHITE,SIDE_RIGHT,strong);
+            s.box(7,y,706,38,strong?0xffdc289a:0xc91e1047);
+            s.box(7,y,706,1,0xbbe9dcff);
+            s.write(name,24,y+3,22,PAINT_WHITE,SIDE_LEFT,strong);
+            for(int d=0;d<=kDifficulties;++d)theme::digits(s,value(sums[d]),x(d),y+19);
             y+=38;
         };
         static const wchar_t* const names[]={L"Charts",L"Played",L"Cleared",L"No miss",L"Full chain",L"Perfect"};
         for(int i=0;i<6;++i)row(names[i],[i](const Sum& t){return number(t.parts[i]);},i==2);
-        row(L"Cleared in %",[](const Sum& t){return t.parts[0]?std::to_wstring(t.parts[2]*100/t.parts[0]):L"–";});
+        row(L"Cleared in %",[](const Sum& t){return t.parts[0]?std::to_wstring(t.parts[2]*100/t.parts[0])+L"%":L"–";});
         y+=14;
         for(int i=0;i<kRanks;++i)row((std::wstring(L"Rank ")+kRankNames[i]).c_str(),[i](const Sum& t){return number(t.ranks[i]);});
         y+=14;
@@ -206,15 +209,9 @@ class Records:public Page {
         row(L"Times played",[](const Sum& t){return t.plays<100000?number(t.plays):number(t.plays/1000)+L"k";});
         y+=24;
         const auto name=[&](const Chart& c){return songs[c.song].title+L"  ("+kNames[c.difficulty]+L")";};
-        if(most){
-            s.write(L"Played most, "+number(most->plays)+(most->plays==1?L" time":L" times"),70,y,19,PAINT_SOFT);
-            s.write(name(*most),70,y+26,25,PAINT_YELLOW,SIDE_LEFT,true,580);
-            y+=76;
-        }
-        if(newest){
-            s.write(L"Newest best score, "+number(newest->score)+L" on "+day(newest->when),70,y,19,PAINT_SOFT);
-            s.write(name(*newest),70,y+26,25,PAINT_YELLOW,SIDE_LEFT,true,580);
-        }
+        if(most)theme::award(s,y,L"Played most",number(most->plays)+(most->plays==1?L" time":L" times"),name(*most),false);
+        if(newest)theme::award(s,y+82,L"Newest best score",number(newest->score)+L"   "+day(newest->when),name(*newest),true);
+        theme::controls(s,false);
         if(!most)s.write(L"Finish a song, and your records begin here.",360,y,22,PAINT_YELLOW,SIDE_MIDDLE);
     }
     /** The view with a bar for each level. */
@@ -256,7 +253,7 @@ class Records:public Page {
             const auto& c=*list[size_t(top+i)];
             const float y=398.f+float(i)*84;
             const bool on=at-choices()==top+i;
-            if(on)s.box(60,y,600,80,PAINT_ROW,10,PAINT_PINK);
+            theme::strip(s,y,80,on);
             s.write(songs[c.song].title,80,y+6,26,on?PAINT_WHITE:PAINT_SOFT,SIDE_LEFT,on,350);
             const auto kind=std::wstring(kNames[c.difficulty])+L" "+std::to_wstring(c.level);
             s.write(kind,80,y+45,19,kColors[c.difficulty],SIDE_LEFT,true);
@@ -315,10 +312,8 @@ public:
         return true;
     }
     void draw(Sheet& s)override{
-        s.box(30,50,660,1180,PAINT_BACK,24,PAINT_PINK);
-        s.write(L"Records",360,66,34,PAINT_PINK,SIDE_MIDDLE,true);
-        static const wchar_t* const names[]={L"Overview",L"By level",L"Charts"};
-        choice(s,0,124,L"View",names[view]);
+        theme::page(s,L"Records");
+        theme::tabs(s,{L"Overview",L"By level",L"Charts"},view,at==0);
         if(view==VIEW_NUMBERS)drawNumbers(s);
         else if(view==VIEW_LEVELS)drawLevels(s);
         else drawCharts(s);

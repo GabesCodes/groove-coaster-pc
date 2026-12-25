@@ -33,7 +33,7 @@ Row choice(const wchar_t* name,const wchar_t* help,const char* key,int usual){
 }
 /** A line for a volume in percent. */
 Row volume(const wchar_t* name,const wchar_t* help,const char* key){
-    return {name,std::to_wstring(setting(key,100))+L" %",help,{},[key](int to){
+    return {name,std::to_wstring(setting(key,100))+L"%",help,{},[key](int to){
         set(key,std::clamp(setting(key,100)+to*10,0,100));
         applyVolumes();
     }};

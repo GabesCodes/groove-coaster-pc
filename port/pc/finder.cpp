@@ -2,6 +2,7 @@
  * @file
  * The page that finds songs, see `finder.hpp`.
  */
+#include "theme.hpp"
 #include "../flow/flow.hpp"
 #include "../../decomp/src/flow.h"
 #include "../../decomp/src/selectmusic.h"
@@ -149,18 +150,17 @@ public:
         return goToSong(id,difficulty);
     }
     void draw(Sheet& s)override{
-        s.box(30,50,660,1180,PAINT_BACK,24,PAINT_PINK);
-        s.write(pick?L"Choose a song":L"Find a song",360,70,36,PAINT_PINK,SIDE_MIDDLE,true);
+        theme::page(s,pick?L"Choose a song":L"Find a song");
         static const wchar_t* const kinds[]={L"All songs",L"Not played",L"Not cleared",L"No full chain",L"Favorites"};
         static const wchar_t* const names[]={L"Any",L"Simple",L"Normal",L"Hard",L"Extra"};
-        s.box(60,135,600,54,PAINT_FIELD,12,at==0?PAINT_PINK:PAINT_FAINT);
+        theme::strip(s,135,54,at==0);
         s.write(text.empty()?L"Type a title or artist":text+(at==0?L"|":L""),80,145,26,text.empty()?PAINT_FAINT:PAINT_WHITE,SIDE_LEFT,false,560);
         const std::pair<const wchar_t*,std::wstring> choices[]={{L"Show",kinds[reached]},{L"Difficulty",names[difficulty+1]},
             {L"Level",level?std::to_wstring(level):L"Any"}};
         for(int i=0;i<3;++i){
             const float y=205.f+float(i)*50;
             const bool on=at==i+1;
-            if(on)s.box(60,y,600,46,PAINT_ROW,10,PAINT_PINK);
+            theme::strip(s,y,46,on);
             s.write(choices[i].first,80,y+6,24,on?PAINT_WHITE:PAINT_SOFT);
             s.write(on?L"‹  "+choices[i].second+L"  ›":choices[i].second,640,y+6,24,PAINT_YELLOW,SIDE_RIGHT);
         }
@@ -171,7 +171,7 @@ public:
             const auto* song=Avatars()->Song(e.id);
             const float y=400.f+float(i)*74;
             const bool on=at-4==top+i;
-            if(on)s.box(60,y,600,70,PAINT_ROW,10,PAINT_PINK);
+            theme::strip(s,y,70,on);
             s.write(e.title,80,y+4,26,on?PAINT_WHITE:PAINT_SOFT,SIDE_LEFT,on,410);
             s.write(e.artist,80,y+40,18,PAINT_FAINT,SIDE_LEFT,false,410);
             // The levels, and what the player has reached on each chart.
@@ -185,7 +185,7 @@ public:
                 s.write(card->FullChainCount(e.id,d)?L"FC":card->ClearCount(e.id,d)?L"●":card->PlayCount(e.id,d)?L"○":L"·",x,y+38,16,PAINT_SOFT,SIDE_MIDDLE);
             }
         }
-        s.write(L"●  cleared    FC  full chain    ○  played\nLeft and right: ten songs further. Button: "+std::wstring(pick?L"take it.":L"go there."),360,1150,19,PAINT_SOFT,SIDE_MIDDLE);
+        s.write(L"●  cleared    FC  full chain    ○  played\nLeft and right: ten songs further. Button: "+std::wstring(pick?L"take it.":L"go there."),360,1184,19,PAINT_SOFT,SIDE_MIDDLE);
     }
 };
 }

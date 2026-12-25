@@ -2,6 +2,7 @@
  * @file
  * Runs the panels, see `pages.hpp`.
  */
+#include "theme.hpp"
 #include "pages.hpp"
 #include "hold.hpp"
 #include "sides.hpp"
@@ -108,8 +109,7 @@ void redraw(){
     if(!pages.empty())pages.back()->draw(*sheet);
     else if(counting){
         const auto number=std::to_wstring((count+kStep-1)/kStep);
-        sheet->box(280,330,160,200,PAINT_BACK,30,PAINT_PINK);
-        sheet->write(number,360,350,120,PAINT_WHITE,SIDE_MIDDLE,true);
+        theme::count(*sheet,number);
     }
     changed=true;
 }
@@ -126,7 +126,7 @@ void resume(){
 }
 void beep(const char* name){GuideVoice()->Start(SOUND_EFFECT,name,false,0,0,NULL);}
 
-Menu::Menu(std::wstring h,std::function<std::vector<Row>()> m):heading(std::move(h)),make(std::move(m)),rows(make()){}
+Menu::Menu(std::wstring h,std::function<std::vector<Row>()> m,bool overlay):pause(overlay),heading(std::move(h)),make(std::move(m)),rows(make()){}
 bool Menu::update(const Moves& m){
     const int many=int(rows.size());
     if(m.back){beep("SE_CANCEL");closePage();return true;}
@@ -139,19 +139,7 @@ bool Menu::update(const Moves& m){
     return true;
 }
 void Menu::draw(Sheet& s){
-    constexpr float kRow=64;
-    const float height=110+kRow*float(rows.size())+80,top=std::max(60.f,(1280-height)/2);
-    s.box(50,top,620,height,PAINT_BACK,24,PAINT_PINK);
-    s.write(heading,360,top+30,38,PAINT_PINK,SIDE_MIDDLE,true);
-    float y=top+110;
-    for(size_t i=0;i<rows.size();++i,y+=kRow){
-        const auto& r=rows[i];
-        const bool on=int(i)==at;
-        if(on)s.box(74,y,572,kRow-8,PAINT_ROW,12,PAINT_PINK);
-        s.write(r.name,100,y+12,26,on?PAINT_WHITE:PAINT_SOFT,SIDE_LEFT,on,r.value.empty()?520:330.f);
-        if(!r.value.empty())s.write(on&&r.change?L"‹  "+r.value+L"  ›":r.value,622,y+12,26,PAINT_YELLOW,SIDE_RIGHT,on);
-    }
-    s.write(rows[size_t(at)].help,360,y+16,20,PAINT_SOFT,SIDE_MIDDLE);
+    theme::menu(s,heading,rows,at,pause);
 }
 
 void openPage(std::unique_ptr<Page> page){

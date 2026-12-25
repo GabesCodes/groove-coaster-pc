@@ -88,6 +88,8 @@ Sheet::Sheet():dots(size_t(kWidth)*kHeight){
     (void)gdi;
     tools=std::make_unique<Tools>(dots.data());
 }
+Gdiplus::Graphics& Sheet::graphics(){return tools->on;}
+void Sheet::copyFrom(const Sheet& other){std::copy(other.dots.begin(),other.dots.end(),dots.begin());}
 Sheet::~Sheet()=default;
 void Sheet::clear(){tools->on.Clear(Gdiplus::Color(0,0,0,0));}
 void Sheet::box(float x,float y,float w,float h,unsigned color,float radius,unsigned edge){

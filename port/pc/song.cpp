@@ -79,7 +79,7 @@ void openSongMenu(){
     flow::note("Pause in song %d, frame %d",Options()->stageId,Tune()->frame);
     openPage(std::make_unique<Menu>(L"Pause",[tutorial]{
         std::vector<Row> rows;
-        rows.push_back({L"Continue",L"",L"The song goes on right where it is, after a count of three.",[]{closePanel({},true);},{}});
+        rows.push_back({L"Continue",L"",L"Resume after a count of three.",[]{closePanel({},true);},{}});
         if(courseRuns()){
             rows.push_back({L"Begin the course again",L"",L"From its first song. The song you are playing does not count.",[]{closePanel(leaveForFirst);},{}});
             rows.push_back({L"Stop the course",L"",L"Back to the song list. Songs you have finished are saved.",[]{closePanel(leave);},{}});
@@ -89,7 +89,7 @@ void openSongMenu(){
         rows.push_back({tutorial?L"Leave the tutorial":L"Back to the song list",L"",
             tutorial?L"Back to the choice of game.":L"The song does not count, and you get the item back.",[]{closePanel(leave);},{}});
         return rows;
-    }));
+    },true));
 }
 void restartSong(){
     if(!songRuns()||flow::hasTask("CTutorial2DTask")||courseRuns())return; // a song of a course has only one try
