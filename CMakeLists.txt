@@ -64,4 +64,4 @@ set_target_properties(soft9 PROPERTIES OUTPUT_NAME d3d9 ARCHIVE_OUTPUT_NAME soft
 add_executable(delays WIN32 EXCLUDE_FROM_ALL port/delays.cpp)
 set_target_properties(delays PROPERTIES OUTPUT_NAME Delays)
 target_compile_options(delays PRIVATE /W4 /permissive- /wd4100 /wd4456 /wd4459 /wd4996)
-target_link_libraries(delays PRIVATE avrt d3d9 d3d11 dxgi dsound dwmapi dxguid ole32 user32 gdi32 winmm)
+target_link_libraries(delays PRIVATE avrt d3d9 d3d11 dxgi dsound dwmapi dxguid ole32 powrprof user32 gdi32 winmm)

@@ -8,7 +8,7 @@
  * the differences count, not the numbers themselves. The newer ways are also measured with the clock of the device, the
  * only ruler for the way without the mixer ("exclusive").
  *
- * Picture: the window changes its shade of dark grey. Two rulers: Windows' copy of the desktop ("duplication") for both
+ * Picture: the window changes its shade of dark blue. Two rulers: Windows' copy of the desktop ("duplication") for both
  * ways, and for the newer way also Windows' report of when the monitor took the picture.
  *
  *     Delays.exe [--sound] [--picture] [--shared] [--quiet] [--speakers <part of the name>]
@@ -30,6 +30,7 @@
 #include <dwmapi.h>
 #include <dxgi1_5.h>
 #include <mmdeviceapi.h>
+#include <powrprof.h>
 #include <propsys.h>
 #include <propkeydef.h>
 #include <functiondiscoverykeys_devpkey.h>
@@ -48,9 +49,11 @@
 namespace {
 using Microsoft::WRL::ComPtr;
 constexpr int kTrials=40;          ///< Clicks or changes of shade for each way.
+constexpr int kBlue=40;            ///< Our shades are a little blue, so that no other window is taken for ours.
 constexpr float kLoud=.08f,        ///< How loud a click is, 1 is the most.
     kHeard=.03f;                   ///< From here on it counts as heard.
-std::string report;                ///< What goes to the file and to the message.
+std::string report,                ///< What goes to the file and to the message.
+    trouble;                       ///< Why the last picture was not seen, empty if it was.
 double rate=1;                     ///< Ticks of the clock in a millisecond.
 std::mt19937 dice{471};            ///< Makes the waiting times uneven, so that no trial keeps step with Windows.
 
@@ -68,6 +71,12 @@ void say(const char* text,...){
 }
 /** The time in milliseconds. */
 double now(){LARGE_INTEGER t;QueryPerformanceCounter(&t);return double(t.QuadPart)/rate;}
+/**
+ * Notes in #trouble why a picture was not seen.
+ * @param what  What went wrong.
+ * @param code  An error code or another number.
+ */
+void blame(const char* what,unsigned code){char t[120];snprintf(t,sizeof t,"%s: %08x",what,code);trouble=t;}
 /** Answers Windows for the window, if there is one. */
 void answer(){MSG m;while(PeekMessageW(&m,nullptr,0,0,PM_REMOVE)){TranslateMessage(&m);DispatchMessageW(&m);}}
 /** Waits between two trials, 40 to 73 milliseconds. */
@@ -488,14 +497,14 @@ public:
      * @return When Windows put it on the desktop, or below 0.
      */
     double see(int shade){
-        const double until=now()+300;
+        const double begun=now()-20,until=now()+300;
         while(now()<until){
             DXGI_OUTDUPL_FRAME_INFO info{};
             ComPtr<IDXGIResource> resource;
             const HRESULT h=desktop->AcquireNextFrame(20,&info,&resource);
             answer();
-            if(h==DXGI_ERROR_WAIT_TIMEOUT)continue;
-            if(FAILED(h))return -1;
+            if(h==DXGI_ERROR_WAIT_TIMEOUT){if(trouble.empty())blame("the desktop did not change",0);continue;}
+            if(FAILED(h)){blame("the desktop cannot be read",unsigned(h));return -1;}
             bool same=false;
             ComPtr<ID3D11Texture2D> picture;
             if(info.LastPresentTime.QuadPart&&SUCCEEDED(resource.As(&picture))){
@@ -505,12 +514,14 @@ public:
                 context->CopySubresourceRegion(pixel.Get(),0,0,0,0,picture.Get(),0,&box);
                 D3D11_MAPPED_SUBRESOURCE m{};
                 if(SUCCEEDED(context->Map(pixel.Get(),0,D3D11_MAP_READ,0,&m))){
-                    same=std::abs(*static_cast<BYTE*>(m.pData)-shade)<8;
+                    const BYTE* bgra=static_cast<BYTE*>(m.pData);
+                    same=std::abs(bgra[0]-shade-kBlue)<8&&std::abs(bgra[2]-shade)<8;
+                    if(!same)blame("the desktop has another color",*static_cast<unsigned*>(m.pData));
                     context->Unmap(pixel.Get(),0);
                 }
             }
             desktop->ReleaseFrame();
-            if(same)return double(info.LastPresentTime.QuadPart)/rate;
+            if(same&&double(info.LastPresentTime.QuadPart)/rate>=begun)return double(info.LastPresentTime.QuadPart)/rate;
         }
         return -1;
     }
@@ -520,8 +531,6 @@ class Painter {
     ComPtr<IDirect3D9Ex> api;      ///< Direct3D of the new way.
     ComPtr<IDirect3D9> plain;      ///< Direct3D of the old way.
     ComPtr<IDirect3DDevice9> device; ///< The device of either.
-    ComPtr<IDirect3DSwapChain9Ex> chain; ///< Only the new way: tells when a picture was shown.
-    bool fresh=false;              ///< The new way.
 public:
     /**
      * Opens it.
@@ -532,7 +541,6 @@ public:
      * @return What Direct3D says.
      */
     HRESULT open(HWND window,bool newer,int width,int height){
-        fresh=newer;
         D3DPRESENT_PARAMETERS p{};
         p.BackBufferWidth=UINT(width);p.BackBufferHeight=UINT(height);p.BackBufferFormat=D3DFMT_X8R8G8B8;
         p.BackBufferCount=newer?2:1;p.SwapEffect=newer?D3DSWAPEFFECT_FLIPEX:D3DSWAPEFFECT_COPY;
@@ -546,9 +554,6 @@ public:
         if(SUCCEEDED(h))h=api->CreateDeviceEx(0,D3DDEVTYPE_HAL,window,D3DCREATE_HARDWARE_VERTEXPROCESSING,&p,nullptr,&made);
         if(SUCCEEDED(h))h=made->SetMaximumFrameLatency(1);
         if(SUCCEEDED(h))h=made.As(&device);
-        ComPtr<IDirect3DSwapChain9> first;
-        if(SUCCEEDED(h))h=device->GetSwapChain(0,&first);
-        if(SUCCEEDED(h))h=first.As(&chain);
         return h;
     }
     /**
@@ -557,30 +562,113 @@ public:
      * @return What Direct3D says.
      */
     HRESULT show(int shade){
-        device->Clear(0,nullptr,D3DCLEAR_TARGET,D3DCOLOR_XRGB(shade,shade,shade),1,0);
+        device->Clear(0,nullptr,D3DCLEAR_TARGET,D3DCOLOR_XRGB(shade,shade,shade+kBlue),1,0);
         return device->Present(nullptr,nullptr,nullptr,nullptr);
     }
+};
+/** Shows the window's shade with DXGI, the way of newer programs. It reports when the monitor took a picture. */
+class Flipper {
+    ComPtr<ID3D11Device> device;   ///< The graphics card.
+    ComPtr<ID3D11DeviceContext> context; ///< Draws.
+    ComPtr<IDXGISwapChain1> chain; ///< The pictures.
+    ComPtr<IDXGISwapChainMedia> media; ///< Tells whether the desktop was in between.
+public:
+    int straight=0;                ///< Pictures that went to the monitor without the desktop's compositor.
     /**
-     * Waits until the monitor has taken the last picture. Only the new way.
+     * Opens it.
+     * @param window  The window. Its size counts.
+     * @return What Windows says.
+     */
+    HRESULT open(HWND window){
+        ComPtr<IDXGIDevice1> dxgi;
+        ComPtr<IDXGIAdapter> card;
+        ComPtr<IDXGIFactory2> factory;
+        HRESULT h=D3D11CreateDevice(nullptr,D3D_DRIVER_TYPE_HARDWARE,nullptr,0,nullptr,0,D3D11_SDK_VERSION,&device,nullptr,&context);
+        if(SUCCEEDED(h))h=device.As(&dxgi);
+        if(SUCCEEDED(h))h=dxgi->SetMaximumFrameLatency(1);
+        if(SUCCEEDED(h))h=dxgi->GetAdapter(&card);
+        if(SUCCEEDED(h))h=card->GetParent(IID_PPV_ARGS(&factory));
+        DXGI_SWAP_CHAIN_DESC1 d{};
+        d.Format=DXGI_FORMAT_B8G8R8A8_UNORM;d.SampleDesc.Count=1;d.BufferUsage=DXGI_USAGE_RENDER_TARGET_OUTPUT;
+        d.BufferCount=2;d.SwapEffect=DXGI_SWAP_EFFECT_FLIP_DISCARD;
+        if(SUCCEEDED(h))h=factory->CreateSwapChainForHwnd(device.Get(),window,&d,nullptr,nullptr,&chain);
+        if(SUCCEEDED(h))h=chain.As(&media);
+        return h;
+    }
+    /**
+     * Shows a shade.
+     * @param shade  0 to 255.
+     * @return What Windows says.
+     */
+    HRESULT show(int shade){
+        ComPtr<ID3D11Texture2D> back;
+        ComPtr<ID3D11RenderTargetView> view;
+        HRESULT h=chain->GetBuffer(0,IID_PPV_ARGS(&back));
+        if(SUCCEEDED(h))h=device->CreateRenderTargetView(back.Get(),nullptr,&view);
+        if(FAILED(h))return h;
+        const float color[]{float(shade)/255,float(shade)/255,float(shade+kBlue)/255,1};
+        context->ClearRenderTargetView(view.Get(),color);
+        return chain->Present(1,0);
+    }
+    /**
+     * Waits until the monitor has taken the last picture.
      * @param apart  Milliseconds between two pictures of the monitor.
      * @return When that was, or below 0.
      */
     double shown(double apart){
         UINT mine=0;
-        if(!chain||FAILED(chain->GetLastPresentCount(&mine)))return -1;
-        for(const double until=now()+300;now()<until;){
-            D3DPRESENTSTATS s{};
-            if(SUCCEEDED(chain->GetPresentStats(&s))&&s.PresentCount==mine&&s.SyncQPCTime.QuadPart)
-                return double(s.SyncQPCTime.QuadPart)/rate-double(s.SyncRefreshCount-s.PresentRefreshCount)*apart;
+        chain->GetLastPresentCount(&mine);
+        for(const double until=now()+300;now()<until;Sleep(0)){
+            DXGI_FRAME_STATISTICS_MEDIA s{};
             answer();
-            Sleep(0);
+            const HRESULT h=media->GetFrameStatisticsMedia(&s);
+            if(FAILED(h))blame("Windows does not report pictures",unsigned(h));
+            else if(s.PresentCount!=mine)blame("Windows reports another picture, this many earlier",mine-s.PresentCount);
+            else if(!s.SyncQPCTime.QuadPart)blame("Windows reports no time",0);
+            else{
+                straight+=s.CompositionMode!=DXGI_FRAME_PRESENTATION_MODE_COMPOSED;
+                return double(s.SyncQPCTime.QuadPart)/rate-double(int(s.SyncRefreshCount-s.PresentRefreshCount))*apart;
+            }
         }
         return -1;
     }
 };
+std::atomic<int> monitorState=-1;  ///< What Windows says of the monitor: 0 off, 1 on, 2 dimmed, -1 nothing yet.
+/**
+ * Windows tells a change of #monitorState, and the state at the beginning.
+ * @param type     What happened.
+ * @param setting  A `POWERBROADCAST_SETTING`.
+ * @return Always 0.
+ */
+ULONG CALLBACK monitorChanged(void*,ULONG type,void* setting){
+    if(type==PBT_POWERSETTINGCHANGE)monitorState=int(*static_cast<POWERBROADCAST_SETTING*>(setting)->Data);
+    return 0;
+}
+/** Wakes the monitor if it sleeps, and says so. Without it Windows puts nothing together. */
+void wakeMonitor(){
+    DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS to{monitorChanged,nullptr};
+    HPOWERNOTIFY ask=nullptr;
+    PowerSettingRegisterNotification(&GUID_CONSOLE_DISPLAY_STATE,DEVICE_NOTIFY_CALLBACK,&to,&ask);
+    for(int i=0;i<20&&monitorState<0;++i)Sleep(10);
+    const int before=monitorState;
+    SetThreadExecutionState(ES_CONTINUOUS|ES_DISPLAY_REQUIRED|ES_SYSTEM_REQUIRED);
+    // Also when it is on: only a program that has just sent input may put its window in front.
+    {
+        for(const LONG way:{1L,-1L}){
+            INPUT move{};
+            move.type=INPUT_MOUSE;move.mi.dx=way;move.mi.dwFlags=MOUSEEVENTF_MOVE;
+            SendInput(1,&move,sizeof move);
+        }
+        for(const double until=now()+8000;now()<until&&monitorState!=1;)Sleep(50);
+        if(before!=1)Sleep(3000);
+    }
+    say("  The monitor was %s, now it is %s",before==1?"on":before==0?"off":"dimmed or unknown",monitorState==1?"on":"not on");
+    if(ask)PowerSettingUnregisterNotification(ask);
+}
 /** Measures both ways of the picture. @param window The program's window. */
 void measurePicture(HWND window){
     say("PICTURE, from the end of drawing");
+    wakeMonitor();
     DWM_TIMING_INFO t{};
     t.cbSize=sizeof t;
     if(FAILED(DwmGetCompositionTimingInfo(nullptr,&t))||!t.qpcRefreshPeriod){say("  No monitor.");return;}
@@ -590,24 +678,44 @@ void measurePicture(HWND window){
     SetWindowPos(window,HWND_TOPMOST,0,0,width,height,SWP_SHOWWINDOW);
     SetForegroundWindow(window);
     ShowCursor(FALSE);
-    for(const bool newer:{false,true})for(const bool byMonitor:{false,true}){
-        if(byMonitor&&!newer)continue;                                 // Windows does not tell for the old way
-        const char* way=!newer?"Today: copied (on the desktop)":byMonitor?"New: flipped (on the monitor)":"New: flipped (on the desktop)";
-        Painter painter;
-        Eye eye;
-        HRESULT h=painter.open(window,newer,width,height);
-        if(SUCCEEDED(h)&&!byMonitor)h=eye.open();
-        if(FAILED(h)){say("  %-52s does not open: %08x",way,unsigned(h));continue;}
+    const auto run=[&](const char* way,const std::function<HRESULT(int)>& show,const std::function<double(int)>& see){
         std::vector<double> times;
         for(int i=-4;i<kTrials;++i){                                   // the first ones only warm up
             const int shade=i&1?52:24;
             const double begun=now();
-            if(FAILED(painter.show(shade)))break;
-            const double seen=byMonitor?painter.shown(apart):eye.see(shade);
-            if(i>=0&&seen>=0)times.push_back(seen-begun);
+            trouble.clear();
+            if(const HRESULT h=show(shade);FAILED(h)){blame("nothing can be shown",unsigned(h));break;}
+            const double seen=see(shade);
+            if(i>=0&&seen>=begun)times.push_back(seen-begun);
+            else if(trouble.empty())blame("a time that cannot be, in ms",unsigned(int(seen-begun)));
             rest();
         }
         sayTimes(way,times);
+        if(times.size()<kTrials&&!trouble.empty())say("    %s",trouble.c_str());
+        if(const HWND top=WindowFromPoint({width/2,height/2});top!=window){
+            char kind[100]="?";
+            GetClassNameA(top,kind,sizeof kind);
+            say("    Another window is in front: %s",kind);
+        }
+    };
+    for(const bool newer:{false,true}){
+        const char* way=newer?"Direct3D 9Ex, flipped: until the desktop has it":"Today, copied: until the desktop has it";
+        Painter painter;
+        Eye eye;
+        HRESULT h=painter.open(window,newer,width,height);
+        if(SUCCEEDED(h))h=eye.open();
+        if(FAILED(h)){say("  %-52s does not open: %08x",way,unsigned(h));continue;}
+        run(way,[&](int shade){return painter.show(shade);},[&](int shade){return eye.see(shade);});
+    }
+    // A window that does not cover everything goes through the desktop's compositor, like the game today.
+    for(const bool whole:{false,true}){
+        const char* way=whole?"DXGI, full screen: until the monitor takes it":"DXGI, through the desktop: until the monitor takes it";
+        SetWindowPos(window,HWND_TOPMOST,0,0,width,height-(whole?0:80),SWP_SHOWWINDOW);
+        answer();
+        Flipper flipper;
+        if(const HRESULT h=flipper.open(window);FAILED(h)){say("  %-52s does not open: %08x",way,unsigned(h));continue;}
+        run(way,[&](int shade){return flipper.show(shade);},[&](int){return flipper.shown(apart);});
+        say("    straight to the monitor: %d of %d",flipper.straight,kTrials+4);
     }
     ShowCursor(TRUE);
     ShowWindow(window,SW_HIDE);
