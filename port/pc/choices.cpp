@@ -14,6 +14,7 @@
 #include "pages.hpp"
 #include "records.hpp"
 #include "sides.hpp"
+#include "speakers.hpp"
 #include "store.hpp"
 #include "timing.hpp"
 #include <filesystem>
@@ -62,6 +63,29 @@ void openPicture(){
             {L"Back",L"",L"The game itself always runs at 60 frames a second.",[]{closePage();},{}}};
     }));
 }
+/** Asks before the game takes the loudspeakers for itself. */
+void warnAlone(){
+    openPage(std::make_unique<Menu>(L"Mute other programs?",[]{
+        return std::vector<Row>{
+            {L"Keep sharing",L"",L"Warning: exclusive mutes Discord, music and all other programs.",[]{closePage();},{}},
+            {L"Use exclusive",L"",L"Only the game is heard, until you switch to another window.",[]{setSoundWay(WAY_ALONE);closePage();},{}}};
+    }));
+}
+/** Opens the page about the way to the loudspeakers. */
+void openSpeakers(){
+    openPage(std::make_unique<Menu>(L"Sound output",[]{
+        const auto way=soundWay();
+        const auto in=[way](SoundWay w){return way==w?L"In use":L"";};
+        const bool no=aloneRefused();
+        return std::vector<Row>{
+            {L"Standard",in(WAY_ARCADE),L"As before, with the longest delay.",[]{setSoundWay(WAY_ARCADE);},{}},
+            {L"Modern",in(WAY_SHARED),L"Less delay. You still hear other programs.",[]{setSoundWay(WAY_SHARED);},{}},
+            {L"Exclusive",no?L"Refused":in(WAY_ALONE),no?L"Your speakers do not allow it. Modern is used instead.":
+                L"Least delay, but mutes Discord, music and all other programs.",[way]{if(way!=WAY_ALONE)warnAlone();},{}},
+            {L"Timing…",L"",L"Measure again after a change: the sound comes earlier or later.",openTiming,{}},
+            {L"Back",L"",L"",[]{closePage();},{}}};
+    }));
+}
 }
 void openOptions(){
     openPage(std::make_unique<Menu>(L"Options",[]{
@@ -71,6 +95,7 @@ void openOptions(){
             volume(L"Music",L"Songs and the music of the menus.","volume.music"),
             volume(L"Effects and voices",L"Taps, menu sounds and the navigator.","volume.effects"),
             {L"Picture…",pictureScale()>1||smoothMotion()?L"Improved":L"Arcade",L"Sharpness, smooth motion, full screen.",openPicture,{}},
+            {L"Sound output…",soundWay()==WAY_ARCADE?L"Standard":soundWay()==WAY_SHARED?L"Modern":L"Exclusive",L"Less delay between your press and its sound.",openSpeakers,{}},
             choice(L"Quick start",L"Starts with your card in the song list of Free Play.","start.quick",0),
             choice(L"Go to the last song",L"The song list opens where you left it.","list.open",1),
             choice(L"Countdowns",L"The arcade's time limits in the menus. Free Play never has them.","menu.limits",0),

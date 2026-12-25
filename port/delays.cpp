@@ -11,6 +11,7 @@
  * Picture: the window changes its shade of dark blue. Two rulers: Windows' copy of the desktop ("duplication") for both
  * ways, and for the newer way also Windows' report of when the monitor took the picture.
  *
+ *     Delays.exe --level <seconds>          only measures how loud everything is that Windows plays
  *     Delays.exe [--sound] [--picture] [--shared] [--quiet] [--speakers <part of the name>]
  *
  * Without the first two it measures both. `--shared` leaves out the way that takes the loudspeakers for itself, which
@@ -117,6 +118,29 @@ public:
         if(SUCCEEDED(h))h=client->GetService(IID_PPV_ARGS(&capture));
         if(SUCCEEDED(h))h=client->Start();
         return h;
+    }
+    /**
+     * Measures how loud everything is that Windows plays.
+     * @param seconds  For so long.
+     */
+    void level(int seconds){
+        double sum=0,most=0;
+        UINT64 all=0;
+        for(const double until=now()+seconds*1000.;now()<until;){
+            UINT32 count=0;
+            BYTE* data=nullptr;
+            DWORD flags=0;
+            if(FAILED(capture->GetNextPacketSize(&count)))return;
+            if(!count){Sleep(2);continue;}
+            if(FAILED(capture->GetBuffer(&data,&count,&flags,nullptr,nullptr)))return;
+            if(!(flags&AUDCLNT_BUFFERFLAGS_SILENT))for(UINT32 i=0;i<count*format->nChannels;++i){
+                const double v=reinterpret_cast<float*>(data)[i];
+                sum+=v*v;most=std::max(most,std::abs(v));
+            }
+            all+=UINT64(count)*format->nChannels;
+            capture->ReleaseBuffer(count);
+        }
+        say("Everything that was played in %d s: %.2f dB on average, %.2f dB at most",seconds,10*std::log10(sum/double(std::max<UINT64>(all,1))+1e-20),20*std::log10(most+1e-10));
     }
     /**
      * Listens.
@@ -747,12 +771,18 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR line,int){
     c.hbrBackground=static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
     RegisterClassW(&c);
     const HWND window=CreateWindowW(c.lpszClassName,L"Delays",WS_POPUP,0,0,64,64,nullptr,nullptr,instance,nullptr);
-    if(sound||!picture){
+    if(const auto at=wish.find(L"--level ");at!=wish.npos){
+        ComPtr<IMMDeviceEnumerator> all;
+        ComPtr<IMMDevice> device;
+        Ear ear;
+        if(SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator),nullptr,CLSCTX_ALL,IID_PPV_ARGS(&all)))&&
+           SUCCEEDED(all->GetDefaultAudioEndpoint(eRender,eConsole,&device))&&SUCCEEDED(ear.open(device.Get())))ear.level(_wtoi(wish.c_str()+at+8));
+    }else if(sound||!picture){
         std::wstring speakers;
         if(const auto at=wish.find(L"--speakers ");at!=wish.npos)speakers=wish.substr(at+11);
         measureSound(window,speakers,wish.find(L"--shared")==wish.npos);
     }
-    if(picture||!sound)measurePicture(window);
+    if(wish.find(L"--level ")==wish.npos&&(picture||!sound))measurePicture(window);
     DestroyWindow(window);
     timeEndPeriod(1);
     wchar_t path[MAX_PATH];

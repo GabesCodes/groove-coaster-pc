@@ -22,9 +22,15 @@ void icon(Sheet& s,const std::wstring& name,float x,float y,float size){
         line({{-6,10},{-6,-12},{15,-18},{15,5}});
         line({{-6,-6},{15,-12}});
         path.AddEllipse(-17,6,11,9);path.AddEllipse(4,1,11,9);
-    }else if(name==L"Effects and voices"||name==L"Sound delay"){
+    }else if(name==L"Effects and voices"||name==L"Sound delay"||name==L"Sound output"||name==L"Modern"||name==L"Keep sharing"){
         line({{-18,-6},{-11,-6},{-3,-14},{-3,14},{-11,6},{-18,6},{-18,-6}});
         for(int r:{10,17}){path.StartFigure();path.AddArc(-r,-r,r*2,r*2,-48,96);}
+    }else if(name==L"Standard"){
+        line({{-14,-6},{-7,-6},{1,-14},{1,14},{-7,6},{-14,6},{-14,-6}});
+        path.StartFigure();path.AddArc(-6,-10,20,20,-48,96);
+    }else if(name==L"Exclusive"||name==L"Use exclusive"){
+        path.AddArc(-15,-16,30,30,180,180);
+        for(int a:{-18,11})path.AddRectangle(Rect(a,-1,7,15));
     }else if(name==L"Picture"||name==L"Sharpness"||name==L"Full screen"||name==L"Beside the picture"||name==L"Picture delay"){
         path.AddRectangle(Rect(-18,-14,36,24));
         line({{0,10},{0,16}});line({{-9,16},{9,16}});

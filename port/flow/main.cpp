@@ -35,6 +35,7 @@
 #include "../pc/pages.hpp"
 #include "../pc/preview.hpp"
 #include "../pc/sides.hpp"
+#include "../pc/speakers.hpp"
 #include "../pc/quick.hpp"
 #include "../pc/song.hpp"
 #include "../pc/store.hpp"
@@ -363,6 +364,7 @@ void stop(){
     if(boot<7)flow::note("Ended while starting, step %d, %d %d",boot,flat?flat->State():0,scene?scene->State():0);
 #ifdef PC_EDITION
     pc::dropPanel();
+    pc::closeSpeakers();
     pc::closeSides();
     pc::closePreview();
 #endif
@@ -519,6 +521,7 @@ int run(){
         if(!running||(args.frames&&frame>=args.frames))break;
 #ifdef PC_EDITION
         testClock=main;
+        pc::watchSpeakers();
         openPanels();
         const bool rush=pc::rushing()&&!pc::panelOpen();
         if(rush)flow::pressForTest(boot==7?pc::rushButtons():0);
