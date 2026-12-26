@@ -289,22 +289,39 @@ def menus(expect):
             # Every single picture after a quick start: what was drawn during it must not be in the first one.
             "quick": ((700, 292), 4200, 400, ["--quick", "--auto", "--list", "BDDB", "--set", "wide.always=1", "--set", "picture.smooth=1"]),
             "narrow": ((900, 1000), 3700, 50, ["--auto", "--list", letters])}
+    # The same again with the faster display. Its Direct3D refuses the managed pool, for whoever asks for it.
+    jobs["faster"] = (*jobs["list"][:3], [*jobs["list"][3], "--set", "picture.modern=1"])
 
     def go(name):
         """One run through the menus."""
         size, frames, every, options = jobs[name]
         folder = HERE / f"menus-{name}"
+        shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir()
         shutil.copyfile(OUT / "pc/card.sav", folder / "arcade.sav")
         (folder / "pc.ini").write_text(f"picture.wide=1\nlist.open=0\nwide.width={size[0]}\nwide.height={size[1]}\n")
         env = dict(game_data(), **{k: str(folder) for k in ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP")})
+        if name == "faster":
+            env |= {"SOFT9_EX": "1", "SOFT9_LOG": str(folder / "soft9.log")}
         code = subprocess.run([str(HERE / "exe/gc471_pc.exe"), "--fast", "--profile", str(folder), "--frames", str(frames), "--shots", str(every), str(folder / "p"),
                                *options], env=env, cwd=folder, creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS).returncode
         return folder / "p", (folder / "arcade.log").read_text(errors="replace"), code
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         ran = dict(zip(jobs, pool.map(go, jobs)))
+
+    def ready(name):
+        """The frame in which the game had loaded. It depends on the disk, and all that follows moves with it."""
+        return re.search(r"^ *(\d+) Start CGameTotalTask", ran[name][1], re.M)[1]
+    for _ in range(8):
+        if ready("list") == ready("faster"):
+            break
+        ran["faster"] = go("faster")
+        if ready("list") != ready("faster"):
+            ran["list"] = go("list")
     seen = set()
     for name, (_, log, code) in ran.items():
+        if name == "faster":       # there is no graphics card behind the test's Direct3D that could show the pictures so
+            log = re.sub(r"^.*newer way to show pictures does not work, so the usual one is used: device .*$", "", log, flags=re.M)
         count = re.search(r"Menus arranged for the window: (\d+) frames", log)
         stray = re.findall(r"no place for a picture: (.*)$", log, re.M)
         lost = {m for m in re.findall(r"not shown in \d+ frames: (.*)$", log, re.M)} - KEPT_OUT
@@ -333,6 +350,16 @@ def menus(expect):
         found["tabs"].append(alike(shot, (104, 86, 612, 116), usual, (188, 153.5, 716, 184.5)))
     expect(len(found["jacket"]) > 3 and all(np.median(v) > .9 for v in found.values()),
            f"menus: the same at another place in {len(found['jacket'])} pictures of the list: {', '.join(f'{k} {np.median(v or [0]):.3f}' for k, v in found.items())}")
+    folder = ran["faster"][0]
+    refused = [line for line in (folder.parent / "soft9.log").read_text().splitlines() if "managed pool" in line]
+    # Up to where both runs did the same in the same frames. The list of the songs loads in the background, too. So do its
+    # small pictures, and the log does not tell when: the usual display differs from itself in one picture now and then.
+    told = [[(int(n), what) for n, what in re.findall(r"^ *(\d+) ((?:Start|List:|  play) .*)$", ran[k][1], re.M)] for k in ("list", "faster")]
+    until = next((min(a[0], b[0]) for a, b in zip(*told) if a != b), jobs["list"][1])
+    pairs = [(p, folder / p.name) for p in sorted(ran["list"][0].glob("*-wide.bmp")) if int(p.name[:6]) < until]
+    odd = [p.name for p, q in pairs if not q.exists() or p.read_bytes() != q.read_bytes()]
+    expect("newer way to show pictures does not work" in ran["faster"][1] and not refused and len(pairs) > 100 and len(odd) < 3,
+           f"menus, faster display: {len(pairs) - len(odd)} of {len(pairs)} pictures as with the usual one {odd or ''}, no memory refused {refused or ''}")
     folder, log, _ = ran["narrow"]
     apart = []
     for shot in sorted(folder.glob("*-wide.bmp")):

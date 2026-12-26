@@ -15,6 +15,7 @@
 #include <functional>
 #include <utility>
 #include <vector>
+#include <wrl/client.h>
 namespace pc {
 /**
  * Puts the recorder in front of a device.
@@ -24,6 +25,11 @@ namespace pc {
 IDirect3DDevice9* recordOn(IDirect3DDevice9* real);
 /** The device behind the recorder. NULL without one. */
 IDirect3DDevice9* realDevice();
+/**
+ * Makes a device for code of the game that draws a second time. It notes nothing, but as in the recorder managed memory
+ * becomes another kind where Direct3D has none, see flipMemory(). NULL without a recorder.
+ */
+Microsoft::WRL::ComPtr<IDirect3DDevice9> quietDevice();
 /** Notes the draw calls from now on, or not. Switching it off forgets the notes. */
 void record(bool on);
 /** The frame is complete: its notes can be played, and the next one begins. */

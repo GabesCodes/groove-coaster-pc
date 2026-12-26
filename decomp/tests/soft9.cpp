@@ -8,6 +8,8 @@
  *
  * - `SOFT9_LOG=<file>`: every unsupported or invalid call once, and the speed.
  * - `SOFT9_DUMP=<folder>;<n>`: the back buffer as BMP at every n-th Present.
+ * - `SOFT9_EX=1`: there is also Direct3D 9Ex. As in Windows, its devices refuse the managed pool. It shares nothing with
+ *   DXGI.
  *
  * CMake builds it as the target `soft9`. By hand: `cl /LD /std:c++20 /O2 /arch:AVX2 /EHsc /MT soft9.cpp /Fe:d3d9.dll
  * user32.lib gdi32.lib`.
@@ -1731,8 +1733,9 @@ struct Feed {
     UINT stride=0;                 ///< Bytes of a vertex.
 };
 /** The device. */
-class Device final:public IDirect3DDevice9 {
+class Device final:public IDirect3DDevice9Ex {
     IDirect3D9* const parent;      ///< The factory that made it.
+    bool newer=false;              ///< Was made by CreateDeviceEx().
     ULONG refs=1;                  ///< References, also one for each object that the program holds.
     D3DDEVICE_CREATION_PARAMETERS made{}; ///< How the program asked for it.
     D3DPRESENT_PARAMETERS present{}; ///< Size and format of the back buffer.
@@ -2390,7 +2393,7 @@ public:
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id,void** out)override{
         if(!out)return E_POINTER;
         *out=nullptr;
-        if(id!=__uuidof(IUnknown)&&id!=__uuidof(IDirect3DDevice9))return E_NOINTERFACE;
+        if(id!=__uuidof(IUnknown)&&id!=__uuidof(IDirect3DDevice9)&&!(newer&&id==__uuidof(IDirect3DDevice9Ex)))return E_NOINTERFACE;
         *out=this;AddRef();return S_OK;
     }
     /** Copies the state. */
@@ -2455,6 +2458,7 @@ public:
         if(!out)return D3DERR_INVALIDCALL;
         *out=nullptr;
         if(!w||!h||w>4096||h>4096)return refuse("CreateTexture size");
+        if(newer&&pool==D3DPOOL_MANAGED)return refuse("CreateTexture: the managed pool in Direct3D 9Ex");
         if(!sizeOf(f)){note("not supported: texture format %d",int(f));return D3DERR_INVALIDCALL;}
         if(usage&D3DUSAGE_AUTOGENMIPMAP)note("not supported: AUTOGENMIPMAP");
         if((usage&(D3DUSAGE_RENDERTARGET|D3DUSAGE_DYNAMIC))&&pool==D3DPOOL_MANAGED)return refuse("CreateTexture: this usage in the managed pool");
@@ -2472,12 +2476,14 @@ public:
     /** Makes a vertex buffer. */
     HRESULT STDMETHODCALLTYPE CreateVertexBuffer(UINT size,DWORD usage,DWORD fvf,D3DPOOL pool,IDirect3DVertexBuffer9** out,HANDLE*)override{
         if(!out||!size)return refuse("CreateVertexBuffer");
+        if(newer&&pool==D3DPOOL_MANAGED)return refuse("CreateVertexBuffer: the managed pool in Direct3D 9Ex");
         if((usage&D3DUSAGE_DYNAMIC)&&pool==D3DPOOL_MANAGED)return refuse("CreateVertexBuffer: dynamic in the managed pool");
         *out=new VertexBuffer(this,{D3DFMT_VERTEXDATA,D3DRTYPE_VERTEXBUFFER,usage,pool,size,fvf});return D3D_OK;
     }
     /** Makes an index buffer. */
     HRESULT STDMETHODCALLTYPE CreateIndexBuffer(UINT size,DWORD usage,D3DFORMAT f,D3DPOOL pool,IDirect3DIndexBuffer9** out,HANDLE*)override{
         if(!out||!size||(f!=D3DFMT_INDEX16&&f!=D3DFMT_INDEX32))return refuse("CreateIndexBuffer");
+        if(newer&&pool==D3DPOOL_MANAGED)return refuse("CreateIndexBuffer: the managed pool in Direct3D 9Ex");
         *out=new IndexBuffer(this,{f,D3DRTYPE_INDEXBUFFER,usage,pool,size});return D3D_OK;
     }
     /** Makes a surface to draw into. */
@@ -2896,6 +2902,40 @@ public:
         if(out)*out=new Query(this,t);
         return D3D_OK;
     }
+
+    // ---- what Direct3D 9Ex adds
+    /** Makes it a device of Direct3D 9Ex. */
+    void makeNewer(){newer=true;}
+    /** Not supported. */
+    HRESULT STDMETHODCALLTYPE SetConvolutionMonoKernel(UINT,UINT,float*,float*)override{return lacking("SetConvolutionMonoKernel");}
+    /** Not supported. */
+    HRESULT STDMETHODCALLTYPE ComposeRects(IDirect3DSurface9*,IDirect3DSurface9*,IDirect3DVertexBuffer9*,UINT,IDirect3DVertexBuffer9*,D3DCOMPOSERECTSOP,int,int)override{return lacking("ComposeRects");}
+    /** The same as Present(). */
+    HRESULT STDMETHODCALLTYPE PresentEx(const RECT* a,const RECT* b,HWND w,const RGNDATA* r,DWORD)override{return Present(a,b,w,r);}
+    /** Always 0. */
+    HRESULT STDMETHODCALLTYPE GetGPUThreadPriority(INT* p)override{if(!p)return D3DERR_INVALIDCALL;*p=0;return D3D_OK;}
+    /** Does nothing. */
+    HRESULT STDMETHODCALLTYPE SetGPUThreadPriority(INT)override{return D3D_OK;}
+    /** Does not wait. */
+    HRESULT STDMETHODCALLTYPE WaitForVBlank(UINT)override{return D3D_OK;}
+    /** Everything is always there. */
+    HRESULT STDMETHODCALLTYPE CheckResourceResidency(IDirect3DResource9**,UINT32)override{return D3D_OK;}
+    /** Does nothing. */
+    HRESULT STDMETHODCALLTYPE SetMaximumFrameLatency(UINT)override{return D3D_OK;}
+    /** Always 3. */
+    HRESULT STDMETHODCALLTYPE GetMaximumFrameLatency(UINT* n)override{if(!n)return D3DERR_INVALIDCALL;*n=3;return D3D_OK;}
+    /** Always fine. */
+    HRESULT STDMETHODCALLTYPE CheckDeviceState(HWND)override{return D3D_OK;}
+    /** Not supported. */
+    HRESULT STDMETHODCALLTYPE CreateRenderTargetEx(UINT,UINT,D3DFORMAT,D3DMULTISAMPLE_TYPE,DWORD,BOOL,IDirect3DSurface9**,HANDLE*,DWORD)override{return lacking("CreateRenderTargetEx");}
+    /** Not supported. */
+    HRESULT STDMETHODCALLTYPE CreateOffscreenPlainSurfaceEx(UINT,UINT,D3DFORMAT,D3DPOOL,IDirect3DSurface9**,HANDLE*,DWORD)override{return lacking("CreateOffscreenPlainSurfaceEx");}
+    /** Not supported. */
+    HRESULT STDMETHODCALLTYPE CreateDepthStencilSurfaceEx(UINT,UINT,D3DFORMAT,D3DMULTISAMPLE_TYPE,DWORD,BOOL,IDirect3DSurface9**,HANDLE*,DWORD)override{return lacking("CreateDepthStencilSurfaceEx");}
+    /** The same as Reset(). */
+    HRESULT STDMETHODCALLTYPE ResetEx(D3DPRESENT_PARAMETERS* p,D3DDISPLAYMODEEX*)override{return Reset(p);}
+    /** Not supported. */
+    HRESULT STDMETHODCALLTYPE GetDisplayModeEx(UINT,D3DDISPLAYMODEEX*,D3DDISPLAYROTATION*)override{return lacking("GetDisplayModeEx");}
 };
 /** Child calls this, because it does not know the device yet. Takes a reference. */
 void addDevice(Device* d){d->AddRef();}
@@ -2906,12 +2946,15 @@ HRESULT deviceOf(Device* d,IDirect3DDevice9** out){return give(d,out);}
 HRESULT Block::Capture(){device->capture(state);return D3D_OK;}
 HRESULT Block::Apply(){device->apply(state);return D3D_OK;}
 
-/** What Direct3DCreate9() gives: one display adapter that makes devices. */
-class Factory final:public IDirect3D9 {
+/** What Direct3DCreate9() and Direct3DCreate9Ex() give: one display adapter that makes devices. */
+class Factory final:public IDirect3D9Ex {
     ULONG refs=1;                  ///< References.
+    const bool newer;              ///< Was made by Direct3DCreate9Ex().
     /** Display modes that it claims to have. */
     static constexpr D3DDISPLAYMODE modes[]={{640,480,60,D3DFMT_X8R8G8B8},{1280,720,60,D3DFMT_X8R8G8B8},{1920,1080,60,D3DFMT_X8R8G8B8}};
 public:
+    /** Makes one. `ex` for one of Direct3D 9Ex. */
+    explicit Factory(bool ex):newer(ex){}
     /** Release() destroys it. */
     virtual ~Factory()=default;
     /** Takes a reference. */
@@ -2922,7 +2965,7 @@ public:
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id,void** out)override{
         if(!out)return E_POINTER;
         *out=nullptr;
-        if(id!=__uuidof(IUnknown)&&id!=__uuidof(IDirect3D9))return E_NOINTERFACE;
+        if(id!=__uuidof(IUnknown)&&id!=__uuidof(IDirect3D9)&&!(newer&&id==__uuidof(IDirect3D9Ex)))return E_NOINTERFACE;
         *out=this;AddRef();return S_OK;
     }
     /** Does nothing. */
@@ -2974,14 +3017,36 @@ public:
         *out=Device::make(this,{i,type,focus,behaviour},p);
         return *out?D3D_OK:refuse("CreateDevice");
     }
+    /** Not supported. */
+    UINT STDMETHODCALLTYPE GetAdapterModeCountEx(UINT,const D3DDISPLAYMODEFILTER*)override{note("not supported: GetAdapterModeCountEx");return 0;}
+    /** Not supported. */
+    HRESULT STDMETHODCALLTYPE EnumAdapterModesEx(UINT,const D3DDISPLAYMODEFILTER*,UINT,D3DDISPLAYMODEEX*)override{return lacking("EnumAdapterModesEx");}
+    /** Not supported. */
+    HRESULT STDMETHODCALLTYPE GetAdapterDisplayModeEx(UINT,D3DDISPLAYMODEEX*,D3DDISPLAYROTATION*)override{return lacking("GetAdapterDisplayModeEx");}
+    /** Makes a device of Direct3D 9Ex. */
+    HRESULT STDMETHODCALLTYPE CreateDeviceEx(UINT i,D3DDEVTYPE type,HWND focus,DWORD behaviour,D3DPRESENT_PARAMETERS* p,D3DDISPLAYMODEEX*,IDirect3DDevice9Ex** out)override{
+        if(i||!p||!out)return D3DERR_INVALIDCALL;
+        auto* d=static_cast<Device*>(Device::make(this,{i,type,focus,behaviour},p));
+        if(d)d->makeNewer();
+        *out=d;
+        return d?D3D_OK:refuse("CreateDeviceEx");
+    }
+    /** Always 0, which no graphics card has. So a program finds no way from here to DXGI. */
+    HRESULT STDMETHODCALLTYPE GetAdapterLUID(UINT i,LUID* id)override{if(i||!id)return D3DERR_INVALIDCALL;*id={};return D3D_OK;}
 };
 }
 
 extern "C" {
 /** What a program calls first. The version is not checked. */
-IDirect3D9* WINAPI Direct3DCreate9(UINT){return new Factory;}
-/** Not supported. */
-HRESULT WINAPI Direct3DCreate9Ex(UINT,IDirect3D9Ex** out){if(out)*out=nullptr;return lacking("Direct3DCreate9Ex");}
+IDirect3D9* WINAPI Direct3DCreate9(UINT){return new Factory(false);}
+/** The same for Direct3D 9Ex. Not supported without `SOFT9_EX`. */
+HRESULT WINAPI Direct3DCreate9Ex(UINT,IDirect3D9Ex** out){
+    if(!out)return D3DERR_INVALIDCALL;
+    *out=nullptr;
+    if(variable(L"SOFT9_EX").empty())return lacking("Direct3DCreate9Ex");
+    *out=new Factory(true);
+    return D3D_OK;
+}
 /** Does nothing. */
 int WINAPI D3DPERF_BeginEvent(D3DCOLOR,LPCWSTR){return 0;}
 /** Does nothing. */

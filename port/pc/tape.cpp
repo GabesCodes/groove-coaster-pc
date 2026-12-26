@@ -626,10 +626,13 @@ void follow(){
 /** The device that the game draws with: passes everything on and notes what is drawn. */
 class Recorder final:public IDirect3DDevice9 {
     ULONG users=1;                 ///< Number of holders.
+    const bool quiet;              ///< Only passes on, see quietDevice().
+    /** Whether calls are noted now. */
+    bool notes()const{return on&&!quiet;}
 public:
     IDirect3DDevice9* real;        ///< The device behind it. Owned.
-    /** Takes over a device. */
-    explicit Recorder(IDirect3DDevice9* d):real(d){}
+    /** Takes over a device. `silent` for one that notes nothing. */
+    explicit Recorder(IDirect3DDevice9* d,bool silent=false):quiet(silent),real(d){}
     /** Virtual, because objects are deleted here only. */
     virtual ~Recorder()=default;
     /** Asks the real device. Only gives this one as itself. */
@@ -645,7 +648,7 @@ public:
     HRESULT STDMETHODCALLTYPE Reset(D3DPRESENT_PARAMETERS* p)override{dropDisplay();return real->Reset(p);}
     /** Notes it and passes it on. */
     HRESULT STDMETHODCALLTYPE Clear(DWORD count,const D3DRECT* rects,DWORD flags,D3DCOLOR color,float z,DWORD stencil)override{
-        if(on&&!count){
+        if(notes()&&!count){
             Call c;
             c.what=Call::CLEAR;c.flags=flags;c.color=color;c.z=z;
             place(real,c.look);
@@ -655,12 +658,12 @@ public:
     }
     /** Notes it and passes it on. */
     HRESULT STDMETHODCALLTYPE DrawPrimitive(D3DPRIMITIVETYPE type,UINT start,UINT shapes)override{
-        if(on&&shapes){Call c;c.what=Call::DRAW;c.type=type;c.start=start;c.shapes=shapes;note(real,std::move(c));}
+        if(notes()&&shapes){Call c;c.what=Call::DRAW;c.type=type;c.start=start;c.shapes=shapes;note(real,std::move(c));}
         return real->DrawPrimitive(type,start,shapes);
     }
     /** Notes it and passes it on. */
     HRESULT STDMETHODCALLTYPE DrawIndexedPrimitive(D3DPRIMITIVETYPE type,INT base,UINT least,UINT corners,UINT start,UINT shapes)override{
-        if(on&&shapes){
+        if(notes()&&shapes){
             Call c;
             c.what=Call::INDEXED;c.type=type;c.base=base;c.least=least;c.corners=corners;c.start=start;c.shapes=shapes;
             note(real,std::move(c));
@@ -669,7 +672,7 @@ public:
     }
     /** Notes it with its corners and passes it on. */
     HRESULT STDMETHODCALLTYPE DrawPrimitiveUP(D3DPRIMITIVETYPE type,UINT shapes,const void* data,UINT stride)override{
-        if(on&&shapes&&data){
+        if(notes()&&shapes&&data){
             Call c;
             c.what=Call::CORNERS;c.type=type;c.shapes=shapes;c.stride=stride;
             const auto* from=static_cast<const char*>(data);
@@ -685,7 +688,7 @@ public:
     }
     /** Remembers where matrices are, which always come as four registers, and passes it on. */
     HRESULT STDMETHODCALLTYPE SetVertexShaderConstantF(UINT first,const float* data,UINT count)override{
-        if(on&&count==4&&std::find(matrixRegisters.begin(),matrixRegisters.end(),first)==matrixRegisters.end())matrixRegisters.push_back(first);
+        if(notes()&&count==4&&std::find(matrixRegisters.begin(),matrixRegisters.end(),first)==matrixRegisters.end())matrixRegisters.push_back(first);
         return real->SetVertexShaderConstantF(first,data,count);
     }
     /** Passed on. */
@@ -768,7 +771,7 @@ public:
     HRESULT STDMETHODCALLTYPE EndScene()override{return real->EndScene();}
     /** Passed on. A song's matrix tells what it draws next. */
     HRESULT STDMETHODCALLTYPE SetTransform(D3DTRANSFORMSTATETYPE State, const D3DMATRIX* pMatrix)override{
-        if(on&&State==D3DTS_PROJECTION)if(auto* t=song()){             // CTuneGameManager::DrawBehind(), DrawScenery(), DrawStage()
+        if(notes()&&State==D3DTS_PROJECTION)if(auto* t=song()){        // CTuneGameManager::DrawBehind(), DrawScenery(), DrawStage()
             if(static_cast<const void*>(pMatrix)==&t->screen&&stage==STAGE_NONE)stage=STAGE_BEHIND;
             else if(static_cast<const void*>(pMatrix)==&t->projection)stage=stage==STAGE_BEHIND?STAGE_SCENERY:STAGE_FRONT;
         }
@@ -917,9 +920,9 @@ Recorder* recorder=nullptr;        ///< The one recorder, or NULL.
 ULONG STDMETHODCALLTYPE Recorder::Release(){
     const auto left=--users;
     if(!left){
-        dropDisplay();
+        if(!quiet)dropDisplay();
         real->Release();
-        recorder=nullptr;
+        if(!quiet)recorder=nullptr;
         delete this;
     }
     return left;
@@ -1058,6 +1061,11 @@ void moveOn(float* to,const Placed& p,const Camera& c,double part){
 
 IDirect3DDevice9* recordOn(IDirect3DDevice9* real){return recorder=new Recorder(real);}
 IDirect3DDevice9* realDevice(){return recorder?recorder->real:nullptr;}
+ComPtr<IDirect3DDevice9> quietDevice(){
+    ComPtr<IDirect3DDevice9> d;
+    if(auto* real=realDevice()){real->AddRef();d.Attach(new Recorder(real,true));}
+    return d;
+}
 void record(bool yes){
     if(on==yes)return;
     on=yes;

@@ -245,7 +245,7 @@ bool paintMenus(SIZE window){
     ++painted;
     auto* d=realDevice();
     try{
-        if(!renderer)renderer=std::make_unique<anim::Renderer>(d);
+        if(!renderer)renderer=std::make_unique<anim::Renderer>(quietDevice().Get());
         Layout layout(window);
         for(auto& s:now)for(size_t n=0;n<s.items.size();++n)if(s.items[n].kind!=anim::DrawItem::ClearMask)layout.learn(s.name,s.paths[n]);
         for(int i=0;i<tapeCalls();++i)layout.learn(i,tapeCall(i));
