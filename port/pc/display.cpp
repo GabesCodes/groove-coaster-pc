@@ -194,8 +194,7 @@ static bool betterFrame(const RECT& to){
     record(on);
     watchSpeed();
     if(!on){if(large)dropDisplay();return false;}
-    if(std::exchange(lost,false))return false;
-    if(to.right<=to.left||to.bottom<=to.top)return false;
+    if(std::exchange(lost,false)||to.right<=to.left||to.bottom<=to.top){skipFrame();return false;}
     place=to;
     endTape();
     menusDone();
@@ -208,6 +207,7 @@ static bool betterFrame(const RECT& to){
     // For tests a fixed part of the way, in percent.
     return show(float(setting("picture.phase",0))/100);
 }
+void skipFrame(){forgetTape();menusForget();}
 bool displayFrame(const RECT& to){
     if(betterFrame(to))return true;
     if(!flipRuns()||to.right<=to.left||to.bottom<=to.top)return false;

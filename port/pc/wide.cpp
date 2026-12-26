@@ -186,6 +186,19 @@ IDirect3DSurface9* composeWide(IDirect3DSurface9* game,const RECT& from,float pa
         const RECT edge{x,from.top,x+1,from.bottom},side{last?place.right:0,place.top,last?size.cx:place.left,place.bottom};
         if(SUCCEEDED(h))h=d->StretchRect(game,&edge,whole.Get(),&side,D3DTEXF_LINEAR);
     }
+    if(scene&&sceneHeld()&&SUCCEEDED(h))for(int i=0;i<tapeCalls();++i){ // the menu over a song darkens it, here too
+        const auto call=tapeCall(i);
+        if(!call.flat||call.picture||call.quads.size()!=1||call.right-call.left<720||call.bottom-call.top<1280)continue;
+        const D3DVIEWPORT9 all{0,0,DWORD(size.cx),DWORD(size.cy),0,1};
+        d->SetRenderTarget(0,whole.Get());
+        d->SetDepthStencilSurface(nullptr);
+        d->SetViewport(&all);
+        d->BeginScene();
+        Cover dark;
+        std::fill(std::begin(dark.colors),std::end(dark.colors),D3DCOLOR_ARGB(int(call.quads[0].alpha*255+.5f),0,0,0));
+        drawCover(dark,room);
+        d->EndScene();
+    }
     const bool same=from.right-from.left==place.right-place.left&&from.bottom-from.top==place.bottom-place.top;
     if(setting("wide.check",0)&&scene&&SUCCEEDED(h))check(room,part);
     RECT to=place;

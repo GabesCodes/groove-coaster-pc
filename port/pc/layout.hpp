@@ -28,6 +28,7 @@ class Layout {
     enum Kind {PLAIN,              ///< Any other: in the middle, with bands that go across the window.
         MUSIC,                     ///< The song list.
         MODE,                      ///< Difficulty, item, skin and sounds.
+        RESULT,                    ///< The result of a song.
         GAME,                      ///< The kind of game.
         CUSTOM,                    ///< Avatar, title and navigator.
         START                      ///< The card.
@@ -36,7 +37,8 @@ class Layout {
     float unit,                    ///< Pixels of the window for a unit.
         wide;                      ///< Width of the window in units.
     float light=1;                 ///< How far the background has appeared, 0 to 1.
-    bool framed=false;             ///< The screen has the header and footer of the menus.
+    bool framed=false,             ///< The screen has the header and footer of the menus.
+        numbered=false;            ///< The number of the song is in the header.
     float left=0,                  ///< Where the content begins. In a very wide window it does not go to the edges.
         right=0;                   ///< Where it ends.
     // the song list
@@ -75,6 +77,10 @@ class Layout {
     Places frame(const std::string& path,const Area& area)const;
     /** The screen with difficulty and items, see clip(). */
     Places mode(const std::string& path,const Area& area)const;
+    /** The result of a song, see clip(). */
+    Places result(const std::string& path,const Area& area)const;
+    /** A band with large words over the whole screen, such as "Let's groove". */
+    Placement shout(const Area& area)const;
     /** The song list, see clip(). */
     Places music(const std::string& path,const Area& area)const;
     /** What is common to all menus, see clip(). */
@@ -108,6 +114,8 @@ public:
      * @return Its places, none when it is not drawn.
      */
     Places clip(const std::string& movie,const std::string& path,const Area& area)const;
+    /** Whether a part of a movie covers everything else, also what the game draws after it. Then it is drawn last. */
+    bool above(const std::string& movie,const std::string& path)const;
     /**
      * Draws what the game has drawn itself, without a movie.
      * @param index  Number of the draw call.

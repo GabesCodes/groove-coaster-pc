@@ -84,9 +84,9 @@ Layout::Layout(SIZE size):window(size),unit(float(size.cy)/1280),wide(float(size
     const float room=std::clamp((content-kLeast)/(kFull-kLeast),0.f,1.f);
     listScale=between(1.36f,1.9f,room);
     listLeft=left+between(44,176,room);
-    panelScale=between(1.22f,1.92f,room);
-    figure=between(1.3f,1.95f,room);
-    jacket=between(300,392,room);
+    panelScale=between(1.2f,1.92f,room);
+    figure=between(1.08f,1.95f,room);
+    jacket=between(290,392,room);
     const float listRight=listLeft+520*listScale+30,figureLeft=right-300*figure;
     panel=(listRight+figureLeft)/2;
     free=(left+figureLeft)/2;
@@ -123,8 +123,9 @@ Placement Layout::folderPanel()const{
 Placement Layout::modeTabs()const{return at(20,340,listLeft,206,std::min(1.46f,520*listScale/690));}
 Placement Layout::modeContent()const{return at(20,431,listLeft,300,std::min(1.46f,520*listScale/690));}
 void Layout::learn(const std::string& movie,const std::string& path){
+    if(wide<kLeast)return;         // no room: as in the game, only its bands and colors go across the window
     if(path.starts_with("imc_title"))framed=true;
-    if(wide<kLeast)return;
+    numbered=numbered||path.starts_with("imc_tune");
     if(movie.starts_with("selectgame"))kind=GAME;
     if(movie.starts_with("custom"))kind=CUSTOM;
     if(movie.starts_with("start"))kind=START;
@@ -135,12 +136,17 @@ void Layout::learn(const std::string& movie,const std::string& path){
         listed=listed||path.starts_with("imc_focus");
         extra=extra||path.starts_with("imc_focus/imc_diff/imc_n_extra");
     }
+    if(movie.starts_with("result")){
+        kind=RESULT;
+        listed=listed||path.starts_with("imc_music_info");
+    }
     if(movie.starts_with("selectmode2")){
         kind=MODE;
         listed=listed||path.starts_with("imc_tab");
     }
 }
 void Layout::learn(int index,const FlatCall& call){
+    if(wide>=kLeast&&!call.flat&&call.shapes==40)framed=true;          // the stripes of all menus, also between two of them
     if(index<8&&call.flat&&!call.picture&&call.quads.size()==1&&call.right-call.left>700)light=std::min(light,call.quads[0].alpha);
     if(call.width==512&&call.height==512&&call.shapes==2&&call.right-call.left>500)navigator=index;
     if(call.width==512&&call.height==256&&call.quads.size()>=4&&std::abs(call.quads[0].right-call.quads[0].left-196)<1&&std::abs(call.quads[0].left-39)<2)focusCall=index;
@@ -172,7 +178,7 @@ Places Layout::music(const std::string& path,const Area& area)const{
     if(area.row>=0){               // a line of the list
         return {row(area.row,area.shift)};
     }
-    if(is("imc_sort"))return {at(178,168,listLeft-8*listScale,kTabs,std::min(1.72f,(panel-listLeft)/600))};
+    if(is("imc_sort"))return {at(178,168,listLeft-8*listScale,kTabs,std::min(1.72f,(panel-jacket*.72f-listLeft+8*listScale)/552))};
     if(is("imc_focus/imc_focus_base"))return {}; // see beneath()
     if(is("imc_focus/UNIQUE_")||is("imc_focus/imc_fd_jacket"))return {folderPanel()};
     if(is("imc_focus/imc_tri_top"))return {at(136,450,listLeft+130*listScale,focusLine()-kLineStep*.58f,1.05f)};
@@ -191,25 +197,41 @@ Places Layout::music(const std::string& path,const Area& area)const{
     if(is("imc_scroll/")||path=="imc_scroll")return {at(area.left,175,listLeft-30,kFirstLine-30,1.1f)};
     return {middle()};
 }
+Placement Layout::shout(const Area& area)const{
+    if(area.right-area.left>700&&area.plain)return {float(window.cx)/720,1.3f*unit,0,(560-612*1.3f)*unit,1};
+    return at(360,612,wide/2,560,1.5f);
+}
+Places Layout::result(const std::string& path,const Area& area)const{
+    const auto is=[&](const char* begin){return path.starts_with(begin);};
+    const float scale=std::min(1.5f,520*listScale/600),middle_=listLeft+260*listScale;
+    if(is("imc_playresult"))return {at(310,620,middle_,700,scale)};
+    if(is("imc_music_info")){      // the band behind the song goes, the ribbon with the difficulty lies under its title
+        if(area.right-area.left>700)return {};
+        return {at(500,280,panel,176+jacket+192,std::min(1.6f,panelScale))};
+    }
+    if(is("imc_play"))return {at(364,347,middle_,232,scale*1.15f)};
+    if(is("UNIQUE_")||is("imc_next"))return {shout(area)};
+    return {at(360,580,middle_,(kHeader+kFooter)/2,1.2f)};
+}
 Places Layout::mode(const std::string& path,const Area& area)const{
     if(path.starts_with("imc_tab"))return {modeTabs()};
     if(path.starts_with("imc_slmode"))return {modeContent()};
     if(area.right-area.left>700&&area.bottom<300)return {};            // the band behind the song: here it has the panel
-    if(area.right-area.left>700&&area.plain)return {{float(window.cx)/720,1.3f*unit,0,(560-576*1.3f)*unit,1}};
-    return {at(360,576,wide/2,560,1.5f)};                              // "Let's groove"
+    return {shout(area)};                                              // "Let's groove"
 }
 Places Layout::clip(const std::string& movie,const std::string& path,const Area& area)const{
     if(!framed){
         auto p=middle();
         if(path.starts_with("imc_foot"))p.hidden=true;
         // What covers the whole screen or lies across it goes on to the edges of the window.
-        if((area.right-area.left>700&&area.plain)||path.starts_with("imc_insert/imc_insert_base")){p.scaleX=float(window.cx)/720;p.x=0;}
+        if((area.right-area.left>700&&area.plain)||path.starts_with("imc_insert/imc_insert_base")||(path.starts_with("imc_title")&&area.right-area.left>600)){p.scaleX=float(window.cx)/720;p.x=0;}
         return {p};
     }
     if(movie.starts_with("common")&&!path.starts_with("imc_foot"))return common(path,area);
     if(auto places=frame(path,area);!places.empty())return places;
     if(kind==MUSIC)return music(path,area);
     if(kind==MODE)return mode(path,area);
+    if(kind==RESULT)return result(path,area);
     if(area.right-area.left>700&&(area.plain||area.bottom-area.top<100)){ // a band across the whole screen
         auto p=content();
         p.scaleX=float(window.cx)/720;p.x=0;
@@ -217,10 +239,11 @@ Places Layout::clip(const std::string& movie,const std::string& path,const Area&
     }
     return {content()};
 }
+bool Layout::above(const std::string& movie,const std::string& path)const{return kind==RESULT&&movie.starts_with("result")&&path.starts_with("UNIQUE_");}
 bool Layout::playNavigator(int index)const{
     if(navigator<0||(index!=navigator&&index!=navigator+1&&index!=navigator-1))return false;
     if(index==navigator-1)return tapeCall(index).width==1024;         // the band for the navigator's words: beneath() has another
-    playAt(index,at(720,1280,right+between(20,0,(figure-1.3f)/.65f),1280,figure),window);
+    playAt(index,at(720,1280,right+between(16,0,(figure-1.08f)/.87f),1280,figure),window);
     return true;
 }
 void Layout::playText(int index,int quad,const FlatCall& call,int line)const{
@@ -268,7 +291,7 @@ bool Layout::playMode(int index,const FlatCall& call)const{
     if(!call.flat){
         if(call.shapes>100)playAt(index,at(360,640,panel,176+jacket/2,1.18f),window);
         if(call.shapes>100)playAt(index,at(360,640,listLeft+330*listScale,focusLine(),1.25f,.6f),window);
-        if(call.shapes<=2)playAt(index,modeTabs(),window);             // pictures of item, skin and sound
+        if(call.shapes<=2)playAt(index,kind==RESULT?at(500,280,panel,176+jacket+192,std::min(1.6f,panelScale)):modeTabs(),window); // pictures of item, skin and sound
         return true;
     }
     if(playNavigator(index))return true;
@@ -297,7 +320,7 @@ void Layout::play(int index,const FlatCall& call)const{
         return;
     }
     if(kind==MUSIC&&playMusic(index,call))return;
-    if(kind==MODE&&playMode(index,call))return;
+    if((kind==MODE||kind==RESULT)&&playMode(index,call))return;
     if(!call.flat&&call.shapes==40){                                   // the stripes go across the whole window
         if(!framed)playAt(index,{unit*wide/720*3,unit,(wide/2-360*wide/720*3)*unit,0},window);
         return;
@@ -310,9 +333,9 @@ void Layout::beneath()const{
     const Ribbons draw(realDevice(),unit);
     draw.header(wide,kHeader,light);
     // The box around the number of the song begins at the edge of the window.
-    draw.band(0,kHeader/2-24*1.42f,listLeft-12*1.42f+.5f,48*1.42f,0xff1a0f5e,0xff1a0f5e);
+    if(numbered)draw.band(0,kHeader/2-24*1.42f,listLeft-12*1.42f+.5f,48*1.42f,0xff1a0f5e,0xff1a0f5e);
     draw.footer(wide,kFooter,light);
-    if((kind!=MUSIC&&kind!=MODE)||!listed)return;
+    if((kind!=MUSIC&&kind!=MODE&&kind!=RESULT)||!listed)return;
     if(kind==MUSIC){
         draw.focus(listLeft,focusLine(),520*listScale,kLineStep*.92f,light,folder);
         if(folder)return;

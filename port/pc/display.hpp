@@ -27,6 +27,8 @@ void dropDisplay();
  * @return False when the game's own picture shall be shown the usual way.
  */
 bool displayFrame(const RECT& to);
+/** The game has drawn a frame that nobody sees, because its window is minimized. In the place of displayFrame(). */
+void skipFrame();
 /** Whether the main loop keeps 60 frames a second and calls fillTime(). Not with `--fast`. */
 void keepsTime(bool yes);
 /**

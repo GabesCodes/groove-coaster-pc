@@ -28,6 +28,11 @@ IDirect3DDevice9* realDevice();
 void record(bool on);
 /** The frame is complete: its notes can be played, and the next one begins. */
 void endTape();
+/**
+ * Forgets the frame that is being drawn, because it will not be shown. Without this or endTape() the notes of all frames
+ * would pile up until the memory is full.
+ */
+void forgetTape();
 /** Forgets everything that belongs to the device, before it is reset or freed. */
 void dropTape();
 /** Whether there is a frame to play. */

@@ -133,6 +133,7 @@ Frame writing,                     ///< The frame that is being drawn.
     now,                           ///< The last complete one.
     before,                        ///< The one before it.
     kept;                          ///< The last one of a song, while the game is held in a menu, see sceneTape().
+constexpr size_t kMostCalls=60000; ///< Far more than a frame has.
 bool on=false;                     ///< Calls are noted.
 /** How far a song is with drawing a frame. It sets the same three matrices for the screen in every one. */
 enum Stage {STAGE_NONE,            ///< Not begun, or no song.
@@ -390,6 +391,7 @@ void tell(const Frame& f){
 }
 /** Notes a draw call, before it is passed on. */
 void note(IDirect3DDevice9* d,Call&& c){
+    if(writing.calls.size()>=kMostCalls)return;                        // nobody has taken the notes
     look(d,c.look);
     place(d,c.look);
     auto& l=c.look;
@@ -1083,6 +1085,11 @@ void endTape(){
     if(!now.things.empty()){sum+=ms;++many;}
     report.usual=many?sum/many:0;
     report.longest=longest=std::max(longest,ms);
+}
+void forgetTape(){
+    writing.clear();
+    matrixRegisters.clear();
+    stage=STAGE_NONE;
 }
 void dropTape(){
     writing.clear();now.clear();before.clear();kept.clear();

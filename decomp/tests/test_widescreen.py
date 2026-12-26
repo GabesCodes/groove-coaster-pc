@@ -3,7 +3,7 @@
     cmake --build --preset Win32 --target gc471_pc soft9
     python decomp/tests/test_widescreen.py             # twelve minutes
     python decomp/tests/test_widescreen.py --songs     # only parts 1 to 3
-    python decomp/tests/test_widescreen.py --windows   # only parts 4 and 5
+    python decomp/tests/test_widescreen.py --windows   # only parts 4 to 6
 
 Run test_pc.py first, whose card this uses. Draws with the software renderer `soft9`, frame by frame of the song.
 
@@ -15,9 +15,11 @@ Run test_pc.py first, whose card this uses. Draws with the software renderer `so
 3. No seam: right inside of the edge the scenery that is drawn for the sides is what the game shows, except where track,
    notes or display are.
 4. A song that is held keeps its sides, and after it was left nothing of it stays.
-5. Windows of all kinds: the game is as large as before and in the middle. Where there is no room, nothing changes.
+5. A minimized window does not fill the memory. The notes of the frames that nobody sees have to be thrown away.
+6. Windows of all kinds: the game is as large as before and in the middle. Where there is no room, nothing changes.
 """
 import concurrent.futures
+import ctypes
 import os
 import pathlib
 import re
@@ -25,6 +27,7 @@ import shutil
 import subprocess
 import sys
 import time
+from ctypes import wintypes
 
 import numpy as np
 from PIL import Image
@@ -158,7 +161,8 @@ def held(expect):
     still = [pixels(p) for f, p in shots.items() if f > began + 20]
     expect(len(still) > 5 and all(np.array_equal(beside(p), beside(still[0])) for p in still) and beside(still[0]).max() > 20,
            f"held: the sides stand still in {len(still)} pictures")
-    expect(np.abs(beside(running[-1]) - beside(still[0])).mean() < 12, "held: they show the song as it was")
+    # The menu darkens the game's picture by 35 percent, and the sides with it.
+    expect(np.abs(beside(running[-1]) * .65 - beside(still[0])).mean() < 8, "held: they show the song as it was, as dark as the game's picture")
     folder, log = ran["left"]
     end = int(re.search(r"^ *(\d+) End CGameMainTask", log, re.M)[1])
     shots = {int(p.name[:6]): p for p in sorted(folder.glob("*-wide.bmp"))}
@@ -167,8 +171,63 @@ def held(expect):
     expect(len(after) > 5 and all(np.abs(p - before).mean() > 12 for p in after), f"left: nothing of the song stays in {len(after)} pictures after it")
 
 
+def minimized(expect):
+    """Part 5: the memory of the program before and 15 seconds after its window was minimized in the song list."""
+    user, psapi = ctypes.windll.user32, ctypes.windll.psapi
+
+    class Counters(ctypes.Structure):
+        """PROCESS_MEMORY_COUNTERS_EX of Windows."""
+        _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD)] + [(f"n{i}", ctypes.c_size_t) for i in range(8)] + [("private", ctypes.c_size_t)]
+
+    def memory(process):
+        """Its private memory in MB."""
+        c = Counters(ctypes.sizeof(Counters))
+        psapi.GetProcessMemoryInfo(wintypes.HANDLE(int(process._handle)), ctypes.byref(c), c.cb)
+        return c.private / 2**20
+
+    def window(process):
+        """The game's window."""
+        found = []
+
+        @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def each(handle, _):
+            """Looks at one window of the desktop."""
+            owner, name = wintypes.DWORD(), ctypes.create_unicode_buffer(64)
+            user.GetWindowThreadProcessId(handle, ctypes.byref(owner))
+            user.GetClassNameW(handle, name, 64)
+            if owner.value == process.pid and name.value == "gc471_arcade":
+                found.append(handle)
+            return True
+        user.EnumWindows(each, 0)
+        return found[0]
+    for wide in (0, 1):
+        folder = HERE / f"minimized-{wide}"
+        folder.mkdir()
+        shutil.copyfile(OUT / "pc/card.sav", folder / "arcade.sav")
+        env = dict(game_data(), **{k: str(folder) for k in ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP")})
+        process = subprocess.Popen([str(HERE / "exe/gc471_pc.exe"), "--fast", "--auto", "--quick", "--free", "0", "--idle", "900000", "--profile", str(folder),
+                                    "--set", "picture.smooth=1", "--set", f"picture.wide={wide}"], env=env, cwd=folder)
+        try:
+            log = folder / "arcade.log"
+            for _ in range(240):
+                if log.exists() and "Start CSelectMusicTask" in log.read_text(errors="replace"):
+                    break
+                time.sleep(.5)
+            time.sleep(6)
+            handle, before = window(process), memory(process)
+            user.ShowWindow(handle, 6)
+            time.sleep(15)
+            hidden, after = bool(user.IsIconic(handle)), memory(process)
+            user.ShowWindow(handle, 9)
+            time.sleep(2)
+            expect(hidden and process.poll() is None and after < before + 40,
+                   f"minimized {'with' if wide else 'without'} the wide picture: {before:.0f} MB before, {after:.0f} MB after 15 seconds, and it goes on")
+        finally:
+            process.kill()
+
+
 def windows(expect):
-    """Part 5."""
+    """Part 6."""
     sizes = {(1920, 1080): True, (2560, 1080): True, (3440, 1440): True, (5120, 1440): True, (1024, 768): True, (800, 1280): True,
              (760, 1280): False, (720, 1280): False, (1080, 1920): False, (600, 1280): False}
 
@@ -206,6 +265,7 @@ def main():
         songs(expect)
     if "--songs" not in sys.argv:
         held(expect)
+        minimized(expect)
         windows(expect)
     print(f"{len(faults)} faults; {time.time() - clock:.0f}s")
     if not faults:

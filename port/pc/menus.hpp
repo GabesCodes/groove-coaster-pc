@@ -25,6 +25,8 @@ void menuMovieDrawn(anim::Movie& movie,int first);
 void menuHook(bool begins);
 /** The frame is complete. Call it right after endTape(). */
 void menusDone();
+/** The frame will not be shown: forgets its notes. In the place of menusDone(). */
+void menusForget();
 /** Whether the last frame shows menus that can be arranged. */
 bool hasMenus();
 /** Another number for each frame. */

@@ -413,7 +413,11 @@ bool beginFrame(unsigned color){
 void endFrame(){
     device->EndScene();
     if(flow::noPicture){device->Present(nullptr,nullptr,nullptr,nullptr);return;}
+#ifdef PC_EDITION
+    if(IsIconic(window)){pc::skipFrame();return;}
+#else
     if(IsIconic(window))return;
+#endif
     const RECT to=fitted();
 #ifdef PC_EDITION
     if(pc::displayFrame(to))return;

@@ -92,8 +92,8 @@ Area areaOf(const anim::DrawItem& i){
     }
     return a;
 }
-/** Draws a movie. */
-void paint(Shown& s,const Layout& layout,SIZE window){
+/** Draws a movie: its usual parts, or those that Layout::above() names. */
+void paint(Shown& s,const Layout& layout,SIZE window,bool above){
     // The renderer knows one clip rectangle, the movie's area. Here that is the whole window.
     anim::Matrix fit;
     fit.a=float(window.cx)/anim::canvasWidth;fit.d=float(window.cy)/anim::canvasHeight;
@@ -112,6 +112,7 @@ void paint(Shown& s,const Layout& layout,SIZE window){
         const auto& item=s.items[n];
         if(item.kind==anim::DrawItem::HookBegin)continue;
         if(item.kind==anim::DrawItem::ClearMask){part.push_back(item);continue;}
+        if(layout.above(s.name,s.paths[n])!=above)continue;
         Area area=areaOf(item);
         area.row=s.rows[n];area.shift=s.shifts[n];
         if(item.kind==anim::DrawItem::Text){area.left=item.matrix.tx;area.top=item.matrix.ty;}
@@ -217,6 +218,7 @@ void menusDone(){
     if(frames%600==0)std::erase_if(texts,[](auto& t){return frames-t.second.used>1200;});
     if(const int every=setting("menu.tell",0);every&&frames%every==0)tell();
 }
+void menusForget(){writing.clear();}
 bool hasMenus(){return !now.empty();}
 int menuFrame(){return frames;}
 bool paintMenus(SIZE window){
@@ -243,10 +245,11 @@ bool paintMenus(SIZE window){
         for(auto& s:now){
             rest(s.from);
             if(!s.items.empty())beneath();
-            paint(s,layout,window);
+            paint(s,layout,window,false);
             at=std::max(at,s.to);
         }
         rest(tapeCalls());
+        for(auto& s:now)if(std::any_of(s.paths.begin(),s.paths.end(),[&](auto& p){return layout.above(s.name,p);}))paint(s,layout,window,true);
     }catch(const std::exception& e){
         flow::note("The menus cannot be arranged: %s",e.what());
         return false;
