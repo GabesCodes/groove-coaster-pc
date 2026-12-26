@@ -18,7 +18,7 @@ the game:
 
 The mark tells the picture of the game by its content, `512x256-06f6742f`: width, height, and the CRC-32 of every fourth
 row, from the second one on, blue first. No two different pictures in the folders of the originals may have the same one,
-and this tool looks after that. The name is empty, or tells which one it is of several for the same rectangle, such as `e0m1` for a navigator's eyes and
+and this tool looks after that. A few files are the same picture under two names. The name is empty, or tells which one it is of several for the same rectangle, such as `e0m1` for a navigator's eyes and
 mouth. See `docs/guide/port.md`.
 """
 import argparse

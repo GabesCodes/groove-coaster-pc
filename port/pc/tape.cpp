@@ -1566,7 +1566,8 @@ static bool playBetter(int index,const Call& c,std::vector<char>& data,float gro
         const HdRect where{int(std::lround(part[0])),int(std::lround(part[1])),int(std::lround(part[2]-part[0])),int(std::lround(part[3]-part[1]))};
         const float scale=scaleOf(part,seen);
         any=findHd(source,where,scale,better[n])||any;
-        if(where.width==314&&!where.y&&flat)expectHd(source,scale,std::abs(tapeCall(index).top-635)/53); // a line of the song list
+        if(last-first==1&&where.y==197&&where.width==374&&flat&&flow::hasTask("CSelectMusicTask")) // a line of the song list
+            expectHd(source,scale,std::abs(tapeCall(index).top-590)/53-1);
     }
     if(!any)return false;
     for(size_t n=first;n<last;++n){

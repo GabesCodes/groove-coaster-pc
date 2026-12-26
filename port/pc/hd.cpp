@@ -76,7 +76,8 @@ struct Image {
     int first=0,                   ///< How many of its largest levels were left out.
         wanted=-1000,              ///< Frame in which it was last asked for.
         urgency=0,                 ///< The least urgency of that frame.
-        refused=0;                 ///< How often the graphics card had no room for it.
+        refused=0,                 ///< How often the graphics card had no room for it.
+        later=0;                   ///< It is not read before this frame, because there was no room.
     float scale=0;                 ///< The largest scale of that frame.
     HdRect part;                   ///< For a face: the part of the whole figure that the texture has. Else empty.
 };
@@ -106,6 +107,7 @@ struct Counts {
         dropped=0,                 ///< Read in vain, because nobody needed them any longer.
         evicted=0,                 ///< Textures freed for others.
         made=0,                    ///< Textures made.
+        early=0,                   ///< Of them those that were only expected.
         disturbed=0;               ///< Pictures that were still read while a song was played already.
     size_t most=0,                 ///< Most bytes of textures at a time.
         flight=0;                  ///< Most bytes in memory on their way to the graphics card.
@@ -238,9 +240,8 @@ void readIndex(HdCategory at,Table& out){
         lines.push_back(std::move(n));
         if(lines.size()>100000)throw std::runtime_error("the index has too many lines");
     }
-    for(auto& n:lines)if(const auto at_=out.byMark.find(n.mark);at_!=out.byMark.end()&&at_->second!=n.source)throw std::runtime_error("two files of the game have the same mark");
     for(auto& n:lines){
-        out.byMark[n.mark]=n.source;
+        out.byMark.try_emplace(n.mark,n.source);                       // a few files have the same content: then either will do
         out.bySource[n.source].push_back(int(out.entries.size()));
         out.entries.push_back(std::move(n));
     }
@@ -357,7 +358,7 @@ void begin(Result r){
     size_t bytes=0;
     for(auto& level:r.levels)bytes+=level.bytes();
     counts.flight=std::max(counts.flight,bytes);
-    if(!makeRoom(bytes,i.urgency)){++counts.dropped;return;}
+    if(!makeRoom(bytes,i.urgency)){++counts.dropped;i.later=frame+(i.urgency>=10?300:60);return;}
     auto c=std::make_unique<Coming>();
     const auto& top=r.levels[0];
     const HRESULT made=realDevice()->CreateTexture(top.width,top.height,UINT(r.levels.size()),0,D3DFMT_A8R8G8B8,D3DPOOL_DEFAULT,&c->texture,nullptr);
@@ -418,11 +419,21 @@ Image* want(const Table& t,int entry,float scale,int urgency,int body=-1){
     }
     return i.state==Image::READY?&i:nullptr;
 }
-/** How many of the largest levels are not needed at a scale. */
+/** For tests: says once for each screen which part of which file was drawn from a better picture. */
+void tellDrawn(const Entry& e){
+    if(!setting("hd.tell",0))return;
+    static std::set<std::string> told_;
+    for(auto* task:{"CStartTask","CCustomTask","CSelectGameTask","CSelectMusicTask","CDifficultyTask","CResultTask","CRewardTask","CGameOverTask"})if(flow::hasTask(task)){
+        char text[120];
+        sprintf_s(text,"HD drawn in %s: %s %d %d",task,kKinds[e.category].name,e.place.x,e.place.y);
+        if(told_.insert(text).second)flow::note("%s",text);
+    }
+}
+/** How many of the largest levels are not needed at a scale. There is never less detail than in the game's own picture. */
 int spare(const Entry& e,float scale){
     if(e.nearest||scale<=0)return 0;
     int first=0;
-    for(float by=float(e.width)/float(e.place.width);by/2>=scale*.98f&&first<3;by/=2)++first;
+    for(float by=float(e.width)/float(e.place.width);by/2>=std::max(scale,1.f)*.98f&&first<3;by/=2)++first;
     return first;
 }
 }
@@ -542,18 +553,26 @@ void hdFrame(){
         i.texture=coming->texture;i.bytes=coming->bytes;i.first=coming->from.job.first;
         i.state=Image::READY;i.refused=0;
         ++counts.made;
+        counts.early+=i.urgency>=10;
         coming.reset();
     }
     // What the last picture needed and did not find. Whatever else was in the queue is no longer needed.
     std::vector<Job> next;
     const auto t=tables();
+    int oldest=0;                  // frames since the texture that would be freed first was needed
+    for(auto& [key,i]:images)if(i.texture)oldest=std::max(oldest,frame-i.wanted);
     for(auto& [key,i]:images){
         if(i.wanted!=frame-1||i.state==Image::FAILED||(coming&&coming->from.job.key==key))continue;
+        if(frame<i.later)continue;
         const auto& e=t->entries[size_t(i.entry)];
         int body=-1;
         if(!e.name.empty())for(const int n:t->bySource.at(e.source))if(t->entries[size_t(n)].name.empty())body=n;
         const int first=spare(body>=0?t->entries[size_t(body)]:e,i.scale);
         if(i.state==Image::READY&&i.first<=first)continue;             // else it is too small for what it is needed now
+        // Nothing is read for which there would be no room, see makeRoom().
+        const size_t across=size_t(i.part.width?i.part.width:int(e.width))>>first,down=size_t(i.part.height?i.part.height:int(e.height))>>first;
+        const bool soon=i.urgency>=10;
+        if(used+across*down*(e.nearest?12:16)/3>(soon?budget()/4*3:budget())&&oldest<=(soon?kRecent:kStale))continue;
         next.push_back({key,i.entry,body,first,i.urgency+(i.state==Image::READY?5:0),i.part,t});
     }
     std::sort(next.begin(),next.end(),[](const Job& a,const Job& b){return a.urgency!=b.urgency?a.urgency>b.urgency:a.key>b.key;});
@@ -591,6 +610,7 @@ bool findHd(const std::string& source,const HdRect& part,float scale,HdPart& out
         if(!urgency)++(i?counts.hits:counts.misses);
         if(!urgency&&e.category==HD_JACKETS)jacketScale=scale;
         if(!i)return false;
+        if(!urgency)tellDrawn(e);
         out={i->texture.Get(),p,e.nearest};
         return true;
     }
@@ -606,7 +626,7 @@ void expectHd(const std::string& source,float scale,float distance){
     for(const int n:lines->second){
         const auto& e=t->entries[size_t(n)];
         const bool there=e.category==HD_JACKETS;
-        if(chosen(e.category)&&(there||(e.category==HD_TYPOGRAPHY&&e.place.width!=314)))soon.push_back({n,there?std::max(scale,jacketScale):scale});
+        if(chosen(e.category)&&(there||(e.category==HD_TYPOGRAPHY&&e.place.height!=34)))soon.push_back({n,there?std::max(scale,jacketScale):scale});
     }
     for(auto [n,by]:soon)want(*t,n,by,10+int(distance));
 }
@@ -633,6 +653,7 @@ bool findHdFigure(const std::string& source,int eyes,int mouth,float scale,HdFig
         if(text!=last)flow::note("HD navigator: %s",(last=text).c_str());
     }
     if(!figure||!all)return false;
+    tellDrawn(b);
     out.body={figure->texture.Get(),b.place,b.nearest};
     out.face={};
     if(face>=0){
@@ -687,8 +708,8 @@ void closeHd(){
 void hdTotals(){
     if(!counts.hits&&!counts.misses)return;
     flow::note("HD pictures: drawn %lld times, the game's own %lld times meanwhile; %d read in %.1f ms each, %.0f at most, %d failed, %d in vain; %d textures, "
-               "%d freed for others, %d read in a song; %.1f MB of %.0f, %.1f at most, %.1f on their way at most; %.1f ms in a frame at most",
+               "%d freed for others, %d read in a song, %d ready before they were seen; %.1f MB of %.0f, %.1f at most, %.1f on their way at most; %.1f ms in a frame at most",
                counts.hits,counts.misses,counts.read,counts.read?counts.reading/counts.read:0.,counts.slowest,counts.failed,counts.dropped,counts.made,
-               counts.evicted,counts.disturbed,double(used)/kMega,double(budget())/kMega,double(counts.most)/kMega,double(counts.flight)/kMega,counts.upload);
+               counts.evicted,counts.disturbed,counts.early,double(used)/kMega,double(budget())/kMega,double(counts.most)/kMega,double(counts.flight)/kMega,counts.upload);
 }
 }

@@ -6,8 +6,8 @@
 Needs the test renderer in `build/Win32/soft9`, see AGENTS.md. Makes a pack of its own from the files of the game: every picture is
 the game's own, twice or three times as large. So in a window of 720 x 1280 pixels the menus must look exactly as without a pack, and any
 picture at a wrong place, of another song or with a wrong face is seen at once. Each run saves both pictures of the same frame. They are
-not equal in every pixel: letters and small jackets, which the game draws scaled down, are smoother at the window's own size, and a
-navigator who fades in has one face and not one over the other. That makes at most 14 of 255 in a block of 40 x 40 pixels.
+not equal in every pixel: small jackets, which the game draws scaled down, are smoother, and a navigator who fades in has one face and
+not one over the other. That makes at most 12 of 255 in a block of 40 x 40 pixels.
 
 1. Song list, difficulty, result, customizing and all faces of the navigators look the same, and the better pictures were really drawn.
 2. Controls: a pack that is off by some pixels, and one with the pictures of other songs, are noticed.
@@ -152,7 +152,7 @@ def total(log, what):
     """A number of the line that hdTotals() writes."""
     line = re.search(r"HD pictures: drawn .*", log)
     pattern = {"drawn": r"drawn (\d+)", "failed": r"(\d+) failed", "textures": r"(\d+) textures", "freed": r"(\d+) freed", "in song": r"(\d+) read in a song",
-               "most": r"of [\d.]+, ([\d.]+) at most"}[what]
+               "vain": r"(\d+) in vain", "early": r"(\d+) ready before", "most": r"of [\d.]+, ([\d.]+) at most"}[what]
     return float(re.search(pattern, line[0])[1]) if line else 0
 
 
@@ -172,7 +172,7 @@ class Compare:
 
     def same(self):
         """Whether the pictures are the same, see above."""
-        return max(self.worst)[0] < 14 and np.median([w[0] for w in self.worst]) < 1
+        return max(self.worst)[0] < 12 and np.median([w[0] for w in self.worst]) < 1
 
     def text(self):
         """The result in words."""
@@ -216,6 +216,7 @@ def main():
     drawn, game = set(re.findall(r"HD: a picture of the game (512x256-\w+)", first)), Game()
     sheets = sorted(p.name for p in (game.installed / "stage/2d").glob("*_menu.dds") if (game.picture(f"stage/2d/{p.name}") or ("",))[0] in drawn)
     expect(well(first, code) and len(sheets) > 20, f"the test player passes {len(sheets)} songs")
+    sheets = sorted({*sheets, "tentai_menu.dds", "tentai2_menu.dds"})     # two names for the same picture
     pack = HERE / "HD"
     counts = make_pack(pack, sheets)
     before = fingerprint(pack)
@@ -227,7 +228,7 @@ def main():
     seen = {k: Compare() for k in ("list", "faces", "custom", "game", "off", "other")}
     faces = ("--quick", "--auto", "--list", "U" * 100)
     jobs = {"list": (3700, 3, ("--auto", "--list", LETTERS), (), pack), "faces": (4900, 2, faces, ("hd.faces=144", f"hd.navigator={FACES - 1}"), pack),
-            "custom": (2500, 5, CUSTOM, ("menu.limits=0",), pack), "game": (15000, 20, ("--auto", "--free", "1"), (), pack),
+            "custom": (2500, 5, CUSTOM, ("menu.limits=0",), pack), "game": (15000, 20, ("--auto", "--free", "1", "--list", "BDDDDB"), (), pack),
             "off": (3200, 10, ("--auto", "--list", LETTERS), (), HERE / "off"), "other": (3200, 10, ("--auto", "--list", LETTERS), (), HERE / "other")}
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         ran = dict(zip(jobs, pool.map(lambda k: run(k, jobs[k][0], *jobs[k][2], every=jobs[k][1], settings=(PLAIN, *jobs[k][3]), pack=jobs[k][4], look=seen[k]), jobs)))
@@ -235,6 +236,16 @@ def main():
         log, code = ran[name]
         expect(well(log, code) and seen[name].same() and len(seen[name].worst) > 100 and total(log, "drawn") > 100 and not total(log, "failed"),
                f"{name}: the same as the game's own, {seen[name].text()}; {total(log, 'drawn'):.0f} better ones were drawn")
+    drawn = {m for name in ("list", "custom", "game") for m in re.findall(r"HD drawn in (C\w+): (\w+ \d+ \d+)", ran[name][0])}
+    early = total(ran["list"][0], "early")
+    expect(early > 20, f"list: {early:.0f} pictures of songs near the chosen one were ready before they were seen")
+    # Not every song has an artist or a source. The game never draws the title for lines from the sheet, nor the avatars with 60 pixels here.
+    drawn |= {(task, "names") for task, part in drawn if part in ("typography 0 232", "typography 198 180")}
+    needed = {(task, part) for task in ("CSelectMusicTask", "CDifficultyTask", "CResultTask") for part in ("jackets 1 1", "typography 0 197", "names", "navigators 0 0")}
+    needed |= {("CSelectMusicTask", "typography 0 232"), ("CSelectMusicTask", "typography 198 180"), ("CCustomTask", "avatars 0 0"), ("CCustomTask", "avatars 128 0"),
+               ("CCustomTask", "navigators 0 0"), ("CRewardTask", "typography 0 197")}
+    expect(needed <= drawn, f"{len(needed)} kinds of pictures are drawn in the screens where they belong {sorted(needed - drawn) or ''}")
+    print(f"     also {sorted(drawn - needed)}")
     poses = set(re.findall(r"034_seine/base.dds (e\dm\d), (?:its own|the normal) face", ran["faces"][0]))
     expect(len(poses) >= 14, f"faces: {len(poses)} pairs of eyes and mouth were shown")
     for name, what in (("off", "pictures 12 pixels beside their place"), ("other", "pictures of other songs")):
@@ -331,8 +342,9 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         ran = dict(zip(runs, pool.map(lambda k: run(k, runs[k][0], *runs[k][1], settings=runs[k][2], pack=pack, size=(760, 1351) if k == "scroll" else (720, 1280)), runs)))
     log, code = ran["scroll"]
-    expect(well(log, code) and 8 < total(log, "most") <= 16 and total(log, "freed") > 20,
-           f"scrolling: {total(log, 'textures'):.0f} textures, {total(log, 'most'):.1f} MB at most of 16, {total(log, 'freed'):.0f} freed for others")
+    expect(well(log, code) and 8 < total(log, "most") <= 16 and total(log, "freed") > 20 and total(log, "vain") < 2 * total(log, "textures"),
+           f"scrolling: {total(log, 'textures'):.0f} textures, {total(log, 'most'):.1f} MB at most of 16, {total(log, 'freed'):.0f} freed for others, "
+           f"{total(log, 'vain'):.0f} read in vain")
     for name, what in (("lost", "all textures are lost every seventh frame"), ("switch", "modes, categories, memory and the pack are changed while the menu is open")):
         log, code = ran[name]
         looked = len(re.findall(r"HD pictures: \d+ jackets", log))
@@ -367,6 +379,10 @@ def main():
         with concurrent.futures.ThreadPoolExecutor(3) as pool:
             ran = dict(zip(sets, pool.map(lambda k: run(k, sets[k][0], *sets[k][2], every=sets[k][1], settings=(PLAIN, *sets[k][3]), pack=real, look=looks[k]), sets)))
         for name, (log, code) in ran.items():
+            there = re.search(r"HD pictures: (\d+) jackets, (\d+) letterings, (\d+) of navigators, (\d+) of avatars", log)
+            lines = [len((real / k / "index.tsv").read_text(encoding="utf-8").splitlines()) - 1 if (real / k).exists() else 0
+                     for k in ("jackets", "typography", "navigators", "avatars")]
+            expect(there and [int(n) for n in there.groups()] == lines and "cannot be used" not in log, f"{name}: all of the pack is used, {lines}")
             expect(well(log, code) and not total(log, "failed") and max(looks[name].worst)[0] < 30 and np.median([w[0] for w in looks[name].worst]) < 12,
                    f"{name}: like the game's own, only better, {looks[name].text()}; {total(log, 'textures'):.0f} textures")
     print(f"{faults} faults; {time.time() - clock:.0f}s")

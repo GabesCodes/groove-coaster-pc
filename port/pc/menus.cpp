@@ -65,7 +65,7 @@ std::shared_ptr<anim::TextRun> sized(const anim::EditField& field,float scale){
         auto& d=*t.def;
         // The text begins 2 pixels inside, whatever its size. A line may become a little longer by rounding.
         d.left=(def.left+2)*by-2;d.top=(def.top+2)*by-2;d.right=(def.right-2)*by+2;d.bottom=def.bottom*by;
-        const float room=(d.right-d.left)*.03f+2;
+        const float room=step==16?0:(d.right-d.left)*.03f+2;
         if(def.align==0)d.right+=room;
         else if(def.align==1)d.left-=room;
         else{d.left-=room;d.right+=room;}
@@ -137,7 +137,8 @@ void paint(Shown& s,const Layout& layout,SIZE window,bool above){
         auto i=item;
         if(i.kind==anim::DrawItem::Text&&s.fields[n]){
             const float grown=std::max(std::hypot(i.matrix.a,i.matrix.b),std::hypot(i.matrix.c,i.matrix.d))*std::max(p.scaleX,p.scaleY),
-                size=std::clamp(std::round(grown*16)/16,.25f,4.f);
+                // Always anew, because letters belong to a renderer. In the arcade's arrangement the game's size is the smallest.
+                size=std::clamp(std::round(grown*16)/16,layout.arcade()?1.f:.25f,4.f);
             i.text=sized(*s.fields[n],size);
             anim::Matrix less;
             less.a=less.d=1/size;

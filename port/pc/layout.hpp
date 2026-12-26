@@ -59,8 +59,6 @@ class Layout {
     Placement at(float fromX,float fromY,float toX,float toY,float scale,float alpha=1)const;
     /** In the middle of the window, as the game has it. */
     Placement middle()const;
-    /** The picture has the shape of the game's screen, so everything has the place that the game gives it. */
-    bool arcade()const{return wide<725;}
     /** Middle of a line in the list, for the upper edge that it has in the game. */
     float line(float row)const;
     /** Middle of the line with the focus. */
@@ -104,6 +102,8 @@ class Layout {
     /** Draws the navigator, see play(). */
     bool playNavigator(int index)const;
 public:
+    /** The picture has the shape of the game's screen, so everything has the place that the game gives it. */
+    bool arcade()const{return wide<725;}
     /** Works out the arrangement for a window. */
     explicit Layout(SIZE size);
     /** Looks at a part of a movie before anything is drawn. */
