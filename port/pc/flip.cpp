@@ -6,8 +6,11 @@
 #include "sides.hpp"
 #include "store.hpp"
 #include <d3d11.h>
+#include <dwmapi.h>
 #include <dxgi1_5.h>
 #include <wrl/client.h>
+#include <numeric>
+#include <utility>
 #undef timeGetTime
 #undef GetTickCount
 using Microsoft::WRL::ComPtr;
@@ -32,6 +35,14 @@ int sideNumber=-1;                 ///< Which picture of them it is, see sidePix
 int total=0,                       ///< Pictures so far.
     asked=0,                       ///< How often Windows was asked about them.
     straight=0;                    ///< How often the answer was that they go to the monitor without the compositor.
+long long sent[64]{};              ///< When the last pictures were handed over, by their number, in ticks of the clock.
+UINT known=0;                      ///< Number of the last picture whose way was measured.
+std::vector<float> ways;           ///< Milliseconds that pictures took to the monitor.
+long long aim=0,                   ///< See flipAim().
+    step=0;                        ///< Ticks from one picture of the monitor to the next.
+int skipped=0;                     ///< Pictures that were left out because one was still waiting.
+double waited=0,                   ///< Milliseconds that handing over took, all together.
+    longest=0;                     ///< The most for one picture.
 
 /** Gives up and says why. */
 bool fail(const char* what,HRESULT why){
@@ -138,8 +149,30 @@ void takeSides(){
         if(n==1||!sideSize[1].cx)sideNumber=number;
     }
 }
+/** The clock. */
+long long clock(){LARGE_INTEGER t;QueryPerformanceCounter(&t);return t.QuadPart;}
+/** Ticks of the clock in a millisecond. */
+double tick(){static const double each=[]{LARGE_INTEGER f;QueryPerformanceFrequency(&f);return double(f.QuadPart)/1000;}();return each;}
+/** Measures for the log how long pictures take from here to the monitor. */
+void measure(){
+    DXGI_FRAME_STATISTICS s{};
+    DWM_TIMING_INFO t{};
+    t.cbSize=sizeof t;
+    if(FAILED(chain->GetFrameStatistics(&s))||s.PresentCount==known||!s.SyncQPCTime.QuadPart||FAILED(DwmGetCompositionTimingInfo(nullptr,&t)))return;
+    known=s.PresentCount;
+    const double seen=double(s.SyncQPCTime.QuadPart)-double(int(s.SyncRefreshCount-s.PresentRefreshCount))*double(t.qpcRefreshPeriod);
+    const double way=(seen-double(sent[known%std::size(sent)]))/tick();
+    if(way>0&&way<200&&ways.size()<200000)ways.push_back(float(way));
+}
+/** Whether a picture that was handed over still waits for the monitor. */
+bool waiting(){
+    DXGI_FRAME_STATISTICS s{};
+    UINT last=0;
+    return chain&&SUCCEEDED(chain->GetFrameStatistics(&s))&&SUCCEEDED(chain->GetLastPresentCount(&last))&&s.PresentCount&&last>s.PresentCount;
+}
 /** Asks Windows now and then how the pictures go, for the log. */
 void look(){
+    measure();
     if(++total%30)return;
     ComPtr<IDXGISwapChainMedia> media;
     DXGI_FRAME_STATISTICS_MEDIA s{};
@@ -171,6 +204,10 @@ void flipMemory(D3DPOOL& pool,DWORD& usage,bool texture){
 }
 bool flipShow(IDirect3DSurface9* picture,const RECT& from,const RECT& to){
     if(!flipRuns()||!picture||!open()||!fit()||!share({to.right-to.left,to.bottom-to.top}))return false;
+    // With smooth motion there is another picture in a moment. If one still waits for the monitor, this one would only
+    // wait behind it, and so would all that follow.
+    const long long goal=std::exchange(aim,0);
+    if(goal&&goal-clock()<step&&waiting()){++skipped;return true;}
     ComPtr<IDirect3DSurface9> target;
     HRESULT h=ours->GetSurfaceLevel(0,&target);
     if(SUCCEEDED(h))h=maker->StretchRect(picture,&from,target.Get(),nullptr,from.right-from.left==shared.cx&&from.bottom-from.top==shared.cy?D3DTEXF_POINT:D3DTEXF_LINEAR);
@@ -202,11 +239,19 @@ bool flipShow(IDirect3DSurface9* picture,const RECT& from,const RECT& to){
     put(side[0].Get(),0,0,sideSize[0]);
     put(side[1].Get(),size.cx-sideSize[1].cx,0,sideSize[1]);
     put(theirs.Get(),to.left,to.top,shared);
-    h=chain->Present(0,flipWaits()?DXGI_PRESENT_ALLOW_TEARING:0u);
+    const int hand=goal?1:0;
+    const long long begin=clock();
+    h=chain->Present(hand?1u:0u,!hand&&flipWaits()?DXGI_PRESENT_ALLOW_TEARING:0u);
     if(FAILED(h))return fail("showing",h);
+    const double took=double(clock()-begin)/tick();
+    waited+=took;longest=std::max(longest,took);
+    UINT number=0;
+    chain->GetLastPresentCount(&number);
+    sent[number%std::size(sent)]=begin;
     look();
     return true;
 }
+void flipAim(long long at,double apart){aim=at;step=(long long)apart;}
 long long flipSeen(){
     DXGI_FRAME_STATISTICS s{};
     return chain&&SUCCEEDED(chain->GetFrameStatistics(&s))?s.SyncQPCTime.QuadPart:0;
@@ -220,7 +265,12 @@ void dropFlip(){
     size=shared=sideSize[0]=sideSize[1]={};
 }
 void closeFlip(){
-    if(total)flow::note("Pictures in the newer way: %d, straight to the monitor in %d of %d looks",total,straight,asked);
+    if(total){
+        flow::note("Pictures in the newer way: %d, straight to the monitor in %d of %d looks, handing over %.2f ms, at most %.1f, %d left out",total,straight,asked,waited/total,longest,skipped);
+        std::sort(ways.begin(),ways.end());
+        const auto part=[](double p){return double(ways[size_t(p*double(ways.size()-1))]);};
+        if(!ways.empty())flow::note("From there to the monitor: %.1f ms, a tenth below %.1f and above %.1f, %d measured, %.1f on average",part(.5),part(.1),part(.9),int(ways.size()),std::accumulate(ways.begin(),ways.end(),0.)/double(ways.size()));
+    }
     dropFlip();
     context.Reset();device.Reset();
     if(inner&&IsWindow(inner))DestroyWindow(inner);

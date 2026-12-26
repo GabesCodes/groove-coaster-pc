@@ -39,6 +39,7 @@ long long lastSeen=0,              ///< Moment for which the last picture was ma
     rate=0;                        ///< Ticks in a second.
 double cost=0,                     ///< Ticks that a picture takes to draw, about.
     busy=3;                        ///< Milliseconds that a frame of the game takes, about.
+double spare=1.5;                  ///< Milliseconds that a picture is finished before the monitor takes it.
 int pictures=0,                    ///< Pictures shown between frames.
     frames=0,                      ///< Frames of the game meanwhile.
     late=0;                        ///< Pictures of the monitor for which none was ready.
@@ -216,10 +217,9 @@ bool displayFrame(const RECT& to){
  * @return When to begin to draw it. Below 0 when it can wait until after the game's frame.
  */
 static double planPicture(double now,double last,double due,double cost,double busy,double beat,double apart,double& seen){
-    constexpr double kSpare=1.5;   // before the monitor takes it
     const double earliest=std::max(now+cost,last+apart*.5);
     seen=beat+std::ceil((earliest-beat)/apart)*apart;
-    const double start=seen-cost-kSpare;
+    const double start=seen-cost-spare;
     // The game's own frame has to begin in time. A picture that is wanted during it is made just before.
     if(start>=due+busy)return -1;
     return std::max(now,std::min(start,due-cost-.5));
@@ -235,10 +235,14 @@ void fillTime(long long from,long long due){
         long long next=0;
         double apart=0,seen=0;
         if(!monitor(clock(),next,apart))return;
+        // DXGI wants a picture earlier than the compositor. Measured at 144 Hz: with 4.5 ms one of 200 comes too late, with
+        // 3.5 it is one of 50, with 2 every fourth.
+        spare=flipRuns()?std::min(4.5,apart*tick*.65):1.5;
         const double at=planPicture(ms(clock()),ms(lastSeen),ms(due),cost*tick,busy,ms(next),apart*tick,seen);
         if(at<0)return;
         for(double left;(left=at-ms(clock()))>0;)Sleep(left>2?DWORD(left-1.5):0);
         if(lastSeen&&seen-ms(lastSeen)>apart*tick*1.5&&seen-ms(lastSeen)<300)++late;
+        flipAim(from+(long long)(seen/tick),apart);
         if(!show(std::clamp(float(seen/ms(due)),0.f,1.8f)))return;
         lastSeen=from+(long long)(seen/tick);
         ++pictures;

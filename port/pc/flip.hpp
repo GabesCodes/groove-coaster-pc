@@ -41,6 +41,12 @@ void flipMemory(D3DPOOL& pool,DWORD& usage,bool texture);
  * @return False when it has to be shown the usual way.
  */
 bool flipShow(IDirect3DSurface9* picture,const RECT& from,const RECT& to);
+/**
+ * Says for which picture of the monitor the next flipShow() is, for smooth motion.
+ * @param at     When the monitor takes that one, in ticks of the clock.
+ * @param apart  Ticks from one to the next.
+ */
+void flipAim(long long at,double apart);
 /** When the monitor took one of the last pictures, in ticks of the clock. 0 if unknown. */
 long long flipSeen();
 /** Frees what depends on the window's size. */
