@@ -9,8 +9,14 @@
 #include "courses.hpp"
 #include "pages.hpp"
 #include "song.hpp"
+#include "store.hpp"
 #include <utility>
 
+/**
+ * Starts the game's own random numbers. In `objects.cpp` of the game.
+ * @param seed  Any number.
+ */
+void SeedRandom(unsigned seed);
 namespace flow {
 /** Finds a task by name, or NULL. In `engine.cpp`. */
 gw::GWTask* findTask(const char* name);
@@ -104,6 +110,8 @@ void watchSong(){
     const bool now=flow::hasTask("CGameMainTask");
     if(now&&!there){memcpy(hits,CurrentSession()->extra.hits,sizeof hits);left=false;}
     if(!now){quick=false;if(there)taken=-1;}
+    // For tests: the same sparks and the same trembling of words in every run.
+    if(const int seed=setting("test.seed",0);seed&&songRuns()&&Tune()->frame<=1){srand(unsigned(seed));SeedRandom(unsigned(seed));}
     there=now;
     if(!quick)return;
     if(Tune()->step_==STEP_INTRO)Tune()->step_=STEP_COUNT;             // the player has just read that page

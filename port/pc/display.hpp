@@ -40,12 +40,16 @@ void fillTime(long long from,long long due);
  * @param hertz  Pictures that the monitor shows in a second.
  */
 void testPace(double hertz);
+/** For tests with `wide.width`: whether the picture of this frame is saved. The others are not drawn. */
+void expectShot(bool yes);
 /**
  * Saves the last picture that was shown here.
  * @param file  Path of the `.bmp` file.
  * @return False when the game's own picture is shown.
  */
 bool captureDisplay(const char* file);
+/** For tests: saves the game's picture as the window shows it without the wide picture, see captureUsual(). */
+bool captureShown(const char* file);
 /**
  * The last picture that was shown here, as a texture.
  * @param[out] picture  The texture.

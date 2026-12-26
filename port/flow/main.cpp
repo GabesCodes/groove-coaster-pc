@@ -40,6 +40,7 @@
 #include "../pc/quick.hpp"
 #include "../pc/song.hpp"
 #include "../pc/store.hpp"
+#include "../pc/wide.hpp"
 #include "../pc/timing.hpp"
 #include "../../decomp/src/view.h"
 #endif
@@ -401,6 +402,10 @@ void flow::note(const char* format,...){
 }
 #ifdef PC_EDITION
 namespace {
+/** Number of the frame for `--shots`. For tests with `test.shots` that of the song, -1 outside of it. */
+int shotFrame(){return !pc::setting("test.shots",0)?frame:pc::songRuns()?Tune()->frame:-1;}
+/** Whether a picture of this frame is saved. */
+bool shotDue(){const int n=shotFrame();return args.shotEvery&&n>=0&&n%args.shotEvery==0;}
 /** Reacts to the keys that open a panel. Once a frame, before the devices are read. */
 void openPanels(){
     static bool pressed=false;     // the test player's key for the menu, bit 10 of `--press`
@@ -524,6 +529,9 @@ int run(){
 #endif
         if(!running||(args.frames&&frame>=args.frames))break;
 #ifdef PC_EDITION
+        if(const int end=pc::setting("test.end",0);end&&pc::songRuns()&&Tune()->frame>=end)break; // for tests that count in frames of the song
+#endif
+#ifdef PC_EDITION
         testClock=main;
         pc::watchSpeakers();
         openPanels();
@@ -545,6 +553,7 @@ int run(){
             flow::readControls();
             pc::panelFrame(pc::menuKey());
             pc::watchSides();                  // the window can change its size meanwhile
+            pc::expectShot(shotDue());
             if(flow::beginFrame(0xff000000)){pc::showPanel();flow::endFrame();}
             ++main;
             goto over;
@@ -609,6 +618,9 @@ int run(){
 #endif
         if(flow::replaying()&&!flow::replay())running=false;
         if(args.tour[1]&&!flow::tour(args.tour[0],args.tour[1],args.tour[2]))running=false;
+#ifdef PC_EDITION
+        pc::expectShot(shotDue());
+#endif
         if(flow::beginFrame(background)){
             flow::drawTasks();
 #ifdef PC_EDITION
@@ -632,7 +644,12 @@ int run(){
             flow::capture((args.shots/next).string().c_str());
         }
 #endif
+#ifdef PC_EDITION
+        const int frame=shotFrame();   // hides the count of all frames, down to the saving of the picture
+        if(shotDue()){
+#else
         if(args.shotEvery&&frame%args.shotEvery==0){
+#endif
             char name[32];
             sprintf_s(name,"%06d.bmp",frame);
 #ifdef PC_EDITION
@@ -640,6 +657,16 @@ int run(){
                 char both[40];
                 sprintf_s(both,"%06d-game.bmp",frame);
                 flow::capture((args.shots/both).string().c_str());
+            }
+            if(pc::setting("wide.width",0)&&!pc::wideNow()){ // what the window shows without it
+                char usual[40];
+                sprintf_s(usual,"%06d-usual.bmp",frame);
+                pc::captureShown((args.shots/usual).string().c_str());
+            }
+            if(pc::wideNow()){                     // the picture for the whole window
+                char wide[40];
+                sprintf_s(wide,"%06d-wide.bmp",frame);
+                pc::captureWide((args.shots/wide).string().c_str());
             }
             if(!pc::captureDisplay((args.shots/name).string().c_str()))
 #endif

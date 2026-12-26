@@ -42,6 +42,22 @@ The game's frames go first. Pictures fill the time between them, and one that wo
 
 `test_picture.py` proves the parts: drawn again for the same moment and size, a frame is identical to the game's own picture.
 
+## How the PC edition fills a wide window
+
+`wide.hpp` makes one picture for the whole window. The game's own picture is put on top of it, at the same place and in the same size as without it, pixel for pixel. The game's camera, its screen size and its functions stay as they are, and nothing asks a song to draw twice.
+
+**Beside a song** `beside.hpp` draws what the chart has there anyway, seen by the song's camera with a wider angle:
+
+- **Colors:** `tape.hpp` finds the background by the matrix that the song sets before it draws one. The colors at the edge of the screen go on to the side.
+- **Patterns:** the noted calls again. All patterns lie around the middle of the screen. What would end within sight fades out behind the corners of the game's screen, and the rays of pattern 6 go on.
+- **Models:** the game leaves out what is not on its screen, before anything can be noted. So they are drawn from the chart, with the game's own functions for a model's place and color, which only depend on the time. A model that lies along the route is only shown once the player has passed it: hardly any chart has one, but it would tell where the route goes.
+- **Sparks:** the same ones, and copies of them further outside, because the game only starts them on its own screen.
+- **Calm:** the picture gets a little darker to the edges of the window. Flashes of the whole screen are not as bright there.
+
+Track, notes, avatar, hits, effects and display are never drawn beside the game. `test_widescreen.py` compares every pixel of the game's picture with the one without all this, and what is beside it with the same moment played without a touch. While a song is held, its sides stand still.
+
+**Other screens** without an arrangement of their own go on to the sides with the outermost pixels of the game's picture.
+
 ## How the PC edition brings sound and picture out faster
 
 **Sound.** `speakers.cpp` has a `DirectSoundCreate8()` that the linker takes before that of Windows, so the game's sound code stays the same machine code. Its buffers are passed on to the real DirectSound, or mixed on a thread of their own for WASAPI, shared or exclusive. The game sets the music anew every 180 frames. A mixer that only works in steps would make a jump of each of those, so the music is put where it belongs at that very moment, and left alone when it is there already within 4 ms. `test_sound.py` compares the result with the file. When the loudspeakers go away, only the time is counted, so a song goes on.

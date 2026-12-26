@@ -14,6 +14,7 @@
 #include "../../decomp/src/selectmusic.h"
 #ifdef PC_EDITION
 #include "../pc/cards.hpp"
+#include "../pc/menus.hpp"
 #endif
 #include <typeinfo>
 
@@ -347,7 +348,13 @@ void drawMovie(const void* command){
     fit.a=view.Width/float(anim::canvasWidth);fit.d=view.Height/float(anim::canvasHeight);
     fit.tx=float(view.X);fit.ty=float(view.Y);
     // Drawing into a texture is not used by any screen the port runs.
+#ifdef PC_EDITION
+    const int first=pc::menuMovieBegins();
     if(!c.target)renderer->Draw(*s->movie(),fit);
+    if(!c.target)pc::menuMovieDrawn(*s->movie(),first);
+#else
+    if(!c.target)renderer->Draw(*s->movie(),fit);
+#endif
     s->Release();                  // see keepMovie
 }
 void keepMovie(const void* command){
@@ -359,7 +366,11 @@ void moviesFrame(){
     for(auto i=shims.begin();i!=shims.end();)
         i=!i->second->refs&&i->first->Alone()?shims.erase(i):std::next(i);
 }
+#ifdef PC_EDITION
+void lostScreen(){if(renderer)renderer->OnLostDevice();pc::dropMenus();}
+#else
 void lostScreen(){if(renderer)renderer->OnLostDevice();}
+#endif
 void closeMovies(){
     listeners.clear();gone.clear();shims.clear();cache.reset();renderer.reset();
 }
@@ -441,6 +452,9 @@ MoviePtr MovieCache::Make(const char* rvb){
     MoviePtr out;
     auto made=flow::cache->Make(rvb);
     if(!made){flow::note("Cannot open %s: %s",rvb,flow::cache->error().c_str());return out;}
+#ifdef PC_EDITION
+    pc::menuMovieNamed(made.get(),rvb);
+#endif
     out.movie=shim(static_cast<anim::Instance*>(made.get()));
     out.movie->AddRef();
     return out;
@@ -565,7 +579,13 @@ struct Hooked final:anim::IEventHandler {
                                at.color.mul[3],at.color.add[3],0,0};
         const Anim::DrawPlace place={matrix,color,nullptr};
         flow::defaultStates();
+#ifdef PC_EDITION
+        pc::menuHook(true);
         to->OnDraw(shim(i),&place);
+        pc::menuHook(false);
+#else
+        to->OnDraw(shim(i),&place);
+#endif
     }
 };
 }

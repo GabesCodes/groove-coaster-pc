@@ -4,6 +4,7 @@
  */
 #include "theme.hpp"
 #include "../flow/flow.hpp"
+#include "display.hpp"
 #include "../../decomp/src/sound.h"
 #include "courses.hpp"
 #include "hold.hpp"
@@ -72,6 +73,7 @@ void rushed(){
     theme::strip(*page,566,178,false,28,664);
     page->write(L"Free Play"+std::wstring(size_t(++dots%4),L'.'),260,600,44,PAINT_WHITE,SIDE_LEFT,true);
     page->write(L"Your card and the song list are being opened. Esc: normal start.",360,680,20,PAINT_SOFT,SIDE_MIDDLE);
+    expectShot(false);
     if(flow::beginFrame(0xff1c1238)){showSheet(*page,true);flow::endFrame();}
 }
 void endQuickStart(){

@@ -1045,6 +1045,9 @@ void Movie::step(Clip& clip, const State& state, int& mask, MoviePlayer& player)
     clip.order_.clear();
 }
 
+#ifdef PC_EDITION
+std::vector<const Instance*> recorded;
+#endif
 void Movie::visit(Instance& i, const State& parentState, int& parentMask, MoviePlayer& player) {
     if (!i.visible) return;
     if (++nesting_ > 64) { --nesting_; return; }
@@ -1055,6 +1058,9 @@ void Movie::visit(Instance& i, const State& parentState, int& parentMask, MovieP
     auto mode = DrawItem::Normal;
     if (mask >= 0 && i.clipDepth > 0) {
         list_.push_back({.kind = DrawItem::ClearMask});
+#ifdef PC_EDITION
+        recorded.push_back(nullptr);
+#endif
         mask = -1;
         parentMask = i.clipDepth;
     }
@@ -1068,6 +1074,9 @@ void Movie::visit(Instance& i, const State& parentState, int& parentMask, MovieP
     s.blend = i.blend ? i.blend : parentState.blend;
     auto add = [&](DrawItem::Kind kind) -> DrawItem& {
         auto& d = list_.emplace_back();
+#ifdef PC_EDITION
+        recorded.push_back(&i);
+#endif
         d.kind = kind;
         d.mode = mode;
         d.blend = std::uint8_t(s.blend);
@@ -1112,6 +1121,9 @@ void Movie::visit(Instance& i, const State& parentState, int& parentMask, MovieP
 
 void Movie::Advance(MoviePlayer& player) {
     list_.clear();
+#ifdef PC_EDITION
+    recorded.clear();
+#endif
     int mask = 0;
     nesting_ = 0;
     visit(*this, {}, mask, player);

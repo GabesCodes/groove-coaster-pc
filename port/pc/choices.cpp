@@ -18,6 +18,7 @@
 #include "speakers.hpp"
 #include "store.hpp"
 #include "timing.hpp"
+#include "wide.hpp"
 #include <filesystem>
 #include <shellapi.h>
 #include <utility>
@@ -52,6 +53,7 @@ void openPicture(){
     openPage(std::make_unique<Menu>(L"Picture",[]{
         const auto turn=[]{SendMessageW(flow::window,WM_KEYDOWN,VK_F11,0);set("window.full",full());};
         const auto motion=[]{set("picture.smooth",!smoothMotion());tryAgain();};
+        const auto wide=[]{setWide(!wideOn());};
         const auto newer=[]{set("picture.modern",!flipWanted());};
         const auto sync=[]{set("picture.waits",!setting("picture.waits",0));};
         static const wchar_t* const names[]={L"Arcade",L"Sharp",L"Sharper"};
@@ -61,7 +63,8 @@ void openPicture(){
                 L"Drawn at 2160 x 3840 pixels. Needs a good graphics card.",{},[scale](int to){set("picture.scale",(scale+to+2)%3+1);tryAgain();}},
             {L"Smooth motion",smoothMotion()?L"On":L"Off",rate?L"In songs, all "+std::to_wstring(rate)+L" pictures a second of your monitor.":L"In songs, all pictures of your monitor.",
                 motion,[motion](int){motion();}},
-            {L"Beside the picture",sidesOn()?L"Song and records":L"Black",L"Fills the sides in full screen or a wide window.",[]{showSides(!sidesOn());},[](int){showSides(!sidesOn());}},
+            {L"Wide picture",wideOn()?wideNow()?L"On":L"No room":L"Off",L"The scenery goes on beside the songs. For a wide window or full screen.",wide,[wide](int){wide();}},
+            {L"Beside the picture",sidesOn()?L"Song and records":L"Black",wideOn()?L"Only counts while Wide picture is off.":L"Fills the sides in full screen or a wide window.",[]{showSides(!sidesOn());},[](int){showSides(!sidesOn());}},
             {L"Full screen",full()?L"On":L"Off",L"The same as F11. The game remembers it.",turn,[turn](int){turn();}},
             {L"Faster display",flipWanted()?flipRuns()?L"On":L"Next start":L"Off",L"Less delay. Counts from the next start of the game.",newer,[newer](int){newer();}},
             {L"Variable refresh",setting("picture.waits",0)?flipWaits()?L"On":L"Not now":L"Off",L"For G-Sync and FreeSync, with Faster display on, Smooth motion off.",sync,[sync](int){sync();}},

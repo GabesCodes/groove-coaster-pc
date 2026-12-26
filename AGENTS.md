@@ -7,13 +7,13 @@ This branch is the PC edition: the finished arcade decompilation, tag `arcade-1.
 Whatever happens in a song stays exactly as in the arcade game: charts, judging, timing, score, gauge, chain, camera, scenery, notes, effects, sound. Additions go around the songs, never into them.
 
 - **Files of the songs are not changed.** Decompiled files may only differ between `#ifdef PC_EDITION` and `#endif`, and only those in `MENUS` in `decomp/tests/test_pc.py`. The test compares the machine code of all others in both programs, function by function. A file only joins `MENUS` or `PORT` if nothing in it runs during a song.
-- The owner has given that yes for three things, on 2026-12-23: the timing delays, restarting a song, and leaving it. Pause belongs to them. On 2026-12-24 also for a sharper picture and for more than 60 pictures a second, with the judge at 60 as always. All are without effect until the player uses them.
+- The owner has given that yes for three things, on 2026-12-23: the timing delays, restarting a song, and leaving it. Pause belongs to them. On 2026-12-24 also for a sharper picture and for more than 60 pictures a second, with the judge at 60 as always. On 2026-12-25 for scenery beside the game's picture in a wide window. All are without effect until the player uses them.
 - Another feature that has to touch a song (displays over the song, vibration) needs the owner's yes for exactly that, must be off or without effect at first, and needs a test that judge and score stay the same in every frame.
 - **Build on this code.** The home version before it (tag `home-version-final`, not public) is only a list of ideas. Its code is not taken over.
 - The original's game files are never changed or shipped. New pictures are made while the game runs, see `port/pc/cards.cpp`.
 - No feature the owner has not asked for.
 
-Before every commit: `match.py --quiet` (2,617 of 2,637), `test_pc.py`, and `docs.py`. After changes near a song also `test_whole.py`, then `test_whole.py --arcade --exe <full path of gc471_pc.exe> --more "--free 99"`, which plays whole songs inside Free Play and compares every frame with the original. The same with `--more "--free 99 --holds 400"` pauses every song again and again, and with `--restart 700` begins each one again. `test_late.py` proves the timing delays, `test_picture.py` the larger and smoother picture.
+Before every commit: `match.py --quiet` (2,617 of 2,637), `test_pc.py`, and `docs.py`. After changes near a song also `test_whole.py`, then `test_whole.py --arcade --exe <full path of gc471_pc.exe> --more "--free 99"`, which plays whole songs inside Free Play and compares every frame with the original. The same with `--more "--free 99 --holds 400"` pauses every song again and again, and with `--restart 700` begins each one again. `test_late.py` proves the timing delays, `test_picture.py` the larger and smoother picture, `test_widescreen.py` the wide one.
 
 What the PC edition keeps goes into `pc.ini` (`port/pc/store.hpp`), never into `arcade.sav`: the arcade program has to read the card. Its menus are pages, see `port/pc/pages.hpp`. All options for the test player are at `arguments()` in `port/flow/main.cpp`.
 
@@ -109,6 +109,7 @@ py decomp\tools\package.py <name>          # a playable build in build\<name>
 | `test_courses.py` | The PC edition's courses have the right songs, follow each other with the right total, and take nothing from the card when they are stopped | 60 s |
 | `test_picture.py`, `--loose` | The PC edition's picture: drawn again it is identical, nothing comes loose with smooth motion, the pace on monitors from 60 to 240 Hz. Needs `soft9` | 3 min |
 | `test_sides.py` | The PC edition: a player begins with the card, the song list never halts for a preview, and what is beside the picture is right and leaves the picture alone | 60 s |
+| `test_widescreen.py`, `--songs`, `--windows` | The wide picture: the game's own picture is the same in every pixel, beside it there is only scenery, no seam, pause, leaving, and windows of ten sizes. Needs `soft9`. After `test_pc.py` | 12 min |
 | `test_sound.py` | The modern way of the sound: a song's music compared with its file, and the menu for it. Silent. After `test_pc.py` | 1 min |
 | `test_menu_style.py` | Draws eleven PC menus with `soft9` and checks their headings and cursor or content. After `test_pc.py`. See `build/decomp/menu-style/<menu>/preview.png` | 3 to 5 min |
 | `test_late.py` | The PC edition's timing: a delay that is set makes up for a player who is as late. After `test_whole.py` | 40 s |

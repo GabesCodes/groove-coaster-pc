@@ -694,6 +694,10 @@ public:
     void Advance(MoviePlayer& player);
     /** What the last step recorded, in drawing order. */
     const std::vector<DrawItem>& drawList() const { return list_; }
+#ifdef PC_EDITION
+    /** The same, to draw it in another arrangement. Whoever changes it puts it back. */
+    std::vector<DrawItem>& arrangement() { return list_; }
+#endif
     /** The file. */
     const MovieData& data() const { return *data_; }
 private:
@@ -737,6 +741,10 @@ private:
 
 /** Counted reference to a movie. */
 using MoviePtr = Ref<Movie>;
+#ifdef PC_EDITION
+/** What each entry of the last recording belongs to, whatever movie it was. Null where a mask begins. Not counted. */
+extern std::vector<const Instance*> recorded;
+#endif
 
 /** Loads movies on worker threads and keeps one instance per file name. */
 class MovieCache {

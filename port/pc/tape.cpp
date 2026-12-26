@@ -10,6 +10,7 @@
 #define private public
 #include "../../decomp/src/tune.h"
 #undef private
+#include "../../decomp/src/setup.h"
 #include "display.hpp"
 #include "store.hpp"
 #include <array>
@@ -113,6 +114,8 @@ struct Call {
     std::vector<Placed> matrices,  ///< Things in the registers.
         copied;                    ///< Things in #copies.
     std::vector<UINT> riders;      ///< Corners in #data that are at the player: ends of the track and of long notes.
+    TapePart part=PART_OTHER;      ///< What it belongs to in a song.
+    std::vector<UINT> flatMatrices; ///< Registers with matrices of a flat picture, which has no #matrices.
 };
 /** A frame that was noted. */
 struct Frame {
@@ -122,13 +125,21 @@ struct Frame {
     bool song=false;               ///< A song is played, and the next two count.
     Vec3 player{};                 ///< Where the player is on the track.
     float time=0;                  ///< Time in the song in milliseconds.
+    bool scene=false;              ///< It shows the song itself, not a menu over it.
     /** Forgets it. */
-    void clear(){song=false;calls.clear();cameras.clear();things.clear();}
+    void clear(){song=scene=false;calls.clear();cameras.clear();things.clear();}
 };
 Frame writing,                     ///< The frame that is being drawn.
     now,                           ///< The last complete one.
-    before;                        ///< The one before it.
+    before,                        ///< The one before it.
+    kept;                          ///< The last one of a song, while the game is held in a menu, see sceneTape().
 bool on=false;                     ///< Calls are noted.
+/** How far a song is with drawing a frame. It sets the same three matrices for the screen in every one. */
+enum Stage {STAGE_NONE,            ///< Not begun, or no song.
+    STAGE_BEHIND,                  ///< Colors and patterns of the background.
+    STAGE_SCENERY,                 ///< The models.
+    STAGE_FRONT                    ///< Track, notes, avatar, sparks and display.
+} stage=STAGE_NONE;                ///< Where it is now.
 std::vector<UINT> matrixRegisters; ///< Where matrices were written since the last draw call.
 ComPtr<IDirect3DSurface9> screen;  ///< The game's own back buffer.
 ComPtr<IDirect3DVertexBuffer9> copyRoom; ///< Room for the copies of a mesh, for play().
@@ -291,7 +302,7 @@ void findThings(Call& c){
     const auto& l=c.look;
     const auto matrices=std::exchange(matrixRegisters,{});
     c.camera=cameraOf(l);
-    if(c.camera<0)return;
+    if(c.camera<0){if(l.vertexShader)c.flatMatrices=matrices;return;}
     const auto& camera=writing.cameras[size_t(c.camera)];
     std::uint64_t kind=mixed(mixed(mixed(14695981039346656037ull,c.what*16+c.type),l.vertexShader.Get()),l.textures[0].Get());
     kind=mixed(mixed(kind,c.stride),l.target.Get());
@@ -339,6 +350,44 @@ bool changes(IDirect3DVertexBuffer9* b){
     if(modelRenderer)for(auto& batch:modelRenderer->batches)if(batch.instances==b)return true;
     return false;
 }
+/** What a call belongs to, by when it comes. Sparks come among the sprites of the notes, see tagSparks(). */
+TapePart partOf(const Call& c){
+    switch(stage){
+    case STAGE_BEHIND:             // the background is one rectangle or four, and no pattern consists of single rectangles
+        return c.what==Call::CORNERS&&c.type==D3DPT_TRIANGLESTRIP&&c.shapes==2&&c.look.format==kFlatFormat?PART_BACK:PART_PATTERN;
+    case STAGE_SCENERY:return PART_SCENERY;
+    case STAGE_FRONT:return PART_FRONT;
+    default:return PART_OTHER;
+    }
+}
+/** Finds the sprites of the sparks in the frame that is complete: they are exactly where the song has its sparks. */
+void tagSparks(Frame& f){
+    const auto* all=Sparks()->sparks;
+    for(auto& c:f.calls){
+        if(c.part!=PART_FRONT||c.thing<0)continue;
+        const auto& at=f.things[size_t(c.thing)].at;
+        for(int i=0;i<64;++i)if(all[i].age>=0&&all[i].kind>=0&&std::abs(at[12]-all[i].position.x)+std::abs(at[13]-all[i].position.y)+std::abs(at[14]-all[i].position.z)<1e-5){
+            c.part=PART_SPARK;
+            break;
+        }
+    }
+}
+/** For looking into it: writes the calls of a frame to the log. */
+void tell(const Frame& f){
+    static const char* const kinds[]={"clear","draw","indexed","corners"};
+    static const char* const parts[]={"-","back","pattern","scenery","spark","front"};
+    flow::note("Tape: %d calls",int(f.calls.size()));
+    for(auto& c:f.calls){
+        ComPtr<IDirect3DTexture9> picture;
+        D3DSURFACE_DESC size{};
+        if(c.look.textures[0]&&SUCCEEDED(c.look.textures[0].As(&picture)))picture->GetLevelDesc(0,&size);
+        float from[3]{},to[3]{};
+        if(c.what==Call::CORNERS&&c.stride>=12){memcpy(from,&c.data[0],12);memcpy(to,&c.data[c.data.size()-c.stride],12);}
+        flow::note("  %s %s, %d shapes of kind %d, %d bytes, format %x, shader %p, picture %p %ux%u, camera %d%s: %.1f %.1f %.1f to %.1f %.1f %.1f",
+                   parts[c.part],kinds[c.what],int(c.shapes),int(c.type),int(c.stride),unsigned(c.look.format),static_cast<void*>(c.look.vertexShader.Get()),
+                   static_cast<void*>(picture.Get()),size.Width,size.Height,c.camera,c.look.target?", into a picture":"",from[0],from[1],from[2],to[0],to[1],to[2]);
+    }
+}
 /** Notes a draw call, before it is passed on. */
 void note(IDirect3DDevice9* d,Call&& c){
     look(d,c.look);
@@ -360,6 +409,7 @@ void note(IDirect3DDevice9* d,Call&& c){
         if(c.what!=Call::CORNERS)c.stride=l.strides[0];
         findThings(c);
     }
+    c.part=partOf(c);
     writing.calls.push_back(std::move(c));
 }
 /** How far the places of two things are apart. */
@@ -713,8 +763,14 @@ public:
     HRESULT STDMETHODCALLTYPE BeginScene()override{return real->BeginScene();}
     /** Passed on. */
     HRESULT STDMETHODCALLTYPE EndScene()override{return real->EndScene();}
-    /** Passed on. */
-    HRESULT STDMETHODCALLTYPE SetTransform(D3DTRANSFORMSTATETYPE State, const D3DMATRIX* pMatrix)override{return real->SetTransform(State,pMatrix);}
+    /** Passed on. A song's matrix tells what it draws next. */
+    HRESULT STDMETHODCALLTYPE SetTransform(D3DTRANSFORMSTATETYPE State, const D3DMATRIX* pMatrix)override{
+        if(on&&State==D3DTS_PROJECTION)if(auto* t=song()){             // CTuneGameManager::DrawBehind(), DrawScenery(), DrawStage()
+            if(static_cast<const void*>(pMatrix)==&t->screen&&stage==STAGE_NONE)stage=STAGE_BEHIND;
+            else if(static_cast<const void*>(pMatrix)==&t->projection)stage=stage==STAGE_BEHIND?STAGE_SCENERY:STAGE_FRONT;
+        }
+        return real->SetTransform(State,pMatrix);
+    }
     /** Passed on. */
     HRESULT STDMETHODCALLTYPE GetTransform(D3DTRANSFORMSTATETYPE State, D3DMATRIX* pMatrix)override{return real->GetTransform(State,pMatrix);}
     /** Passed on. */
@@ -1006,11 +1062,16 @@ void record(bool yes){
 }
 void endTape(){
     if(!on)return;
+    if(!song())kept.clear();
+    else if(now.scene&&stage==STAGE_NONE)kept=now;                     // the game is held from here on
     std::swap(before,now);
     std::swap(now,writing);
+    if(const int every=setting("tape.tell",0))if(static int count=0;++count%every==0)tell(now);
     writing.clear();
     matrixRegisters.clear();
     if(auto* t=song()){now.song=true;now.player=t->Here();now.time=t->time;}
+    now.scene=std::exchange(stage,STAGE_NONE)==STAGE_FRONT;
+    if(now.scene){tagSparks(now);kept.clear();}
     LARGE_INTEGER from,to,rate;
     QueryPerformanceFrequency(&rate);
     QueryPerformanceCounter(&from);
@@ -1024,7 +1085,8 @@ void endTape(){
     report.longest=longest=std::max(longest,ms);
 }
 void dropTape(){
-    writing.clear();now.clear();before.clear();
+    writing.clear();now.clear();before.clear();kept.clear();
+    stage=STAGE_NONE;
     matrixRegisters.clear();
     screen.Reset();
     copyRoom.Reset();
@@ -1158,5 +1220,278 @@ bool play(IDirect3DSurface9* to,IDirect3DSurface9* depth,int scale,float part){
     d->SetTexture(0,nullptr);d->SetTexture(1,nullptr);
     d->SetStreamSource(1,nullptr,0,0);
     return good;
+}
+
+/** Scales and shifts what a matrix gives on the screen, for a wider view. */
+static void widen(float* m,bool turned,const Lens& to,double shiftX,double shiftY){
+    const double moveX=to.moveX+shiftX*2*to.scaleX,moveY=to.moveY-shiftY*2*to.scaleY;
+    for(int i=0;i<4;++i){
+        float &x=turned?m[i]:m[i*4],&y=turned?m[4+i]:m[i*4+1];
+        const float w=turned?m[12+i]:m[i*4+3];
+        x=float(x*to.scaleX+w*moveX);
+        y=float(y*to.scaleY+w*moveY);
+    }
+}
+/** The frame of a song that can be drawn wider now: the last one, or the one at which it is held. */
+static const Frame* sceneFrame(){return now.scene?&now:kept.scene?&kept:nullptr;}
+bool hasScene(){return on&&sceneFrame();}
+bool sceneHeld(){return !now.scene&&kept.scene;}
+bool sceneCamera(float part,D3DMATRIX& view,D3DMATRIX& projection,float& time){
+    const auto* f=sceneFrame();
+    auto* t=song();
+    if(!f||!t)return false;
+    if(!askSong(part)||f!=&now){part=0;soon={};}
+    memcpy(&view,&t->camera,64);memcpy(&projection,&t->projection,64);
+    time=f->time;
+    if(part!=0&&soon.known){
+        const float step=now.time-before.time;
+        time+=step*part;
+        for(int i=0;i<16;++i)(&view._11)[i]=float(soon.view[i]);
+        if(soon.sameScreen)for(int i=0;i<16;++i)(&projection._11)[i]=float(soon.projection[i]);
+    }
+    return true;
+}
+bool sceneFog(DWORD (&fog)[4]){
+    const auto* f=sceneFrame();
+    if(f)for(auto& c:f->calls)if(c.part==PART_FRONT&&c.what!=Call::CLEAR){
+        for(size_t i=0;i<std::size(kStates);++i){
+            if(kStates[i]==D3DRS_FOGCOLOR)fog[0]=c.look.states[i];
+            if(kStates[i]==D3DRS_FOGDENSITY)fog[1]=c.look.states[i];
+            if(kStates[i]==D3DRS_FOGTABLEMODE)fog[2]=c.look.states[i];
+        }
+        return true;
+    }
+    return false;
+}
+/** The color of a corner in the menus' movies, as their shader mixes it. */
+static D3DCOLOR movieColor(const char* corner,bool multiplied){
+    unsigned tint,mul,add;
+    memcpy(&tint,corner+16,4);memcpy(&mul,corner+20,4);memcpy(&add,corner+24,4);
+    int out[4];
+    for(int i=0;i<4;++i){const int s=i*8;out[i]=std::min(255,int((tint>>s&255)*(mul>>s&255)/255+(add>>s&255)));}
+    if(multiplied)for(int i=0;i<3;++i)out[i]=out[i]*out[3]/255;
+    return D3DCOLOR_ARGB(out[3],out[2],out[1],out[0]);
+}
+std::vector<Cover> sceneCovers(){
+    std::vector<Cover> out;
+    const auto* f=sceneFrame();
+    if(!f||!on)return out;
+    for(auto& c:f->calls){
+        const auto& l=c.look;
+        if(l.target)continue;
+        if(c.what==Call::CLEAR){
+            if(!(c.flags&D3DCLEAR_TARGET))continue;
+            Cover k;
+            k.part=c.part;k.blend=false;
+            std::fill(std::begin(k.colors),std::end(k.colors),c.color|0xff000000);
+            out.push_back(k);
+            continue;
+        }
+        const bool strip=c.type==D3DPT_TRIANGLESTRIP&&c.shapes==2,list=c.type==D3DPT_TRIANGLELIST&&c.shapes==2;
+        if(c.what!=Call::CORNERS||(!strip&&!list)||l.states[0]!=0)continue; // no depth test
+        const bool movie=c.stride==kMovieCorner&&!l.format,rhw=(l.format&D3DFVF_POSITION_MASK)==D3DFVF_XYZRHW;
+        if(!movie&&!(l.format&D3DFVF_DIFFUSE))continue;
+        if(l.textures[0]&&(!l.vertexShader||movie)){                    // the movies' white pixel is none
+            ComPtr<IDirect3DTexture9> t;
+            D3DSURFACE_DESC d{};
+            if(!movie||FAILED(l.textures[0].As(&t))||FAILED(t->GetLevelDesc(0,&d))||d.Width!=1||d.Height!=1)continue;
+        }else if(l.vertexShader&&!movie)continue;
+        Cover k;
+        k.part=c.part;
+        k.blend=l.states[12]!=0;k.source=l.states[5];k.destination=l.states[6];
+        const auto place=product(product(precise(&l.world._11),precise(&l.view._11)),precise(&l.projection._11));
+        double at[6][2];
+        D3DCOLOR color[6];
+        const size_t many=c.data.size()/c.stride;
+        for(size_t i=0;i<many;++i){
+            const char* v=&c.data[i*c.stride];
+            float p[3];
+            memcpy(p,v,12);
+            if(movie||rhw){at[i][0]=p[0]/360-1;at[i][1]=1-p[1]/640;}
+            else{
+                const double w=p[0]*place[3]+p[1]*place[7]+p[2]*place[11]+place[15];
+                for(size_t a=0;a<2;++a)at[i][a]=(p[0]*place[a]+p[1]*place[4+a]+p[2]*place[8+a]+place[12+a])/w;
+            }
+            if(movie)color[i]=movieColor(v,l.states[5]==D3DBLEND_ONE);
+            else memcpy(&color[i],v+(rhw?16:12),4);
+        }
+        double low[2]={1e9,1e9},high[2]={-1e9,-1e9};
+        for(size_t i=0;i<many;++i)for(int a=0;a<2;++a){low[a]=std::min(low[a],at[i][a]);high[a]=std::max(high[a],at[i][a]);}
+        k.left=float(low[0]);k.right=float(high[0]);k.top=float(high[1]);k.bottom=float(low[1]);
+        bool square=high[0]>low[0]&&high[1]>low[1];
+        for(size_t i=0;i<many;++i){
+            const bool x=at[i][0]>(low[0]+high[0])/2,y=at[i][1]<(low[1]+high[1])/2;
+            square=square&&std::abs(at[i][0]-(x?high[0]:low[0]))<1e-4&&std::abs(at[i][1]-(y?low[1]:high[1]))<1e-4;
+            k.colors[y*2+x]=color[i];
+        }
+        // Only what reaches the edges of the screen goes on beyond them. The song's background may consist of four parts.
+        if(square&&(c.part==PART_BACK||(k.left<-.995f&&k.right>.995f&&k.top>.995f&&k.bottom<-.995f)))out.push_back(k);
+    }
+    return out;
+}
+int scenePattern(){
+    auto* t=song();
+    const auto* f=sceneFrame();
+    if(!t||!f)return 0;
+    const int i=t->stage->EventIndex(int(f->time));
+    return i<0?0:t->stage->eventKeys[i].kind;
+}
+bool playWide(unsigned parts,const Lens& to,float part,double shiftX,double shiftY,const std::function<bool(std::vector<char>&,UINT,const float*)>& change){
+    auto* d=realDevice();
+    const auto* f=sceneFrame();
+    if(!d||!f)return false;
+    bool good=true;
+    const auto check=[&](HRESULT h){good=good&&SUCCEEDED(h);};
+    if(!askSong(part)||f!=&now){part=0;soon={};}
+    Player player(d);
+    std::vector<char> data;
+    for(auto& c:f->calls){
+        const auto& l=c.look;
+        if(!(parts>>c.part&1)||c.what==Call::CLEAR||l.target)continue;
+        const Camera* camera=c.camera>=0?&f->cameras[size_t(c.camera)]:nullptr;
+        // Where it is on the game's screen, 0 to 1, for what has one place.
+        float seen[2]={.5f,.5f};
+        if(camera&&c.thing>=0){
+            const auto m=product(product(f==&now?later(f->things[size_t(c.thing)],part,*camera):f->things[size_t(c.thing)].at,later(*camera,part)),projectionLater(*camera));
+            if(m[15]<=0)continue;
+            seen[0]=float(m[12]/m[15]*.5+.5);seen[1]=float(.5-m[13]/m[15]*.5);
+        }
+        data=c.data;
+        if(change&&!change(data,c.stride,seen))continue;
+        player.set(l,true,false);
+        d->SetRenderState(D3DRS_SCISSORTESTENABLE,FALSE);
+        if(l.vertexShader){
+            float constants[kConstants][4];
+            memcpy(constants,l.constants,sizeof constants);
+            for(auto& p:c.matrices){
+                if(f==&now)moveOn(constants[p.where],p,*camera,part);
+                widen(constants[p.where],p.turned,to,shiftX,shiftY);
+            }
+            for(const UINT r:c.flatMatrices)if(r+4<=kConstants)widen(constants[r],true,to,shiftX,shiftY);
+            check(d->SetVertexShaderConstantF(0,constants[0],kConstants));
+        }
+        D3DMATRIX space[3]={l.world,l.view,l.projection};
+        if(c.thing>=0&&part!=0&&camera){
+            const auto world=later(f->things[size_t(c.thing)],part,*camera),view_=later(*camera,part),screen_=projectionLater(*camera);
+            for(int i=0;i<16;++i){(&space[0]._11)[i]=float(world[i]);(&space[1]._11)[i]=float(view_[i]);(&space[2]._11)[i]=float(screen_[i]);}
+        }
+        widen(&space[2]._11,false,to,shiftX,shiftY);
+        d->SetTransform(D3DTS_WORLD,&space[0]);d->SetTransform(D3DTS_VIEW,&space[1]);d->SetTransform(D3DTS_PROJECTION,&space[2]);
+        if(c.what==Call::CORNERS)check(d->DrawPrimitiveUP(c.type,c.shapes,data.data(),c.stride));
+        else if(c.what==Call::DRAW&&c.copies.empty()){
+            check(d->SetStreamSource(0,l.streams[0].Get(),l.offsets[0],l.strides[0]));
+            check(d->DrawPrimitive(c.type,c.start,c.shapes));
+        }
+    }
+    d->SetTexture(0,nullptr);d->SetTexture(1,nullptr);
+    d->SetVertexShader(nullptr);d->SetPixelShader(nullptr);
+    return good;
+}
+int tapeLength(){return int(writing.calls.size());}
+int tapeCalls(){return on?int(now.calls.size()):0;}
+FlatCall tapeCall(int index){
+    const auto& c=now.calls[size_t(index)];
+    const auto& l=c.look;
+    FlatCall f;
+    f.shapes=int(c.shapes);
+    if(c.what==Call::CLEAR){f.clears=!l.target&&(c.flags&D3DCLEAR_TARGET);f.color=c.color;return f;}
+    ComPtr<IDirect3DTexture9> t;
+    D3DSURFACE_DESC d{};
+    f.picture=l.textures[0].Get();
+    if(l.textures[0]&&SUCCEEDED(l.textures[0].As(&t))&&SUCCEEDED(t->GetLevelDesc(0,&d))){f.width=d.Width;f.height=d.Height;}
+    f.flat=c.what==Call::CORNERS&&(l.format&D3DFVF_POSITION_MASK)==D3DFVF_XYZRHW;
+    if(!f.flat)return f;
+    const size_t places=16+(l.format&D3DFVF_DIFFUSE?4:0);
+    f.left=f.top=f.u=f.v=1e9f;f.right=f.bottom=-1e9f;
+    for(size_t at=0;at+c.stride<=c.data.size();at+=c.stride){
+        float p[2],uv[2]{};
+        memcpy(p,&c.data[at],8);
+        if(l.format&D3DFVF_TEXCOUNT_MASK&&places+8<=c.stride)memcpy(uv,&c.data[at+places],8);
+        f.left=std::min(f.left,p[0]);f.right=std::max(f.right,p[0]);f.top=std::min(f.top,p[1]);f.bottom=std::max(f.bottom,p[1]);
+        f.u=std::min(f.u,uv[0]);f.v=std::min(f.v,uv[1]);
+        const size_t n=at/c.stride/6;
+        if(c.type!=D3DPT_TRIANGLELIST&&(c.type!=D3DPT_TRIANGLESTRIP||c.shapes!=2))continue;
+        if(f.quads.size()<=n)f.quads.emplace_back();
+        auto& q=f.quads[n];
+        D3DCOLOR color=0xffffffff;
+        if(l.format&D3DFVF_DIFFUSE)memcpy(&color,&c.data[at+16],4);
+        q.left=std::min(q.left,p[0]);q.right=std::max(q.right,p[0]);q.top=std::min(q.top,p[1]);q.bottom=std::max(q.bottom,p[1]);
+        q.u=std::min(q.u,uv[0]);q.v=std::min(q.v,uv[1]);q.alpha=std::max(q.alpha,float(color>>24)/255);
+    }
+    return f;
+}
+void playAt(int index,const Placement& to,SIZE window,std::pair<int,int> only){
+    auto* d=realDevice();
+    const auto& c=now.calls[size_t(index)];
+    const auto& l=c.look;
+    if(to.hidden||c.what==Call::CLEAR||l.target)return;
+    Player(d).set(l,true,to.scaleX!=1||to.scaleY!=1);
+    d->SetRenderState(D3DRS_SCISSORTESTENABLE,FALSE);
+    const Lens lens{720*double(to.scaleX)/window.cx,2*(360*double(to.scaleX)+to.x)/window.cx-1,1280*double(to.scaleY)/window.cy,1-2*(640*double(to.scaleY)+to.y)/window.cy};
+    if(l.vertexShader){
+        float constants[kConstants][4];
+        memcpy(constants,l.constants,sizeof constants);
+        for(auto& p:c.matrices)widen(constants[p.where],p.turned,lens,0,0);
+        for(const UINT r:c.flatMatrices)if(r+4<=kConstants)widen(constants[r],true,lens,0,0);
+        d->SetVertexShaderConstantF(0,constants[0],kConstants);
+    }
+    D3DMATRIX screen=l.projection;
+    widen(&screen._11,false,lens,0,0);
+    d->SetTransform(D3DTS_WORLD,&l.world);d->SetTransform(D3DTS_VIEW,&l.view);d->SetTransform(D3DTS_PROJECTION,&screen);
+    if(c.what==Call::CORNERS){
+        auto data=c.data;
+        const bool flat=(l.format&D3DFVF_POSITION_MASK)==D3DFVF_XYZRHW;
+        const size_t tint=flat?16:12;
+        for(size_t at=0;at+c.stride<=data.size();at+=c.stride){
+            if(flat){
+                float p[2];
+                memcpy(p,&data[at],8);
+                p[0]=(p[0]+.5f)*to.scaleX+to.x-.5f;p[1]=(p[1]+.5f)*to.scaleY+to.y-.5f;
+                memcpy(&data[at],p,8);
+            }
+            if(to.alpha<1&&(l.format&D3DFVF_DIFFUSE)){
+                D3DCOLOR color;
+                memcpy(&color,&data[at+tint],4);
+                color=(color&0xffffff)|DWORD(float(color>>24)*to.alpha+.5f)<<24;
+                memcpy(&data[at+tint],&color,4);
+            }
+        }
+        if(only.second>only.first&&c.type==D3DPT_TRIANGLELIST)d->DrawPrimitiveUP(c.type,UINT(only.second-only.first),&data[size_t(only.first)*3*c.stride],c.stride);
+        else d->DrawPrimitiveUP(c.type,c.shapes,data.data(),c.stride);
+        return;
+    }
+    d->SetStreamSource(0,l.streams[0].Get(),l.offsets[0],l.strides[0]);
+    d->SetIndices(l.indices.Get());
+    if(!c.copies.empty())return;       // copies of a mesh: only songs have them
+    d->SetStreamSource(1,l.streams[1].Get(),l.offsets[1],l.strides[1]);
+    if(c.what==Call::DRAW)d->DrawPrimitive(c.type,c.start,c.shapes);
+    else d->DrawIndexedPrimitive(c.type,c.base,c.least,c.corners,c.start,c.shapes);
+}
+void playEdges(int index,const Placement& to,SIZE window){
+    auto* d=realDevice();
+    const auto& c=now.calls[size_t(index)];
+    const auto& l=c.look;
+    const auto f=tapeCall(index);
+    const size_t places=16+(l.format&D3DFVF_DIFFUSE?4:0),many=c.stride?c.data.size()/c.stride:0;
+    if(!f.flat||f.quads.size()!=1||places+8>c.stride)return;
+    const float middle=(f.left+f.right)/2,half=f.width?2.5f/float(f.width):0;
+    for(const bool right:{false,true}){
+        auto data=c.data;
+        float edge=right?-1e9f:1e9f;
+        for(size_t i=0;i<many;++i){float u;memcpy(&u,&data[i*c.stride+places],4);edge=right?std::max(edge,u-half):std::min(edge,u+half);}
+        for(size_t i=0;i<many;++i){
+            float at[2];
+            memcpy(at,&data[i*c.stride],8);
+            const bool outer=(at[0]>middle)==right;
+            const float x=((right?f.right:f.left)+.5f)*to.scaleX+to.x;
+            at[0]=(outer?right?float(window.cx)+1:-1.f:x)-.5f;
+            at[1]=(at[1]+.5f)*to.scaleY+to.y-.5f;
+            memcpy(&data[i*c.stride],at,8);
+            memcpy(&data[i*c.stride+places],&edge,4);
+        }
+        Player(d).set(l,true,true);
+        d->SetRenderState(D3DRS_SCISSORTESTENABLE,FALSE);
+        d->DrawPrimitiveUP(c.type,c.shapes,data.data(),c.stride);
+    }
 }
 }

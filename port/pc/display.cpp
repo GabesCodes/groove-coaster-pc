@@ -4,8 +4,10 @@
  */
 #include "display.hpp"
 #include "flip.hpp"
+#include "menus.hpp"
 #include "store.hpp"
 #include "tape.hpp"
+#include "wide.hpp"
 #include <dwmapi.h>
 #include <utility>
 #undef timeGetTime
@@ -40,6 +42,7 @@ long long lastSeen=0,              ///< Moment for which the last picture was ma
 double cost=0,                     ///< Ticks that a picture takes to draw, about.
     busy=3;                        ///< Milliseconds that a frame of the game takes, about.
 double spare=1.5;                  ///< Milliseconds that a picture is finished before the monitor takes it.
+bool expected=true;                ///< See expectShot().
 int pictures=0,                    ///< Pictures shown between frames.
     frames=0,                      ///< Frames of the game meanwhile.
     late=0;                        ///< Pictures of the monitor for which none was ready.
@@ -54,7 +57,7 @@ bool fail(const char* what,HRESULT why=0){
 }
 /** Whether anything here is switched on. */
 bool wanted(){
-    return !broken&&realDevice()&&!flow::noPicture&&(std::min(pictureScale(),mostScale)>1||(smoothMotion()&&!tooSmooth));
+    return !broken&&realDevice()&&!flow::noPicture&&(std::min(pictureScale(),mostScale)>1||(smoothMotion()&&!tooSmooth)||wideNow());
 }
 /** How many times larger it is drawn: as the player wants it, or less if that is too slow. */
 int scaleNow(){return std::min(pictureScale(),mostScale);}
@@ -92,8 +95,7 @@ bool makeLarge(){
     return true;
 }
 /** Makes the window's picture in the size of its place. Without it the larger picture goes through the game's one. */
-void makeChain(){
-    const SIZE size{place.right-place.left,place.bottom-place.top};
+void makeChain(SIZE size){
     if(noChain||(chain&&chainSize.cx==size.cx&&chainSize.cy==size.cy))return;
     chain.Reset();
     D3DPRESENT_PARAMETERS p{};
@@ -113,7 +115,6 @@ RECT whole(){const LONG s=largeScale;return {0,0,kWidth*s-(s-1),kHeight*s-(s-1)}
 bool show(float part){
     auto* d=realDevice();
     if(!hasTape()||!makeLarge())return false;
-    if(!flipRuns())makeChain();
     const auto begun=clock();
     // The game finds its device as it left it.
     ComPtr<IDirect3DSurface9> target,depth,back;
@@ -124,17 +125,24 @@ bool show(float part){
     d->BeginScene();
     const bool good=play(large.Get(),deep.Get(),largeScale,part);
     d->EndScene();
-    d->SetRenderTarget(0,target.Get());
-    d->SetDepthStencilSurface(depth.Get());
-    states->Apply();
-    if(!good)return fail("drawing");
+    const auto restore=[&]{d->SetRenderTarget(0,target.Get());d->SetDepthStencilSurface(depth.Get());states->Apply();};
+    if(!good){restore();return fail("drawing");}
     shown=true;
-    if(setting("picture.compare",0))return true;                       // for tests: the game's own picture stays as it is
-    const RECT from=whole();
-    if(flipShow(large.Get(),from,place))h=S_OK;
+    auto* picture=large.Get();
+    RECT from=whole(),to=place;
+    if(wideNow())if(auto* wide=composeWide(picture,from,part)){        // the picture for the whole window
+        const SIZE size=wideWindow();
+        picture=wide;
+        from=to={0,0,size.cx,size.cy};
+    }
+    restore();
+    // For tests: the game's own picture stays as it is, or the window has another size than the picture for it.
+    if(setting("picture.compare",0)||(picture!=large.Get()&&setting("wide.width",0)))return true;
+    if(!flipRuns())makeChain({to.right-to.left,to.bottom-to.top});
+    if(flipShow(picture,from,to))h=S_OK;
     else if(chain&&SUCCEEDED(chain->GetBackBuffer(0,D3DBACKBUFFER_TYPE_MONO,&back))){
-        h=d->StretchRect(large.Get(),&from,back.Get(),nullptr,D3DTEXF_LINEAR);
-        if(SUCCEEDED(h))h=chain->Present(nullptr,&place,nullptr,nullptr,0);
+        h=d->StretchRect(picture,&from,back.Get(),nullptr,D3DTEXF_LINEAR);
+        if(SUCCEEDED(h))h=chain->Present(nullptr,&to,nullptr,nullptr,0);
     }else{
         d->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&back);
         h=d->StretchRect(large.Get(),&from,back.Get(),nullptr,largeScale==1?D3DTEXF_POINT:D3DTEXF_LINEAR);
@@ -166,7 +174,8 @@ IDirect3DDevice9* openDisplay(IDirect3DDevice9* real){
     rate=f.QuadPart;
     return recordOn(real);
 }
-void dropDisplay(){states.Reset();large.Reset();deep.Reset();chain.Reset();largeScale=0;shown=false;dropTape();dropFlip();}
+void dropDisplay(){states.Reset();large.Reset();deep.Reset();chain.Reset();largeScale=0;shown=false;dropTape();dropFlip();dropWide();}
+void expectShot(bool yes){expected=yes;}
 int pictureScale(){return std::clamp(setting("picture.scale",1),1,3);}
 bool smoothMotion(){return setting("picture.smooth",0)!=0;}
 int monitorRate(){
@@ -189,8 +198,10 @@ static bool betterFrame(const RECT& to){
     if(to.right<=to.left||to.bottom<=to.top)return false;
     place=to;
     endTape();
+    menusDone();
     ++frames;
     if(!hasTape())return false;        // it was only switched on during this frame
+    if(setting("wide.width",0)&&!expected&&!setting("wide.always",0))return true; // the software renderer needs long for a large one
     long long next=0;
     double apart=0;
     if(paced&&smoothMotion()&&!tooSmooth&&monitor(clock(),next,apart))return true; // fillTime() shows it
@@ -300,6 +311,11 @@ bool copyDisplay(ComPtr<IDirect3DTexture9>& picture,float& right,float& bottom){
     bottom=float(kHeight*largeScale)/float(size.Height);
     return true;
 }
+bool captureShown(const char* file){
+    if(shown&&wanted())return captureUsual(large.Get(),whole(),file);
+    ComPtr<IDirect3DSurface9> back;
+    return SUCCEEDED(realDevice()->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&back))&&captureUsual(back.Get(),{0,0,kWidth,kHeight},file);
+}
 bool captureDisplay(const char* file){
     if(!shown||!wanted())return false;
     auto* d=realDevice();
@@ -322,6 +338,7 @@ bool captureDisplay(const char* file){
     return out!=nullptr;
 }
 void displayTotals(){
+    wideTotals();
     if(!frames)return;
     const auto r=tapeReport();
     flow::note("Pictures: %d times the size, %s, monitor %d Hz; %d frames, %d pictures, %d missed, %.1f ms each; last frame %d calls, %d of %d things move; found in %.2f ms, %.2f at most",

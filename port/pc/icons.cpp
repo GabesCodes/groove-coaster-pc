@@ -31,10 +31,11 @@ void icon(Sheet& s,const std::wstring& name,float x,float y,float size){
     }else if(name==L"Exclusive"||name==L"Use exclusive"){
         path.AddArc(-15,-16,30,30,180,180);
         for(int a:{-18,11})path.AddRectangle(Rect(a,-1,7,15));
-    }else if(name==L"Picture"||name==L"Sharpness"||name==L"Full screen"||name==L"Beside the picture"||name==L"Picture delay"){
+    }else if(name==L"Picture"||name==L"Sharpness"||name==L"Full screen"||name==L"Beside the picture"||name==L"Wide picture"||name==L"Picture delay"){
         path.AddRectangle(Rect(-18,-14,36,24));
         line({{0,10},{0,16}});line({{-9,16},{9,16}});
         if(name==L"Beside the picture"){line({{-9,-14},{-9,10}});line({{9,-14},{9,10}});}
+        if(name==L"Wide picture"){line({{-12,-2},{12,-2}});line({{-8,-6},{-12,-2},{-8,2}});line({{8,-6},{12,-2},{8,2}});}
     }else if(name==L"Quick start"||name==L"Smooth motion"||name==L"Faster display"){
         for(float a:{-17.f,0.f})line({{a,-14},{a+17,0},{a,14},{a,-14}});
     }else if(name==L"Timing"||name==L"Measure"){

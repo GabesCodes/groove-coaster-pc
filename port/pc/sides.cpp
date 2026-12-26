@@ -19,6 +19,7 @@
 #include "paint.hpp"
 #include "records.hpp"
 #include "store.hpp"
+#include "wide.hpp"
 #include <condition_variable>
 #include <iterator>
 #include <mutex>
@@ -397,7 +398,7 @@ void showSides(bool on){
     if(flow::window)InvalidateRect(flow::window,nullptr,FALSE);
 }
 void watchSides(){
-    if(!sidesOn())return;
+    if(!sidesOn()||wideNow())return;   // the wide picture covers them
     bool arrived=false;
     {
         std::lock_guard l(lock);
@@ -430,7 +431,7 @@ void watchSides(){
 bool paintSides(HWND window){
     RECT r{};
     GetClientRect(window,&r);
-    if(flipRuns()){ValidateRect(window,nullptr);return true;}          // the pictures cover the whole window
+    if(flipRuns()||wideNow()){ValidateRect(window,nullptr);return true;} // the pictures cover the whole window
     if(!sidesOn()||!shown.width||r.right!=shown.width||r.bottom!=shown.height)return false;
     PAINTSTRUCT p;
     paintInto(BeginPaint(window,&p));
@@ -440,7 +441,7 @@ bool paintSides(HWND window){
 const unsigned* sidePixels(int side,int& width,int& height,int& number){
     RECT r{};
     GetClientRect(flow::window,&r);
-    if(!sidesOn()||!shown.width||r.right!=shown.width||r.bottom!=shown.height)return nullptr;
+    if(!sidesOn()||wideNow()||!shown.width||r.right!=shown.width||r.bottom!=shown.height)return nullptr;
     width=side?shown.right:shown.left;height=shown.height;number=shown.number;
     return shown.dots[side].data();
 }

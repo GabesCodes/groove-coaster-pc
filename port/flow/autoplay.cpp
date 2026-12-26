@@ -18,6 +18,7 @@
 #ifdef PC_EDITION
 #include "../pc/pages.hpp"
 #include "../pc/song.hpp"
+#include "../pc/store.hpp"
 #endif
 
 namespace flow {
@@ -119,6 +120,10 @@ unsigned autoplay(bool guest){
     else ++age;
     if(!now){
         // In a song: both buttons in turn, four times a second.
+#ifdef PC_EDITION
+        // For tests: the same presses in the same frames of a song, or none.
+        if(const int kind=pc::setting("test.play",0);kind&&hasTask("CGameMainTask")&&Tune()->Step()==STEP_PLAY){if(kind==2)return 0;beat=unsigned(Tune()->frame);}
+#endif
         if(hasTask("CGameMainTask"))return beat%30<3?BUTTON:beat%30>=15&&beat%30<18?BUTTON<<5:0;
         return 0;
     }
