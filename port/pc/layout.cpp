@@ -6,8 +6,11 @@
  * its movies.
  */
 #include "layout.hpp"
+#include "jacket.hpp"
 #include "ribbons.hpp"
 #include "wide.hpp"
+#include "../../decomp/src/flow.h"
+#include "../../decomp/src/soundtasks.h"
 #include <cmath>
 #include <wrl/client.h>
 using Microsoft::WRL::ComPtr;
@@ -109,19 +112,17 @@ Placement Layout::row(float r,float x)const{
 }
 Placement Layout::content()const{
     const float middle_=(kHeader+kFooter)/2+4;
-    switch(kind){
-    case GAME:return at(280,552,free,middle_,1.55f);
-    case CUSTOM:return at(360,580,free,middle_,1.26f);
-    case START:return at(360,620,wide/2,middle_,1.5f);
-    default:return at(360,580,navigator<0?wide/2:free,middle_,1.14f);
-    }
+    auto p=kind==GAME?at(280,552,free,middle_,1.55f):kind==CUSTOM?at(360,580,free,middle_,1.26f):kind==START?at(360,620,wide/2,middle_,1.5f):
+        at(360,580,navigator<0?wide/2:free,middle_,1.14f);
+    p.cut=true;                    // what slides in comes from the edge of the game's screen
+    return p;
 }
 Placement Layout::folderPanel()const{
     const float from=listLeft+520*listScale+44,to=right-270*figure,scale=std::min(1.5f,(to-from)/706);
     return at(367,595,(from+to)/2,focusLine(),scale);
 }
 Placement Layout::modeTabs()const{return at(20,340,listLeft,206,std::min(1.46f,520*listScale/690));}
-Placement Layout::modeContent()const{return at(20,431,listLeft,300,std::min(1.46f,520*listScale/690));}
+Placement Layout::modeContent()const{auto p=at(20,431,listLeft,314,std::min(1.46f,520*listScale/690));p.cut=true;return p;}
 void Layout::learn(const std::string& movie,const std::string& path){
     if(wide<kLeast)return;         // no room: as in the game, only its bands and colors go across the window
     if(path.starts_with("imc_title"))framed=true;
@@ -153,7 +154,7 @@ void Layout::learn(int index,const FlatCall& call){
 }
 Places Layout::frame(const std::string& path,const Area& area)const{
     const auto is=[&](const char* begin){return path.starts_with(begin);};
-    if(is("imc_title")){           // the dark band goes across the window, the words stay at the right
+    if(is("imc_title")&&area.bottom<146){ // the dark band goes across the window, the words stay at the right
         if(area.right-area.left>600)return {{float(window.cx)/720,kHeader*.62f/54*unit,0,(kHeader*.19f-85*kHeader*.62f/54)*unit,1}};
         return {at(696,112,right-52,kHeader/2,1.42f)};
     }
@@ -193,6 +194,9 @@ Places Layout::music(const std::string& path,const Area& area)const{
         return p;
     }
     if(is("imc_focus/imc_focus_bpm_text")){auto p=at(198,706,panel,176+jacket+(extra?166.f:172.f),1.6f);p.paint=0xffffe27a;return {p};}
+    if(is("imc_focus/imc_pc_favorite"))                                // the star, at the end of the line like those of the others
+        return {at((area.left+area.right)/2,(area.top+area.bottom)/2,listLeft+520*listScale,focusLine()-4,listScale)};
+    if(is("imc_focus/imc_music_")||is("imc_focus/imc_tag")||is("imc_focus/imc_unlock"))return {at(258,458,panel-jacket/2-7,152,1.5f)}; // signs: EXTRA, NEW, a place in the ranking, keys
     if(is("imc_focus"))return {at(137,595,panel,176+jacket/2,jacket/196)}; // signs around the jacket
     if(is("imc_scroll/")||path=="imc_scroll")return {at(area.left,175,listLeft-30,kFirstLine-30,1.1f)};
     return {middle()};
@@ -215,7 +219,7 @@ Places Layout::result(const std::string& path,const Area& area)const{
 }
 Places Layout::mode(const std::string& path,const Area& area)const{
     if(path.starts_with("imc_tab"))return {modeTabs()};
-    if(path.starts_with("imc_slmode"))return {modeContent()};
+    if(path.starts_with("imc_slmode")||path.starts_with("imc_scroll_dds"))return {modeContent()};
     if(area.right-area.left>700&&area.bottom<300)return {};            // the band behind the song: here it has the panel
     return {shout(area)};                                              // "Let's groove"
 }
@@ -234,7 +238,7 @@ Places Layout::clip(const std::string& movie,const std::string& path,const Area&
     if(kind==RESULT)return result(path,area);
     if(area.right-area.left>700&&(area.plain||area.bottom-area.top<100)){ // a band across the whole screen
         auto p=content();
-        p.scaleX=float(window.cx)/720;p.x=0;
+        p.scaleX=float(window.cx)/720;p.x=0;p.cut=false;
         return {p};
     }
     return {content()};
@@ -255,6 +259,11 @@ void Layout::playText(int index,int quad,const FlatCall& call,int line)const{
     const float y[]={56,103,138},by=std::min(panelScale,1.8f);
     playAt(index,at(q.left+(e.from+e.to)/2,(q.top+q.bottom)/2,panel,176+jacket+y[line],line==2?by*.95f:by),window,{quad*2,quad*2+2});
 }
+void Layout::playJacket(const FlatCall& call,int quad)const{
+    const auto* preview=kind==MUSIC?StageBgmTask():nullptr;
+    const int song=kind!=MUSIC?Options()->stageId:!preview?-1:preview->next!=-1?preview->next:preview->song;
+    drawJacket(jacketFor(call.picture,song),panel*unit,(176+jacket/2)*unit,jacket*unit,call.quads[size_t(quad)].alpha);
+}
 bool Layout::playMusic(int index,const FlatCall& call)const{
     if(!call.flat){                // stripes, and the globe of lines
         if(call.shapes>100){
@@ -265,7 +274,7 @@ bool Layout::playMusic(int index,const FlatCall& call)const{
     }
     if(playNavigator(index))return true;
     if(index==focusCall){
-        playAt(index,at(137,595,panel,176+jacket/2,jacket/196),window,{0,2});
+        playJacket(call,0);
         for(int n=1;n<4;++n)playText(index,n,call,n-1);
         if(call.quads.size()>4)playAt(index,at(482,642,panel,890,panelScale),window,{8,10});
         playAt(index,at(251,484,listLeft+16*listScale,focusLine(),listScale),window,{2,4}); // the title in its line
@@ -291,14 +300,14 @@ bool Layout::playMode(int index,const FlatCall& call)const{
     if(!call.flat){
         if(call.shapes>100)playAt(index,at(360,640,panel,176+jacket/2,1.18f),window);
         if(call.shapes>100)playAt(index,at(360,640,listLeft+330*listScale,focusLine(),1.25f,.6f),window);
-        if(call.shapes<=2)playAt(index,kind==RESULT?at(500,280,panel,176+jacket+192,std::min(1.6f,panelScale)):modeTabs(),window); // pictures of item, skin and sound
+        if(call.shapes<=2)playAt(index,kind==RESULT?at(500,280,panel,176+jacket+192,std::min(1.6f,panelScale)):call.top>400?modeContent():modeTabs(),window); // pictures of items, skins and sounds
         return true;
     }
     if(playNavigator(index))return true;
     if(call.width!=512||call.height!=256||call.quads.size()!=1)return false;
     const auto& q=call.quads[0];
     const float w=q.right-q.left,h=q.bottom-q.top;
-    if(std::abs(w-98)<1&&std::abs(h-98)<1)playAt(index,at((q.left+q.right)/2,(q.top+q.bottom)/2,panel,176+jacket/2,jacket/98),window);
+    if(std::abs(w-98)<1&&std::abs(h-98)<1)playJacket(call,0);
     else if(std::abs(w-374)<1)playText(index,0,call,h>30?0:1);
     else if(std::abs(w-314)<1)playText(index,0,call,2);
     else return false;
@@ -316,7 +325,7 @@ void Layout::play(int index,const FlatCall& call)const{
     }
     // The sign of a new tab, over the list.
     if(kind==MUSIC&&index!=navigator&&call.flat&&call.width>=256&&call.quads.size()==1&&call.bottom-call.top>60&&call.top>150&&call.bottom<460){
-        playAt(index,at(call.left,(call.top+call.bottom)/2,listLeft-30,kFirstLine+40,1.7f),window);
+        playAt(index,at(call.left,(call.top+call.bottom)/2,listLeft-26,kFirstLine+30,1.2f),window);
         return;
     }
     if(kind==MUSIC&&playMusic(index,call))return;
@@ -346,5 +355,6 @@ void Layout::beneath()const{
     draw.line(hexagon,5,true);
     const float half=jacket/2+7;
     draw.band(panel-half,middle_-half,half*2,half*2,0xfffff8e4,0xffffe8d0);
+    draw.band(panel-jacket/2,176,jacket,jacket,0xff090213,0xff090213); // as in the game, which takes the jacket away before the rest
 }
 }

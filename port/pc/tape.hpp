@@ -127,7 +127,8 @@ struct Placement {
         x=0,                       ///< Where the game's left edge would be.
         y=0,                       ///< Where its upper edge would be.
         alpha=1;                   ///< Factor for the alpha.
-    bool hidden=false;             ///< It is not drawn at all.
+    bool hidden=false,             ///< It is not drawn at all.
+        cut=false;                 ///< What was beyond the edges of the game's screen stays invisible. Only for movies.
     unsigned paint=0;              ///< ARGB color in the place of its own one, of which only the alpha counts. 0 for none.
                                    ///< Only for the movies' texts.
 };
@@ -146,7 +147,8 @@ struct FlatCall {
     bool clears=false,             ///< It empties the screen, with #color.
         flat=false;                ///< Its corners are pixels of the screen.
     D3DCOLOR color=0;              ///< See #clears.
-    float left=0,                  ///< What it covers, when it is #flat. In the game's pixels.
+    float left=0,                  ///< What it covers on the game's screen, in its pixels. For meshes with a shader all four
+                                   ///< are the place of its middle.
         top=0,                     ///< See #left.
         right=0,                   ///< See #left.
         bottom=0,                  ///< See #left.

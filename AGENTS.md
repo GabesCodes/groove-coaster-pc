@@ -109,7 +109,7 @@ py decomp\tools\package.py <name>          # a playable build in build\<name>
 | `test_courses.py` | The PC edition's courses have the right songs, follow each other with the right total, and take nothing from the card when they are stopped | 60 s |
 | `test_picture.py`, `--loose` | The PC edition's picture: drawn again it is identical, nothing comes loose with smooth motion, the pace on monitors from 60 to 240 Hz. Needs `soft9` | 3 min |
 | `test_sides.py` | The PC edition: a player begins with the card, the song list never halts for a preview, and what is beside the picture is right and leaves the picture alone | 60 s |
-| `test_widescreen.py`, `--songs`, `--windows` | The wide picture: the game's own picture is the same in every pixel, beside it there is only scenery, no seam, pause, leaving, and windows of ten sizes. Needs `soft9`. After `test_pc.py` | 12 min |
+| `test_widescreen.py`, `--songs`, `--windows`, `--menus` | The wide picture: the game's own picture is the same in every pixel, beside it there is only scenery, no seam, pause, leaving, a minimized window, windows of ten sizes, and that the wide menus leave nothing out. Needs `soft9`. After `test_pc.py` | 15 min |
 | `test_sound.py` | The modern way of the sound: a song's music compared with its file, and the menu for it. Silent. After `test_pc.py` | 1 min |
 | `test_menu_style.py` | Draws eleven PC menus with `soft9` and checks their headings and cursor or content. After `test_pc.py`. See `build/decomp/menu-style/<menu>/preview.png` | 3 to 5 min |
 | `test_late.py` | The PC edition's timing: a delay that is set makes up for a player who is as late. After `test_whole.py` | 40 s |

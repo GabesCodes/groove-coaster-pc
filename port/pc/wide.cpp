@@ -4,10 +4,15 @@
  */
 #include "wide.hpp"
 #include "display.hpp"
+#include "flip.hpp"
 #include "menus.hpp"
+#include "pages.hpp"
+#include "quick.hpp"
+#include "ribbons.hpp"
 #include "beside.hpp"
 #include "store.hpp"
 #include "tape.hpp"
+#include "theme.hpp"
 #include "../../decomp/src/tune.h"
 #include <utility>
 #include <wrl/client.h>
@@ -21,6 +26,7 @@ constexpr int kLeast=24;           ///< Pixels that there have to be beside the 
 ComPtr<IDirect3DSurface9> beside,  ///< What is around the game's picture. Smooth edges, if the graphics card can do that.
     depth,                         ///< Its depth buffer.
     whole;                         ///< The picture for the window.
+ComPtr<IDirect3DTexture9> navigator; ///< Seine, for drawPage(). Empty until she is needed.
 SIZE made{};                       ///< Size of all three.
 bool broken=false,                 ///< Something has failed. The game's picture alone is shown from now on.
     painted=false;                 ///< #beside has a picture for this size.
@@ -76,6 +82,45 @@ Lens lensFor(const RECT& place,const RECT& from,SIZE size){
     l.scaleY=1280*scale/(y*size.cy);
     l.moveY=1-2*(place.top+(640*scale+.5)/y-.5)/size.cy;
     return l;
+}
+/** Draws what is beside a page of the PC edition: its background goes on, and the navigator stands at the edge of the window. */
+void drawPage(const SceneRoom& room){
+    auto* d=realDevice();
+    const D3DVIEWPORT9 all{0,0,DWORD(room.size.cx),DWORD(room.size.cy),0,1};
+    d->SetRenderTarget(0,whole.Get());
+    d->SetDepthStencilSurface(nullptr);
+    d->SetViewport(&all);
+    d->BeginScene();
+    const float unit=float(room.size.cy)/1280,wide=float(room.size.cx)/unit,from=float(room.place.left)/unit,to=float(room.place.right)/unit;
+    Ribbons(d,unit).page(from,to,wide);
+    int size=0;
+    if(theme::figureWanted()&&!navigator){
+        const auto& dots=theme::figure(size);
+        D3DLOCKED_RECT r{};
+        D3DPOOL pool=D3DPOOL_MANAGED;
+        DWORD usage=0;
+        flipMemory(pool,usage,true);
+        if(!dots.empty()&&SUCCEEDED(d->CreateTexture(UINT(size),UINT(size),1,usage,D3DFMT_A8R8G8B8,pool,&navigator,nullptr))&&SUCCEEDED(navigator->LockRect(0,&r,nullptr,0))){
+            for(int y=0;y<size;++y)memcpy(static_cast<char*>(r.pBits)+y*r.Pitch,&dots[size_t(y)*size_t(size)],size_t(size)*4);
+            navigator->UnlockRect(0);
+        }
+    }
+    if(theme::figureWanted()&&navigator){
+        // As large as there is room for, and like in the game's menus not larger than twice.
+        struct Corner {float x,y,z,w,u,v;};
+        const float across=std::min(512*1.95f,(wide-to)*1.12f)*unit,right=float(room.size.cx)-.5f,low=float(room.size.cy)-.5f;
+        const Corner corners[4]={{right-across,low-across,0,1,0,0},{right,low-across,0,1,1,0},{right-across,low,0,1,0,1},{right,low,0,1,1,1}};
+        d->SetTexture(0,navigator.Get());
+        for(const auto s:{D3DTSS_COLOROP,D3DTSS_ALPHAOP})d->SetTextureStageState(0,s,D3DTOP_SELECTARG1);
+        for(const auto s:{D3DTSS_COLORARG1,D3DTSS_ALPHAARG1})d->SetTextureStageState(0,s,D3DTA_TEXTURE);
+        for(const auto s:{D3DSAMP_MINFILTER,D3DSAMP_MAGFILTER})d->SetSamplerState(0,s,D3DTEXF_LINEAR);
+        for(const auto s:{D3DSAMP_ADDRESSU,D3DSAMP_ADDRESSV})d->SetSamplerState(0,s,D3DTADDRESS_CLAMP);
+        d->SetRenderState(D3DRS_SRCBLEND,D3DBLEND_ONE);
+        d->SetFVF(D3DFVF_XYZRHW|D3DFVF_TEX1);
+        d->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP,2,corners,sizeof(Corner));
+        d->SetTexture(0,nullptr);
+    }
+    d->EndScene();
 }
 /**
  * For tests: saves what is drawn beside a song, with the game's own place still empty (`<frame>-scene.bmp`), and what must never be
@@ -179,9 +224,10 @@ IDirect3DSurface9* composeWide(IDirect3DSurface9* game,const RECT& from,float pa
         painted=true;
     }
     HRESULT h=scene||arranged?d->StretchRect(beside.Get(),nullptr,whole.Get(),nullptr,D3DTEXF_NONE):D3D_OK;
-    if(!scene&&!arranged)for(const bool last:{false,true}){
-        // Loading, the page before a song, the PC edition's own pages: only background reaches the edges of the game's
-        // picture, so its outermost pixels go on to the edges of the window.
+    if(!scene&&!arranged&&(panelOpen()||rushing())&&SUCCEEDED(h))drawPage(room);
+    else if(!scene&&!arranged)for(const bool last:{false,true}){
+        // Loading, and the page before a song: only background reaches the edges of the game's picture, so its outermost
+        // pixels go on to the edges of the window.
         const LONG x=last?from.right-1:from.left;
         const RECT edge{x,from.top,x+1,from.bottom},side{last?place.right:0,place.top,last?size.cx:place.left,place.bottom};
         if(SUCCEEDED(h))h=d->StretchRect(game,&edge,whole.Get(),&side,D3DTEXF_LINEAR);
@@ -211,7 +257,7 @@ IDirect3DSurface9* composeWide(IDirect3DSurface9* game,const RECT& from,float pa
     took+=ms;longest=std::max(longest,ms);
     return whole.Get();
 }
-void dropWide(){dropMenus();beside.Reset();depth.Reset();whole.Reset();made={};painted=false;menuShown=-1;}
+void dropWide(){dropMenus();beside.Reset();depth.Reset();whole.Reset();navigator.Reset();made={};painted=false;menuShown=-1;}
 bool captureWide(const char* file){return save(whole.Get(),file);}
 bool captureUsual(IDirect3DSurface9* game,const RECT& from,const char* file){
     const RECT place=widePlace(wideWindow());
@@ -225,5 +271,6 @@ void wideTotals(){
     if(!pictures)return;
     flow::note("Pictures for the whole window: %d, %d of them with a song, %.2f ms each, %.1f at most",pictures,scenes,took/pictures,longest);
     sceneTotals();
+    menuTotals();
 }
 }

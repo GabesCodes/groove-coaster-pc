@@ -1,9 +1,10 @@
-"""The PC edition's wide picture: what is beside a song, and that the game's own picture stays as it is.
+"""The PC edition's wide picture: what is beside a song, that the game's own picture stays as it is, and the wide menus.
 
     cmake --build --preset Win32 --target gc471_pc soft9
-    python decomp/tests/test_widescreen.py             # twelve minutes
+    python decomp/tests/test_widescreen.py             # fifteen minutes
     python decomp/tests/test_widescreen.py --songs     # only parts 1 to 3
     python decomp/tests/test_widescreen.py --windows   # only parts 4 to 6
+    python decomp/tests/test_widescreen.py --menus     # only part 7
 
 Run test_pc.py first, whose card this uses. Draws with the software renderer `soft9`, frame by frame of the song.
 
@@ -17,6 +18,9 @@ Run test_pc.py first, whose card this uses. Draws with the software renderer `so
 4. A song that is held keeps its sides, and after it was left nothing of it stays.
 5. A minimized window does not fill the memory. The notes of the frames that nobody sees have to be thrown away.
 6. Windows of all kinds: the game is as large as before and in the middle. Where there is no room, nothing changes.
+7. The menus from the title to the end of a game, with favorites, tabs, items, skins and sounds: everything that the game
+   shows is somewhere in the window, apart from what KEPT_OUT names. Jacket, titles and tabs are the game's own at their
+   new places. In a window that is not wide enough they look as in the game.
 """
 import concurrent.futures
 import ctypes
@@ -248,6 +252,77 @@ def windows(expect):
         expect(same, f"{size[0]} x {size[1]}: {'the game is as large as before, with the scenery beside it' if wide else 'no room, so nothing changes'}")
 
 
+# What the wide menus leave out on purpose: bands, boxes and glows that only fit the game's narrow screen and have others in
+# their place, and the black bar with the version of the arcade's program.
+KEPT_OUT = {"common_eng imc_ctrl_anim/imc_ctrl", "common_eng imc_foot/imc_foot_back/ifoot_back_shape", "demo2_eng imc_title",
+            "result_eng imc_music_info", "selectmode2_eng ", "selectmusic2_eng imc_focus/imc_focus_base", "selectmusic2_eng imc_focus/imc_focus_base/imc_ca"}
+
+
+def menus(expect):
+    """Part 7."""
+    def press(task, *frames):
+        """Options that push the left stick to the right so many frames after a screen has opened."""
+        return [x for f in frames for x in ("--repeat", f"{task}+{f}-{f + 2}:5000:8")]
+    letters = "BDDTRRLUUDDDDDDTUUUB"
+    jobs = {"list": ((1720, 720), 3700, 20, ["--auto", "--list", letters]),
+            "items": ((1720, 720), 3700, 20, ["--auto", "--list", "BDDB", *press("CDifficultyTask", 54)]),
+            "skins": ((1280, 720), 3700, 20, ["--auto", "--list", "BDDB", *press("CDifficultyTask", 54, 68), *press("CCustomTask", 60)]),
+            "sounds": ((2560, 720), 3700, 20, ["--auto", "--list", "BDDB", *press("CDifficultyTask", 54, 68, 82), *press("CCustomTask", 60, 74)]),
+            "game": ((1280, 960), 14500, 25, ["--auto", "--free", "1"]),
+            "narrow": ((900, 1000), 3700, 50, ["--auto", "--list", letters])}
+
+    def go(name):
+        """One run through the menus."""
+        size, frames, every, options = jobs[name]
+        folder = HERE / f"menus-{name}"
+        folder.mkdir()
+        shutil.copyfile(OUT / "pc/card.sav", folder / "arcade.sav")
+        (folder / "pc.ini").write_text(f"picture.wide=1\nlist.open=0\nwide.width={size[0]}\nwide.height={size[1]}\n")
+        env = dict(game_data(), **{k: str(folder) for k in ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP")})
+        code = subprocess.run([str(HERE / "exe/gc471_pc.exe"), "--fast", "--profile", str(folder), "--frames", str(frames), "--shots", str(every), str(folder / "p"),
+                               *options], env=env, cwd=folder, creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS).returncode
+        return folder / "p", (folder / "arcade.log").read_text(errors="replace"), code
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        ran = dict(zip(jobs, pool.map(go, jobs)))
+    seen = set()
+    for name, (_, log, code) in ran.items():
+        count = re.search(r"Menus arranged for the window: (\d+) frames", log)
+        lost = {m for m in re.findall(r"not shown in \d+ frames: (.*)$", log, re.M)} - KEPT_OUT
+        seen |= set(re.findall(r"Start (C\w+Task)", log))
+        expect(code == 0 and log.rstrip().endswith("Ended") and "cannot be arranged" not in log and "does not work" not in log and count and int(count[1]) > 40 and not lost,
+               f"menus, {name} at {jobs[name][0][0]} x {jobs[name][0][1]}: {count[1] if count else 0} pictures, nothing is missing {sorted(lost) or ''}")
+    wanted = {"CTitleTask", "CStartTask", "CCustomTask", "CSelectGameTask", "CSelectMusicTask", "CDifficultyTask", "CResultTask", "CRewardTask", "CGameOverTask"}
+    expect(wanted <= seen, f"menus: all screens were there {sorted(wanted - seen) or ''}")
+
+    def alike(wide, there, usual, here):
+        """How alike a part of the wide picture and one of the game's are, 1 at most."""
+        with Image.open(wide) as a, Image.open(usual) as b:
+            size = (120, max(8, round(120 * (there[3] - there[1]) / (there[2] - there[0]))))
+            x, y = (np.asarray(i.convert("L").resize(size, Image.BILINEAR, box=part)).astype(float).ravel() for i, part in ((a, there), (b, here)))
+        return float(np.corrcoef(x, y)[0, 1])
+    folder, log, _ = ran["list"]
+    lines = [int(n) for n in re.findall(r"^ *(\d+) List: tab \d+, row \d+", log, re.M)]
+    found = {"jacket": [], "title": [], "tabs": []}
+    for shot in sorted(folder.glob("*-wide.bmp")):
+        if not any(20 < int(shot.name[:6]) - n < 34 for n in lines[4:]):  # the list stands still
+            continue
+        usual = shot.with_name(shot.name[:6] + ".bmp")
+        # Places in the window of 1720 x 720, for which the arrangement was designed, and on the game's screen.
+        found["jacket"].append(alike(shot, (923, 101, 1139, 317), usual, (41, 499, 233, 691)))
+        found["title"].append(alike(shot, (107.5, 248.9, 420.8, 282.6), usual, (16, 352.5, 309, 384)))
+        found["tabs"].append(alike(shot, (104, 86, 612, 116), usual, (188, 153.5, 716, 184.5)))
+    expect(len(found["jacket"]) > 3 and all(np.median(v) > .9 for v in found.values()),
+           f"menus: the same at another place in {len(found['jacket'])} pictures of the list: {', '.join(f'{k} {np.median(v or [0]):.3f}' for k, v in found.items())}")
+    folder, log, _ = ran["narrow"]
+    apart = []
+    for shot in sorted(folder.glob("*-wide.bmp")):
+        left, top, right, bottom = place(900, 1000)
+        with Image.open(shot) as a, Image.open(shot.with_name(shot.name[:6] + ".bmp")) as b:
+            small = np.asarray(b.convert("RGB").resize((right - left, bottom - top), Image.BILINEAR)).astype(int)[60:940]
+            apart.append(np.abs(np.asarray(a.convert("RGB").crop((left, top, right, bottom))).astype(int)[60:940] - small).mean())
+    expect(len(apart) > 40 and np.median(apart) < 4 and max(apart) < 14, f"menus, narrow: as in the game, {np.median(apart):.1f} of 255 apart, {max(apart):.1f} at most")
+
+
 def main():
     """Runs all parts. Returns 1 when one fails."""
     clock, faults = time.time(), []
@@ -261,12 +336,17 @@ def main():
         if not true:
             faults.append(what)
 
-    if "--windows" not in sys.argv:
+    parts = sys.argv[1:]
+    if set(parts) - {"--songs", "--windows", "--menus"}:
+        raise SystemExit(__doc__)
+    if not parts or "--songs" in parts:
         songs(expect)
-    if "--songs" not in sys.argv:
+    if not parts or "--windows" in parts:
         held(expect)
         minimized(expect)
         windows(expect)
+    if not parts or "--menus" in parts:
+        menus(expect)
     print(f"{len(faults)} faults; {time.time() - clock:.0f}s")
     if not faults:
         for f in HERE.rglob("*.bmp"):

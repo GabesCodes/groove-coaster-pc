@@ -63,7 +63,7 @@ void openPicture(){
                 L"Drawn at 2160 x 3840 pixels. Needs a good graphics card.",{},[scale](int to){set("picture.scale",(scale+to+2)%3+1);tryAgain();}},
             {L"Smooth motion",smoothMotion()?L"On":L"Off",rate?L"In songs, all "+std::to_wstring(rate)+L" pictures a second of your monitor.":L"In songs, all pictures of your monitor.",
                 motion,[motion](int){motion();}},
-            {L"Wide picture",wideOn()?wideNow()?L"On":L"No room":L"Off",L"The scenery goes on beside the songs. For a wide window or full screen.",wide,[wide](int){wide();}},
+            {L"Wide picture",wideOn()?wideNow()?L"On":L"No room":L"Off",L"Songs and menus fill a wide window or full screen.",wide,[wide](int){wide();}},
             {L"Beside the picture",sidesOn()?L"Song and records":L"Black",wideOn()?L"Only counts while Wide picture is off.":L"Fills the sides in full screen or a wide window.",[]{showSides(!sidesOn());},[](int){showSides(!sidesOn());}},
             {L"Full screen",full()?L"On":L"Off",L"The same as F11. The game remembers it.",turn,[turn](int){turn();}},
             {L"Faster display",flipWanted()?flipRuns()?L"On":L"Next start":L"Off",L"Less delay. Counts from the next start of the game.",newer,[newer](int){newer();}},

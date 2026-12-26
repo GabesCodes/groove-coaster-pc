@@ -37,6 +37,8 @@ int menuFrame();
  * @return False when that is not possible. Then the target may have anything.
  */
 bool paintMenus(SIZE window);
+/** Writes to the log what was arranged, and what the game shows but the arrangement leaves out. At the end of the program. */
+void menuTotals();
 /** Frees what belongs to the device, before it is reset or freed. */
 void dropMenus();
 }

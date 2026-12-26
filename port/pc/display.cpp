@@ -29,7 +29,8 @@ bool noChain=false,                ///< Making it has failed, so the game's own 
     paced=false,                   ///< See keepsTime().
     shown=false,                   ///< #large has a picture.
     lost=false;                    ///< The device was lost in show(). The next frame goes the usual way, which notices it.
-int mostScale=3,                   ///< Larger pictures were too slow for this graphics card.
+int refused=0,                     ///< Pictures in a row that could not be shown.
+    mostScale=3,                   ///< Larger pictures were too slow for this graphics card.
     slowFrames=0,                  ///< Frames of the game that took too long, of the last #kWatch.
     watched=0;                     ///< Frames of these so far.
 bool tooSmooth=false;              ///< Smooth motion was too slow, even with the smallest picture.
@@ -131,9 +132,10 @@ bool show(float part){
     auto* picture=large.Get();
     RECT from=whole(),to=place;
     if(wideNow())if(auto* wide=composeWide(picture,from,part)){        // the picture for the whole window
-        const SIZE size=wideWindow();
+        D3DSURFACE_DESC size{};
+        wide->GetDesc(&size);
         picture=wide;
-        from=to={0,0,size.cx,size.cy};
+        from=to={0,0,LONG(size.Width),LONG(size.Height)};
     }
     restore();
     // For tests: the game's own picture stays as it is, or the window has another size than the picture for it.
@@ -148,7 +150,11 @@ bool show(float part){
         h=d->StretchRect(large.Get(),&from,back.Get(),nullptr,largeScale==1?D3DTEXF_POINT:D3DTEXF_LINEAR);
         if(SUCCEEDED(h))h=d->Present(nullptr,&place,nullptr,nullptr);
     }
-    if(FAILED(h)&&h!=D3DERR_DEVICELOST)return fail("showing",h);
+    // The window may have got another size at this very moment. That is over with the next picture.
+    if(FAILED(h)&&h!=D3DERR_DEVICELOST){
+        chain.Reset();
+        if(++refused>=10)return fail("showing",h);
+    }else refused=0;
     lost=h==D3DERR_DEVICELOST;
     lastShow=clock();
     const double took=double(clock()-begun);

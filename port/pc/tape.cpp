@@ -1407,7 +1407,24 @@ FlatCall tapeCall(int index){
     f.picture=l.textures[0].Get();
     if(l.textures[0]&&SUCCEEDED(l.textures[0].As(&t))&&SUCCEEDED(t->GetLevelDesc(0,&d))){f.width=d.Width;f.height=d.Height;}
     f.flat=c.what==Call::CORNERS&&(l.format&D3DFVF_POSITION_MASK)==D3DFVF_XYZRHW;
-    if(!f.flat)return f;
+    if(!f.flat){
+        if(l.vertexShader&&!c.flatMatrices.empty()&&c.flatMatrices[0]+4<=kConstants){ // rows of the matrix, the last number is the shift
+            const auto* m=&l.constants[c.flatMatrices[0]];
+            const float w=m[3][3]!=0?m[3][3]:1;
+            f.left=f.right=(m[0][3]/w+1)*360;f.top=f.bottom=(1-m[1][3]/w)*640;
+        }else if(!l.vertexShader&&c.what==Call::CORNERS&&(l.format&D3DFVF_POSITION_MASK)==D3DFVF_XYZ){
+            const auto m=product(product(precise(&l.world._11),precise(&l.view._11)),precise(&l.projection._11));
+            f.left=f.top=1e9f;f.right=f.bottom=-1e9f;
+            for(size_t at=0;at+c.stride<=c.data.size();at+=c.stride){
+                float p[3];
+                memcpy(p,&c.data[at],12);
+                const double w=p[0]*m[3]+p[1]*m[7]+p[2]*m[11]+m[15];
+                const float x=float((p[0]*m[0]+p[1]*m[4]+p[2]*m[8]+m[12])/w+1)*360,y=float(1-(p[0]*m[1]+p[1]*m[5]+p[2]*m[9]+m[13])/w)*640;
+                f.left=std::min(f.left,x);f.right=std::max(f.right,x);f.top=std::min(f.top,y);f.bottom=std::max(f.bottom,y);
+            }
+        }
+        return f;
+    }
     const size_t places=16+(l.format&D3DFVF_DIFFUSE?4:0);
     f.left=f.top=f.u=f.v=1e9f;f.right=f.bottom=-1e9f;
     for(size_t at=0;at+c.stride<=c.data.size();at+=c.stride){

@@ -97,6 +97,8 @@ class Layout {
      * @param line   0 title, 1 artist, 2 where it comes from.
      */
     void playText(int index,int quad,const FlatCall& call,int line)const;
+    /** Draws the jacket of the song into the panel, see `jacket.hpp`. `quad` is its rectangle in the call. */
+    void playJacket(const FlatCall& call,int quad)const;
     /** Draws the navigator, see play(). */
     bool playNavigator(int index)const;
 public:

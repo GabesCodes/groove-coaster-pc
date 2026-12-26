@@ -33,6 +33,14 @@ public:
     void focus(float x,float middle,float w,float h,float alpha=1,bool dark=false)const;
     /** Fine circles around a middle, like those of the PC edition's pages. */
     void orbit(float x,float y,float size,float alpha=1)const;
+    /**
+     * What is beside a page of the PC edition: its header, colors and footer go on from its edges, see `backdrop()` in
+     * `theme.cpp`.
+     * @param from  Where the page begins.
+     * @param to    Where it ends.
+     * @param wide  Width of the window.
+     */
+    void page(float from,float to,float wide)const;
     /** The stripes of a header, across the whole width. */
     void header(float width,float height,float alpha)const;
     /** The band of a footer, from `top` to the lower edge. */

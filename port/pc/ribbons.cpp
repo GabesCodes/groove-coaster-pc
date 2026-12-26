@@ -79,6 +79,22 @@ void Ribbons::orbit(float x,float y,float size,float alpha)const{
         line(points,1.1f,true);
     }
 }
+void Ribbons::page(float from,float to,float wide)const{
+    for(const bool last:{false,true}){
+        const float x=last?to:0,w=last?wide-to:from;
+        band(x,0,w,1280,0xff322797,0xffdf6082);
+        for(int i=0;i<9;++i){const unsigned c=last?i%2?0xff22216b:0xff27065d:i%2?0xff303099:0xff4110ac;band(x,119*float(i)/9,w,119/9.f+.6f,c,c);}
+        if(last)band(x,119/3.f,w,119/3.f,0xff0c073f,0xff0c073f);
+        band(x,1155,w,125,0xff43134a,0xffc23778);
+        for(int i=0;i<5;++i)band(x,1162.f+float(i)*23,w,11,0x30200944,0x30200944);
+        // The page's white line is spread over two of its rows. In another size it is as bright and wide as in the page.
+        for(int row=int(1153*unit);row<=int(1158*unit)+1;++row){
+            const float y=(float(row)+.5f)/unit,white=(std::max(0.f,1-std::abs(y-1155.5f))+std::max(0.f,1-std::abs(y-1156.5f)))/2;
+            const unsigned color=unsigned(std::clamp(white,0.f,1.f)*255+.5f)<<24|0xffffff;
+            band(x,float(row)/unit,w,1/unit,color,color);
+        }
+    }
+}
 void Ribbons::header(float width,float height,float alpha)const{
     constexpr int kLines=9;
     for(int i=0;i<kLines;++i)across(0,height*float(i)/kLines,width,height/kLines+.6f,faded(i%2?0xff303099:0xff4110ac,alpha),faded(i%2?0xff2a2a86:0xff360b8a,alpha));

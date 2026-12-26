@@ -9,6 +9,7 @@
 #include "wide.hpp"
 #include <map>
 #include <memory>
+#include <optional>
 #include <tuple>
 #include <unordered_map>
 #include <wrl/client.h>
@@ -42,6 +43,8 @@ struct Sized {
 };
 std::map<std::tuple<const anim::EditDef*,std::string,int>,Sized> texts; ///< By field, text and size in 1/16.
 int frames=0;                      ///< Frames so far.
+std::map<std::string,int> lost;    ///< What the game shows and this arrangement does not, with the number of frames.
+int painted=0;                     ///< Frames that were drawn here.
 
 /** Path of an instance in its movie. */
 std::string pathOf(const anim::Instance* i){
@@ -100,10 +103,11 @@ void paint(Shown& s,const Layout& layout,SIZE window,bool above){
     anim::Matrix back;
     back.a=1/fit.a;back.d=1/fit.d;
     std::vector<anim::DrawItem> part;
+    std::optional<Placement> cut;  // of what is in `part`, if its placement is cut: then the rectangle is the game's screen
     const auto flush=[&]{
         if(part.empty())return;
         std::swap(part,s.movie->arrangement());
-        renderer->Draw(*s.movie.get(),fit);
+        renderer->Draw(*s.movie.get(),cut?matrixOf(*cut):fit);
         std::swap(part,s.movie->arrangement());
         part.clear();
     };
@@ -116,7 +120,12 @@ void paint(Shown& s,const Layout& layout,SIZE window,bool above){
         Area area=areaOf(item);
         area.row=s.rows[n];area.shift=s.shifts[n];
         if(item.kind==anim::DrawItem::Text){area.left=item.matrix.tx;area.top=item.matrix.ty;}
-        for(const Placement& p:layout.clip(s.name,s.paths[n],area)){
+        const auto places=layout.clip(s.name,s.paths[n],area);
+        if(item.kind==anim::DrawItem::Shape&&area.right>0&&area.left<720&&area.bottom>0&&area.top<1280&&((item.mul|item.add)>>24)>8&&
+           std::none_of(places.begin(),places.end(),[&](const Placement& p){
+               return !p.hidden&&area.right*p.scaleX+p.x>0&&area.left*p.scaleX+p.x<float(window.cx)&&area.bottom*p.scaleY+p.y>0&&area.top*p.scaleY+p.y<float(window.cy);}))
+            ++lost[s.name+" "+s.paths[n]];
+        for(const Placement& p:places){
         if(item.kind==anim::DrawItem::HookEnd){
             const auto calls=hook<s.hooks.size()?s.hooks[hook++]:std::pair{0,0};
             if(p.hidden)continue;
@@ -134,7 +143,16 @@ void paint(Shown& s,const Layout& layout,SIZE window,bool above){
             less.a=less.d=1/size;
             i.matrix=less*i.matrix;
         }
-        i.matrix=i.matrix*matrixOf(p)*back;
+        const bool other=p.cut!=cut.has_value()||(cut&&(cut->x!=p.x||cut->y!=p.y||cut->scaleX!=p.scaleX||cut->scaleY!=p.scaleY));
+        if(other){
+            // A mask that has just begun belongs to what follows.
+            const bool mask=!part.empty()&&part.back().kind==anim::DrawItem::ClearMask;
+            if(mask)part.pop_back();
+            flush();
+            if(p.cut)cut=p;else cut.reset();
+            if(mask)part.push_back({.kind=anim::DrawItem::ClearMask});
+        }
+        if(!p.cut)i.matrix=i.matrix*matrixOf(p)*back;
         if(p.paint){i.mul=(i.mul&0xff000000)|0;i.add=(p.paint&0xffffff);}
         if(p.alpha<1){i.mul=faded(i.mul,p.alpha);i.add=faded(i.add,p.alpha);}
         part.push_back(std::move(i));
@@ -178,7 +196,7 @@ void menuMovieNamed(const anim::Movie* movie,const char* name){
     n=n.substr(n.find_last_of('/')+1);
     names[movie]=n.substr(0,n.find('.'));
 }
-int menuMovieBegins(){hooks.clear();return wideNow()&&setting("wide.menus",0)?tapeLength():-1;}
+int menuMovieBegins(){hooks.clear();return wideNow()&&setting("wide.menus",1)?tapeLength():-1;}
 void menuMovieDrawn(anim::Movie& movie,int first){
     if(first<0||flow::hasTask("CGameMainTask")||flow::hasTask("CDemoPlayTask"))return;
     Shown s;
@@ -223,6 +241,7 @@ bool hasMenus(){return !now.empty();}
 int menuFrame(){return frames;}
 bool paintMenus(SIZE window){
     if(!hasMenus())return false;
+    ++painted;
     auto* d=realDevice();
     try{
         if(!renderer)renderer=std::make_unique<anim::Renderer>(d);
@@ -255,6 +274,11 @@ bool paintMenus(SIZE window){
         return false;
     }
     return true;
+}
+void menuTotals(){
+    if(!painted)return;
+    flow::note("Menus arranged for the window: %d frames, %d parts are not shown in it",painted,int(lost.size()));
+    for(auto& [path,count]:lost)flow::note("  not shown in %d frames: %s",count,path.c_str());
 }
 void dropMenus(){dropLayout();renderer.reset();texts.clear();now.clear();writing.clear();}
 }

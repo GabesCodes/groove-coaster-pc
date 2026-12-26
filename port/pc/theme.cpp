@@ -1,5 +1,6 @@
 /** @file The PC menu backgrounds, lettering and selection strips. */
 #include "theme.hpp"
+#include "wide.hpp"
 #include <objidl.h>
 namespace Gdiplus{using std::max;using std::min;}
 #include <gdiplus.h>
@@ -130,12 +131,14 @@ void stripes(Sheet& s,float x,float y,float w,float h){
  * @param s  Sheet to draw on.
  */
 void backdrop(Sheet& s){
-    band(s,0,0,720,1280,0xff322797,0xffdf6082,true);
+    // All of it reaches over the edges, whose outermost pixels would otherwise be half transparent.
+    band(s,-2,0,724,1280,0xff322797,0xffdf6082,true);
+    s.box(-2,-2,724,4,0xff4110ac);s.box(-2,1278,724,4,0xffc23778);
     orbit(s,390,546,235);
-    stripes(s,0,0,720,119);
-    band(s,0,1155,720,125,0xff43134a,0xffc23778,true);
-    for(int i=0;i<5;++i)s.box(0,1162.f+i*23,720,11,0x30200944);
-    s.box(0,1155,720,1,PAINT_WHITE);
+    stripes(s,-2,0,724,119);
+    band(s,-2,1155,724,125,0xff43134a,0xffc23778,true);
+    for(int i=0;i<5;++i)s.box(-2,1162.f+i*23,724,11,0x30200944);
+    s.box(-2,1155,724,1,PAINT_WHITE);
 }
 /**
  * A white-edged orange cursor tip.
@@ -171,11 +174,9 @@ void ribbon(Sheet& s,float x,float y,float w,float h,bool selected){
     pointer(s,x+w*.78f,y-6,-1);
     pointer(s,x+w*.78f,bottom+6,1);
 }
-/**
- * Seine with her normal eyes and mouth, as in NavigatorWindow::Draw() for navigator 33.
- * @param s  Sheet to draw on.
- */
-void navigator(Sheet& s){
+bool withFigure=false;             ///< See figureWanted().
+/** Seine with her normal eyes and mouth, as in NavigatorWindow::Draw() for navigator 33. NULL without her files. */
+Bitmap* seine(){
     static const auto portrait=[]{
         std::vector<char> base,face;
         // These two original surfaces use uncompressed BGRA, one level, with a 128-byte DDS header.
@@ -197,14 +198,38 @@ void navigator(Sheet& s){
         g.DrawImage(&expressions,place,180,180,180,180,UnitPixel);
         return result;
     }();
-    if(portrait)s.graphics().DrawImage(portrait.get(),344,904,376,376);
+    return portrait.get();
+}
+/**
+ * Draws her in the corner of a page. In a wide window she stands at its edge instead.
+ * @param s  Sheet to draw on.
+ */
+void navigator(Sheet& s){
+    withFigure=true;
+    if(!wideNow()&&seine())s.graphics().DrawImage(seine(),344,904,376,376);
 }
 }
+const std::vector<unsigned>& figure(int& size){
+    size=512;
+    static const auto dots=[]{
+        std::vector<unsigned> out;
+        BitmapData from{};
+        const Rect all(0,0,512,512);
+        if(!seine()||seine()->LockBits(&all,ImageLockModeRead,PixelFormat32bppPARGB,&from)!=Ok)return out;
+        out.resize(512*512);
+        for(int y=0;y<512;++y)memcpy(&out[size_t(y)*512],static_cast<const char*>(from.Scan0)+y*from.Stride,512*4);
+        seine()->UnlockBits(&from);
+        return out;
+    }();
+    return dots;
+}
+bool figureWanted(){return withFigure;}
 void page(Sheet& s,const std::wstring& title){
     static Sheet background;
     static const bool ready=(backdrop(background),true);
     (void)ready;
     s.copyFrom(background);
+    withFigure=false;
     label(s,capitals(title),694,59,34,665,PAINT_WHITE,SIDE_RIGHT,0,true);
 }
 void strip(Sheet& s,float y,float h,bool focus,float x,float w){

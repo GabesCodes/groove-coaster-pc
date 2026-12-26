@@ -56,7 +56,16 @@ The game's frames go first. Pictures fill the time between them, and one that wo
 
 Track, notes, avatar, hits, effects and display are never drawn beside the game. `test_widescreen.py` compares every pixel of the game's picture with the one without all this, and what is beside it with the same moment played without a touch. While a song is held, its sides stand still.
 
-**Other screens** without an arrangement of their own go on to the sides with the outermost pixels of the game's picture.
+**Menus** are not drawn on top. `menus.hpp` notes the clips of each movie with their paths while the game draws its screens as always, and the draw calls that come from the game itself. Then `paintMenus()` draws the same things a second time, each at the place that `layout.hpp` gives it. So a list scrolls, a tab changes and a jacket appears in the same frame as on the game's screen, with the same buttons and sounds. Texts of the movies are drawn anew in the size of the window's pixels.
+
+- Song list, difficulty with items, skins and sounds, and the result have an arrangement of their own, in units of which the window is 1280 high. It was designed for 3440 x 1440 and closes up to 5:4.
+- Header, footer, the hints about the boosters and the navigator are at the same places in all menus.
+- Any other screen of the game is in the middle, larger, with its bands across the window.
+- In a window that is narrower than 5:4 the menus look as in the game, with its colors and stripes to both sides.
+- `jacket.hpp` is the one place that says which picture a jacket is.
+- The log tells at the end what the game has shown and the arrangement has not. `test_widescreen.py --menus` compares that with the short list of things that are left out on purpose.
+
+**The PC edition's own pages** keep their size. Their header, colors and footer go on to the sides, and the navigator stands at the edge of the window. Loading, and the page before a song, go on with the outermost pixels of the picture.
 
 ## How the PC edition brings sound and picture out faster
 

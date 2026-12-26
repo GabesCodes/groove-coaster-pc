@@ -40,9 +40,9 @@ What the PC edition adds
     all other programs fall silent until you switch to another window. "Standard"
     is as before. Measure the timing again after a change.
   - Wide picture (Options, Picture; off at first): in full screen (F11) or a wide
-    window the scenery of a song goes on to the edges of the screen. The game's
-    own picture stays where it is, in the same size. Track, notes and display are
-    never shown beside it.
+    window the menus are laid out for the whole screen, and the scenery of a song
+    goes on to its edges. The game's own picture stays where it is, in the same
+    size. Track, notes and display are never shown beside it.
   - Beside the picture, while Wide picture is off: in full screen (F11) or a wide window, the sides show the
     song with its art and levels, your best result, and the course you play or
     today's missions. They stand still during a song. Options, Picture, "Beside

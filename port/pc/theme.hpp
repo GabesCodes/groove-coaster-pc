@@ -74,6 +74,14 @@ void controls(Sheet& s,bool settings,bool adjust=false);
  */
 void menu(Sheet& s,const std::wstring& title,const std::vector<Row>& rows,int at,bool pause);
 /**
+ * Seine, for the sides of a wide window: there the pages leave her out, see `wide.hpp`.
+ * @param[out] size  Width and height in pixels.
+ * @return Her picture, ARGB with the colors multiplied by the alpha. Empty when the game's files do not have her.
+ */
+const std::vector<unsigned>& figure(int& size);
+/** Whether the page that was drawn last wants her. */
+bool figureWanted();
+/**
  * One number of the resume count.
  * @param s  Sheet to draw on.
  * @param number  Number to display.
