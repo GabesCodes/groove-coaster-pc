@@ -20,6 +20,13 @@ SIZE wideWindow();
 /** Whether there is a picture for the whole window now: it is wanted, and there is room beside the game. */
 bool wideNow();
 /**
+ * Whether the menus are drawn at the window's size in a window that is not wide: with the pictures of `hd.hpp`, which could
+ * not be seen on the game's 720 x 1280 pixels. They look as in the game. Never in a song.
+ */
+bool menusNow();
+/** Whether the last picture was put together by composeWide(). */
+bool wideShown();
+/**
  * The game's place in a window: as large as fits, in the middle. The same as `fitted()` in `screen.cpp`.
  * @param size  Size of the window.
  */
@@ -29,7 +36,8 @@ RECT widePlace(SIZE size);
  * @param game  The game's picture, in any size.
  * @param from  The part of it that is shown.
  * @param part  How far it was moved on to the next frame, see play().
- * @return The picture, in the size of wideWindow(). NULL when something has failed.
+ * @return The picture, in the size of wideWindow(), or in that of the game's place for menusNow(). NULL when something has
+ *         failed, or when there are no menus for menusNow().
  */
 IDirect3DSurface9* composeWide(IDirect3DSurface9* game,const RECT& from,float part);
 /** Frees everything that belongs to the device. */

@@ -4,6 +4,7 @@
  */
 #include "tape.hpp"
 #include "flip.hpp"
+#include "hd.hpp"
 #include "../../decomp/src/avatar.h"
 #include "../../decomp/src/draw.h"
 /** Opens the private fields of the game's classes to this file: it reads the time of the song. */
@@ -1444,6 +1445,145 @@ FlatCall tapeCall(int index){
     }
     return f;
 }
+/** Places in a corner of a call that playBetter() can change. */
+struct Corners {
+    std::vector<char>& data;       ///< The corners, already at their new place.
+    UINT stride;                   ///< Bytes of one.
+    size_t picture;                ///< Where its place in the picture is.
+    float width,                   ///< Width of the picture in pixels.
+        height;                    ///< Its height.
+    /** A number of a corner. */
+    float get(size_t corner,size_t at)const{float v;memcpy(&v,&data[corner*stride+at],4);return v;}
+    /** What six or four corners from `first` on have in the picture and on the screen. */
+    void bounds(size_t first,size_t many,float (&part)[4],float (&seen)[4])const{
+        part[0]=part[1]=seen[0]=seen[1]=1e9f;part[2]=part[3]=seen[2]=seen[3]=-1e9f;
+        for(size_t i=first;i<first+many;++i){
+            const float p[4]={get(i,picture)*width,get(i,picture+4)*height,get(i,0),get(i,4)};
+            for(int a=0;a<2;++a){part[a]=std::min(part[a],p[a]);part[a+2]=std::max(part[a+2],p[a]);seen[a]=std::min(seen[a],p[a+2]);seen[a+2]=std::max(seen[a+2],p[a+2]);}
+        }
+    }
+};
+/** Whether a call draws the eyes and the mouth of a navigator: two pieces of 180 x 180 pixels at one place, from a sheet of them. */
+static bool eyesAndMouth(int index){
+    if(size_t(index)>=now.calls.size())return false;
+    const auto f=tapeCall(index);
+    if(!f.flat||f.width!=1024||f.quads.size()!=2)return false;
+    const auto &a=f.quads[0],&b=f.quads[1];
+    return std::abs(a.right-a.left-180)<1&&std::abs(a.bottom-a.top-180)<1&&a.left==b.left&&a.top==b.top&&a.right==b.right;
+}
+static int figureAt=-1;            ///< Call whose navigator was drawn from better pictures just now, with the right face.
+/**
+ * Draws a call with the better pictures of `hd.hpp`. The states are set already.
+ * @param index  Its number.
+ * @param c      The call.
+ * @param data   Its corners at their new place.
+ * @param grows  Pixels of the window for one of the game, for calls whose corners are not in pixels.
+ * @param larger It is drawn in another size than by the game, see Player::set().
+ * @param only   See playAt().
+ * @return False when nothing was drawn, because there is none.
+ */
+static bool playBetter(int index,const Call& c,std::vector<char>& data,float grows,bool larger,std::pair<int,int> only){
+    const auto& l=c.look;
+    const bool list=c.type==D3DPT_TRIANGLELIST&&c.shapes%2==0,strip=c.type==D3DPT_TRIANGLESTRIP&&c.shapes==2;
+    if((!list&&!strip)||l.vertexShader||!l.textures[0]||(l.format&D3DFVF_TEXCOUNT_MASK)!=D3DFVF_TEX1)return false;
+    if(std::exchange(figureAt,-1)==index-1&&eyesAndMouth(index))return true; // it came with the figure
+    const auto& source=hdSourceOf(l.textures[0].Get());
+    if(source.empty())return false;
+    const bool flat=(l.format&D3DFVF_POSITION_MASK)==D3DFVF_XYZRHW;
+    ComPtr<IDirect3DTexture9> t;
+    D3DSURFACE_DESC size{};
+    if(FAILED(l.textures[0].As(&t))||FAILED(t->GetLevelDesc(0,&size)))return false;
+    const Corners v{data,c.stride,(flat?16u:12u)+(l.format&D3DFVF_DIFFUSE?4:0)+(l.format&D3DFVF_SPECULAR?4:0),float(size.Width),float(size.Height)};
+    if(v.picture+8>c.stride)return false;
+    auto* d=realDevice();
+    const size_t each=strip?4:6,first=only.second>only.first&&list?size_t(only.first)/2:0,
+        last=only.second>only.first&&list?size_t(only.second)/2:strip?1:c.shapes/2;
+    // The game draws most of its pictures pixel by pixel, without smoothing, and aims at the edge between two pixels. The one
+    // that it hits is seen there as a whole. A smooth picture has to aim at the middle of that pixel, or it would be off by half
+    // of one, and blurred.
+    const Corners old{const_cast<std::vector<char>&>(c.data),c.stride,v.picture,v.width,v.height};
+    const auto aim=[&](size_t n,float (&by)[2]){
+        by[0]=by[1]=0;
+        if(l.sampling[0][0]!=D3DTEXF_POINT)return;
+        float part[4],seen[4];
+        old.bounds(n*each,each,part,seen);
+        if(!flat){const auto f=tapeCall(index);seen[0]=f.left;seen[1]=f.top;seen[2]=f.right;seen[3]=f.bottom;}
+        for(int a=0;a<2;++a){
+            if(std::abs((seen[a+2]-seen[a])/std::max(.01f,part[a+2]-part[a])-1)>.004f)continue;
+            // Graphics cards round a place to 1/256 of a pixel. For the avatars that decides, because the game puts them right
+            // between two.
+            const float from=part[a]-std::round(seen[a]*256)/256;
+            by[a]=std::floor(from+.0005f)+.5f-from;
+        }
+    };
+    const auto scaleOf=[&](const float (&part)[4],const float (&seen)[4]){return std::max(.01f,(seen[2]-seen[0])/std::max(.01f,part[2]-part[0])*(flat?1:grows));};
+    if(source.ends_with("/base.dds")){
+        if(first||last!=1)return false;
+        int eyes=-1,mouth=0;
+        if(eyesAndMouth(index+1)){
+            const auto f=tapeCall(index+1);
+            for(auto& q:f.quads){
+                const int column=int(std::lround(q.u*float(f.width)/180)),row=int(std::lround(q.v*float(f.height)/180));
+                if(row==1)mouth=column;else eyes=row==2?5:column;
+            }
+        }
+        float part[4],seen[4];
+        v.bounds(0,each,part,seen);
+        HdFigure figure;
+        if(!findHdFigure(source,eyes,mouth,scaleOf(part,seen),figure))return false;
+        float by[2];
+        aim(0,by);
+        for(int a=0;a<4;++a)part[a]+=by[a%2];
+        const auto piece=[&](const HdPart& from,float x0,float y0,float x1,float y1){
+            if(x1<=x0||y1<=y0)return;
+            std::vector<char> corners(4*c.stride);
+            for(size_t i=0;i<4;++i){
+                const float x=i%2?x1:x0,y=i/2?y1:y0,out[2]={seen[0]+(x-part[0])*(seen[2]-seen[0])/(part[2]-part[0]),seen[1]+(y-part[1])*(seen[3]-seen[1])/(part[3]-part[1])},
+                    in[2]={(x-float(from.place.x))/float(from.place.width),(y-float(from.place.y))/float(from.place.height)};
+                memcpy(&corners[i*c.stride],data.data(),c.stride);     // depth and color
+                memcpy(&corners[i*c.stride],out,8);
+                memcpy(&corners[i*c.stride+v.picture],in,8);
+            }
+            d->SetTexture(0,from.texture);
+            setHdSampling(from.nearest);
+            d->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP,2,corners.data(),c.stride);
+        };
+        if(!figure.face.texture)piece(figure.body,part[0],part[1],part[2],part[3]);
+        else{                      // the figure around its face, and the face
+            const float x0=float(figure.cut.x),y0=float(figure.cut.y),x1=x0+float(figure.cut.width),y1=y0+float(figure.cut.height);
+            piece(figure.body,part[0],part[1],part[2],y0);piece(figure.body,part[0],y1,part[2],part[3]);
+            piece(figure.body,part[0],y0,x0,y1);piece(figure.body,x1,y0,part[2],y1);
+            piece(figure.face,x0,y0,x1,y1);
+        }
+        figureAt=index;
+        return true;
+    }
+    bool any=false;
+    std::vector<HdPart> better(last);
+    for(size_t n=first;n<last;++n){
+        float part[4],seen[4];
+        v.bounds(n*each,each,part,seen);
+        const HdRect where{int(std::lround(part[0])),int(std::lround(part[1])),int(std::lround(part[2]-part[0])),int(std::lround(part[3]-part[1]))};
+        const float scale=scaleOf(part,seen);
+        any=findHd(source,where,scale,better[n])||any;
+        if(where.width==314&&!where.y&&flat)expectHd(source,scale,std::abs(tapeCall(index).top-635)/53); // a line of the song list
+    }
+    if(!any)return false;
+    for(size_t n=first;n<last;++n){
+        const auto& b=better[n];
+        float by[2]{};
+        if(b.texture)aim(n,by);
+        if(b.texture)for(size_t i=n*each;i<(n+1)*each;++i){
+            const float in[2]={(v.get(i,v.picture)*v.width+by[0]-float(b.place.x))/float(b.place.width),(v.get(i,v.picture+4)*v.height+by[1]-float(b.place.y))/float(b.place.height)};
+            memcpy(&data[i*c.stride+v.picture],in,8);
+        }
+        d->SetTexture(0,b.texture?b.texture:l.textures[0].Get());
+        if(b.texture)setHdSampling(b.nearest);
+        else for(size_t i=0;i<std::size(kSampling);++i)d->SetSamplerState(0,kSampling[i],larger&&i<2&&l.sampling[0][i]==D3DTEXF_POINT?DWORD(D3DTEXF_LINEAR):l.sampling[0][i]);
+        d->DrawPrimitiveUP(c.type,2,&data[n*each*c.stride],c.stride);
+    }
+    return true;
+}
 void playAt(int index,const Placement& to,SIZE window,std::pair<int,int> only){
     auto* d=realDevice();
     const auto& c=now.calls[size_t(index)];
@@ -1480,6 +1620,7 @@ void playAt(int index,const Placement& to,SIZE window,std::pair<int,int> only){
                 memcpy(&data[at+tint],&color,4);
             }
         }
+        if(hdOn()&&playBetter(index,c,data,flat?1:std::max(to.scaleX,to.scaleY)*std::abs(l.world._11),to.scaleX!=1||to.scaleY!=1,only))return;
         if(only.second>only.first&&c.type==D3DPT_TRIANGLELIST)d->DrawPrimitiveUP(c.type,UINT(only.second-only.first),&data[size_t(only.first)*3*c.stride],c.stride);
         else d->DrawPrimitiveUP(c.type,c.shapes,data.data(),c.stride);
         return;

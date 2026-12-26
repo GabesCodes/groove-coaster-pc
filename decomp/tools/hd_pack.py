@@ -1,0 +1,302 @@
+"""Makes a pack of HD pictures for the PC edition from prepared artwork.
+
+    python decomp/tools/hd_pack.py <artwork> <pack>
+    python decomp/tools/hd_pack.py <artwork> <pack> --only jackets navigators
+    python decomp/tools/hd_pack.py <artwork> <pack> --report coverage.csv
+
+`<artwork>` has the four prepared collections: `remaster/pack` (jackets), `typography/pack`, `navigators/pack` and
+`avatars/pack`. `<pack>` becomes the folder `HD` that is put beside `Play.exe`. The artwork is only read, and its files
+are copied as they are. Needs the folders of the game, like the tests: every picture is compared with the file of the
+game that it replaces, and one that does not belong to it is left out and named.
+
+A pack has a folder for each category, each with an `index.tsv`. Its first line is `gc-hd`, the version, and the name
+of the category, with tabs between them. Each other line is a picture that takes the place of a rectangle of a file of
+the game:
+
+    file of the game, its mark, left, top, width and height of the rectangle in it,
+    picture, its width and height, `smooth` or `nearest`, name
+
+The mark tells the picture of the game by its content, `512x256-06f6742f`: width, height, and the CRC-32 of every fourth
+row, from the second one on, blue first. No two different pictures in the folders of the originals may have the same one,
+and this tool looks after that. The name is empty, or tells which one it is of several for the same rectangle, such as `e0m1` for a navigator's eyes and
+mouth. See `docs/guide/port.md`.
+"""
+import argparse
+import collections
+import csv
+import hashlib
+import json
+import pathlib
+import re
+import shutil
+import struct
+import sys
+import zlib
+
+import numpy as np
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tests"))
+from build_tests import game_data  # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+VERSION = 1
+SOURCES = {"jackets": "remaster/pack", "typography": "typography/pack", "navigators": "navigators/pack", "avatars": "avatars/pack"}
+JACKET = (1, 1, 196, 196)               # PART_JACKET of selectmusic.h
+
+
+class Game:
+    """The files of the game, found as in `port/flow/files.cpp`."""
+
+    def __init__(self):
+        """Reads the list of the 4.74 songs."""
+        env = game_data()
+        self.installed = pathlib.Path(env["GC471_GAME_DIR"]) / "data"
+        self.update = pathlib.Path(env["GC474_DIFF_DIR"]) if env.get("GC474_DIFF_DIR") else None
+        text = (ROOT / "port/index474.inc").read_text(encoding="latin-1")
+        self.listed = {m[3]: (m[1], m[2]) for m in re.finditer(r'"([DUBA])([0-9a-f]{40})(.*?)",', text)}
+        self.kept = {}
+
+    def path(self, name):
+        """Where a file is, or None. Songs come from the list of 4.74 first, everything else from the 4.71 data."""
+        def from_list():
+            """The file in the list of the 4.74 songs."""
+            if name.lower() in self.listed:
+                kind, sha1 = self.listed[name.lower()]
+                misspelled = self.installed / "2d_boost/avater" / pathlib.Path(name).name
+                for place in {"D": [self.installed / name], "U": [self.update / name] if self.update else [], "A": [misspelled]}.get(
+                        kind, [self.installed / name, *([self.update / name] if self.update else [])]):
+                    if place.exists() and hashlib.sha1(place.read_bytes()).hexdigest() == sha1:
+                        return place
+            return None
+        plain = self.installed / name
+        if name.startswith(("stage/", "model/")):
+            return from_list() or (plain if plain.exists() else None)
+        return plain if plain.exists() else from_list()
+
+    def picture(self, name):
+        """Mark of a DDS file and its pixels as RGBA, or None."""
+        if name not in self.kept:
+            found = self.path(name)
+            if not found:
+                return None
+            data = found.read_bytes()
+            height, width = struct.unpack_from("<II", data, 12)
+            if data[:4] != b"DDS " or struct.unpack_from("<I", data, 88)[0] != 32:
+                return None
+            pixels = np.frombuffer(data, np.uint8, width * height * 4, 128).reshape(height, width, 4)
+            if struct.unpack_from("<I", data, 92)[0] == 0xFF0000:      # blue first
+                pixels = pixels[:, :, [2, 1, 0, 3]]
+            self.kept = {name: (mark(pixels), pixels)}                 # one is enough, they come in order
+        return self.kept[name]
+
+
+def mark(pixels):
+    """How the game's program knows a picture, see above."""
+    height, width = pixels.shape[:2]
+    return f"{width}x{height}-{zlib.crc32(pixels[1::4, :, [2, 1, 0, 3]].tobytes()):08x}"
+
+
+def rows(path):
+    """The lines of a headerless table."""
+    return [line.split("\t") for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+def digest(pixels):
+    """SHA-256 of pixels."""
+    return hashlib.sha256(np.ascontiguousarray(pixels).tobytes()).hexdigest()
+
+
+def size_of(path):
+    """Width and height of a PNG file."""
+    head = path.read_bytes()[:24] if path.stat().st_size < 1 << 16 else open(path, "rb").read(24)
+    if head[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError(f"{path.name} is no PNG file")
+    return struct.unpack(">II", head[16:24])
+
+
+def unlike(small, path):
+    """How far a picture is from what it replaces: both seen as over grey, the large one shrunk. 0 to 255."""
+    from PIL import Image
+    with Image.open(path) as picture:
+        large = np.asarray(picture.convert("RGBA")).astype(np.float32)
+    h, w = small.shape[:2]
+    if large.shape[1] % w or large.shape[0] % h:
+        with Image.open(path) as picture:
+            large = np.asarray(picture.convert("RGBA").resize((w, h), Image.BOX)).astype(np.float32)
+    else:
+        a, b = large.shape[0] // h, large.shape[1] // w
+        alpha = large[:, :, 3:] / 255
+        large = np.concatenate((large[:, :, :3] * alpha, large[:, :, 3:]), 2).reshape(h, a, w, b, 4).mean((1, 3))
+        small = small.astype(np.float32)
+        small = np.concatenate((small[:, :, :3] * (small[:, :, 3:] / 255), small[:, :, 3:]), 2)
+    return float(np.abs(small.astype(np.float32) - large).mean())
+
+
+class Maker:
+    """Collects the lines and the files of a pack."""
+
+    def __init__(self, game, artwork, out):
+        """Collects for a folder, from artwork that fits a game."""
+        self.game, self.artwork, self.out = game, artwork, out
+        self.report, self.lines, self.files = [], collections.defaultdict(list), {}
+
+    def add(self, category, what, source, rect, png, method, name="", check=None):
+        """Adds a picture after check(pixels of the file of the game) has said that it belongs there."""
+        file = self.artwork / SOURCES[category] / png
+        found = self.game.picture(source)
+        why = ""
+        if not found:
+            why = "the game has no such file"
+        elif not file.exists():
+            why = "no picture"
+        elif found[1].shape[0] & (found[1].shape[0] - 1) or found[1].shape[1] & (found[1].shape[1] - 1):
+            why = "the game stretches that file"
+        elif check and not check(found[1]):
+            why = "made for another version of that file"
+        if not why:
+            width, height = size_of(file)
+            self.lines[category].append(("data/" + source, found[0], *rect, png, width, height,
+                                         "nearest" if method in ("nearest", "pixel") else "smooth", name))
+            self.files[category, png] = file
+        self.report.append((category, what, source, png, method, why))
+        return not why
+
+    def unique(self):
+        """Names two different files of the game with the same mark, or None. Looks at every file that a pack could be about."""
+        seen = {}
+        for folder in ("stage/2d", "stage/2d/eng", "2d_boost/avatar", "2d_boost/avater", "2d_boost/navigator"):
+            for root in filter(None, (self.game.installed, self.game.update)):
+                for path in (root / folder).rglob("*.dds"):
+                    data = path.read_bytes()
+                    if struct.unpack_from("<I", data, 88)[0] != 32:
+                        continue
+                    height, width = struct.unpack_from("<II", data, 12)
+                    pixels = np.frombuffer(data, np.uint8, width * height * 4, 128).reshape(height, width, 4)
+                    pixels = pixels[:, :, [2, 1, 0, 3]] if struct.unpack_from("<I", data, 92)[0] == 0xFF0000 else pixels
+                    whole = hashlib.sha1(pixels.tobytes()).digest()
+                    if seen.setdefault(mark(pixels), (whole, path))[0] != whole:
+                        return path, seen[mark(pixels)][1]
+        self.looked = len(seen)
+        return None
+
+    def write(self, only):
+        """Writes the folders of the categories. What was there before goes."""
+        for category in only:
+            folder = self.out / category
+            if folder.exists():
+                if not (folder / "index.tsv").exists():
+                    raise SystemExit(f"{folder} is no category of a pack, so it is left alone")
+                shutil.rmtree(folder)
+            folder.mkdir(parents=True)
+            for (kind, png), file in self.files.items():
+                if kind == category:
+                    (folder / png).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(file, folder / png)
+            text = "\n".join("\t".join(map(str, line)) for line in [("gc-hd", VERSION, category), *self.lines[category]])
+            (folder / "index.tsv").write_text(text + "\n", encoding="utf-8", newline="\n")
+
+
+def songs(make, only):
+    """Jackets and lettering: both are parts of the menu sheets of the songs."""
+    lettering = json.loads((make.artwork / SOURCES["typography"] / "manifest.json").read_text(encoding="utf-8"))
+    jackets = json.loads((make.artwork / SOURCES["jackets"] / "manifest.json").read_text(encoding="utf-8"))["byArt"]
+
+    def jacket_of(pixels, key):
+        """Whether a sheet has the very jacket from which the picture was made. The artwork keeps it in `original`."""
+        from PIL import Image
+        file = make.artwork / "original" / f"{key}.png"
+        x, y, w, h = JACKET
+        if key not in jackets or not file.exists() or hashlib.sha256(file.read_bytes()).hexdigest() != jackets[key]["arcade_sha256"]:
+            return False
+        with Image.open(file) as picture:
+            return np.array_equal(np.asarray(picture.convert("RGB")), pixels[y:y + h, x:x + w, :3])
+    keys = {int(i): key for i, key, _ in rows(make.artwork / SOURCES["jackets"] / "index.tsv")}
+    for track in lettering["tracks"]:
+        # The PC edition runs with the English menus, so it opens the English sheet if there is one.
+        names = [n for n in (f"stage/2d/eng/{track['sheet']}", f"stage/2d/{track['sheet']}") if make.game.path(n)]
+        for source in names:
+            what = f"song {track['id']}"
+            if "jackets" in only:
+                key = keys.get(track["id"])
+                make.add("jackets", what, source, JACKET, f"art/{key}.png", "smooth", "", lambda p, k=key: jacket_of(p, k))
+            if "typography" in only:
+                for field, picture in track["fields"].items():
+                    left, top, right, bottom = lettering["rectsLTRB"][field]
+                    make.add("typography", f"{what} {field}", source, (left, top, right - left, bottom - top), picture["path"], "smooth", "",
+                             lambda p, t=track: digest(p) == t["sheetPixelsSha256"])
+
+
+def navigators(make):
+    """Navigators: the figure, and the face for each pair of eyes and mouth."""
+    pack = json.loads((make.artwork / SOURCES["navigators"] / "manifest.json").read_text(encoding="utf-8"))
+    scale = pack["scale"]
+    for n in pack["navigators"]:
+        source = f"2d_boost/navigator/{n['key']}/base.dds"
+        width, height = (v // scale for v in n["canvas_px"])
+        base = make.artwork / SOURCES["navigators"] / n["key"] / "base.png"
+
+        def same(pixels, n=n, base=base, size=(height, width)):
+            """The figure without its face, which the file of the game does not have, looks the same."""
+            if pixels.shape[:2] != size:
+                return False
+            pixels = pixels.copy()
+            if n["patch_xywh"]:
+                from PIL import Image
+                x, y, w, h = (v // scale for v in n["patch_xywh"])
+                with Image.open(base) as picture:
+                    pixels[y:y + h, x:x + w] = np.asarray(picture.convert("RGBA").resize((width, height), Image.BOX))[y:y + h, x:x + w]
+            return unlike(pixels, base) < 6
+        if make.add("navigators", n["key"], source, (0, 0, width, height), f"{n['key']}/base.png", n["method"], "", same) and n["poses"]:
+            x, y, w, h = (v // scale for v in n["patch_xywh"])
+            for pose, stem in n["poses"].items():
+                if stem != "base":
+                    make.add("navigators", f"{n['key']} {pose}", source, (x, y, w, h), f"{n['key']}/{stem}.png", n["method"], pose)
+
+
+def avatars(make):
+    """Avatars: the three pictures of the menus. Those of the songs are left out."""
+    pack = json.loads((make.artwork / SOURCES["avatars"] / "manifest.json").read_text(encoding="utf-8"))
+    for a in pack["avatars"]:
+        for field in a["fields"]:
+            if not field["source"].startswith("2d_boost/avatar/"):
+                continue
+            x, y, w, h = field["sourceXYWH"]
+            make.add("avatars", f"{a['id']} {a['key']} {field['code']}", field["source"], (x, y, w, h), field["path"], field["method"], "",
+                     lambda p, f=field, r=(x, y, w, h): digest(p[r[1]:r[1] + r[3], r[0]:r[0] + r[2]]) == f["sourceRGBASha256"])
+
+
+def main():
+    """Makes the pack. Exit code 1 when a picture had to be left out."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("artwork", type=pathlib.Path)
+    parser.add_argument("pack", type=pathlib.Path)
+    parser.add_argument("--only", nargs="+", choices=list(SOURCES), default=list(SOURCES))
+    parser.add_argument("--report", type=pathlib.Path)
+    a = parser.parse_args()
+    if a.artwork.resolve() == a.pack.resolve() or a.artwork.resolve() in a.pack.resolve().parents:
+        raise SystemExit("The pack must be outside of the artwork, which is only read")
+    make = Maker(Game(), a.artwork, a.pack)
+    if {"jackets", "typography"} & set(a.only):
+        songs(make, a.only)
+    if "navigators" in a.only:
+        navigators(make)
+    if "avatars" in a.only:
+        avatars(make)
+    if twins := make.unique():
+        raise SystemExit(f"{twins[0]} and {twins[1]} have the same mark")
+    print(f"{make.looked} different pictures of the game, each with a mark of its own")
+    make.write(a.only)
+    if a.report:
+        with open(a.report, "w", newline="", encoding="utf-8") as out:
+            csv.writer(out).writerows([("category", "what", "file of the game", "picture", "method", "left out because"), *make.report])
+    for category in a.only:
+        mine = [r for r in make.report if r[0] == category]
+        out = [r for r in mine if r[5]]
+        print(f"{category}: {len(mine) - len(out)} of {len(mine)} mapped, {len({k for k in make.files if k[0] == category})} pictures")
+        for why, count in collections.Counter(r[5] for r in out).items():
+            print(f"  {count} left out: {why}, such as {next(r[1] for r in out if r[5] == why)}")
+    return int(any(r[5] for r in make.report))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

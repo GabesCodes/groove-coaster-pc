@@ -196,7 +196,7 @@ void menuMovieNamed(const anim::Movie* movie,const char* name){
     n=n.substr(n.find_last_of('/')+1);
     names[movie]=n.substr(0,n.find('.'));
 }
-int menuMovieBegins(){hooks.clear();return wideNow()&&setting("wide.menus",1)?tapeLength():-1;}
+int menuMovieBegins(){hooks.clear();return (wideNow()||menusNow())&&setting("wide.menus",1)?tapeLength():-1;}
 void menuMovieDrawn(anim::Movie& movie,int first){
     if(first<0||flow::hasTask("CGameMainTask")||flow::hasTask("CDemoPlayTask"))return;
     Shown s;

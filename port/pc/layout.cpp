@@ -9,8 +9,6 @@
 #include "jacket.hpp"
 #include "ribbons.hpp"
 #include "wide.hpp"
-#include "../../decomp/src/flow.h"
-#include "../../decomp/src/soundtasks.h"
 #include <array>
 #include <cmath>
 #include <set>
@@ -233,6 +231,7 @@ Places Layout::mode(const std::string& path,const Area& area)const{
     return {shout(area)};                                              // "Let's groove"
 }
 Places Layout::clip(const std::string& movie,const std::string& path,const Area& area)const{
+    if(arcade())return {middle()};
     if(!framed){
         auto p=middle();
         if(path.starts_with("imc_foot"))p.hidden=true;
@@ -269,9 +268,7 @@ void Layout::playText(int index,int quad,const FlatCall& call,int line)const{
     playAt(index,at(q.left+(e.from+e.to)/2,(q.top+q.bottom)/2,panel,176+jacket+y[line],line==2?by*.95f:by),window,{quad*2,quad*2+2});
 }
 void Layout::playJacket(const FlatCall& call,int quad)const{
-    const auto* preview=kind==MUSIC?StageBgmTask():nullptr;
-    const int song=kind!=MUSIC?Options()->stageId:!preview?-1:preview->next!=-1?preview->next:preview->song;
-    drawJacket(jacketFor(call.picture,song),panel*unit,(176+jacket/2)*unit,jacket*unit,call.quads[size_t(quad)].alpha);
+    drawJacket(jacketFor(call.picture,jacket*unit),panel*unit,(176+jacket/2)*unit,jacket*unit,call.quads[size_t(quad)].alpha);
 }
 bool Layout::playMusic(int index,const FlatCall& call)const{
     if(!call.flat){                // stripes, and the globe of lines
@@ -327,6 +324,7 @@ bool Layout::playMode(int index,const FlatCall& call)const{
     return true;
 }
 void Layout::play(int index,const FlatCall& call)const{
+    if(arcade()){playAt(index,middle(),window);return;}
     if(call.flat&&!call.picture&&call.quads.size()==1&&call.right-call.left>700&&call.bottom-call.top>1200){ // a color over the whole screen
         playAt(index,{float(window.cx+8)/720,unit*1.01f,-4,-4},window);
         return;

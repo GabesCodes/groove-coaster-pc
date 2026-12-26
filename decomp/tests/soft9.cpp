@@ -1323,16 +1323,34 @@ template<class T,class I> HRESULT give(T* t,I** out){
 /** Base for textures, surfaces and buffers. */
 template<class I> class Resource:public Child<I> {
     DWORD priority=0;              ///< Kept for the program. Nothing else uses it.
+    std::vector<std::pair<GUID,std::vector<char>>> marks; ///< What SetPrivateData() keeps.
 public:
     using Child<I>::Child;
     /** Whether it has this interface. */
     bool is(REFIID id)const override{return id==__uuidof(IDirect3DResource9)||Child<I>::is(id);}
-    /** Not supported. */
-    HRESULT STDMETHODCALLTYPE SetPrivateData(REFGUID,const void*,DWORD,DWORD)override{return lacking("SetPrivateData");}
-    /** There never is any. */
-    HRESULT STDMETHODCALLTYPE GetPrivateData(REFGUID,void*,DWORD*)override{return D3DERR_NOTFOUND;}
-    /** There never is any. */
-    HRESULT STDMETHODCALLTYPE FreePrivateData(REFGUID)override{return D3DERR_NOTFOUND;}
+    /** Keeps bytes of the program. Objects in the place of bytes are not supported. */
+    HRESULT STDMETHODCALLTYPE SetPrivateData(REFGUID id,const void* data,DWORD size,DWORD flags)override{
+        if(flags||!data)return refuse("SetPrivateData");
+        FreePrivateData(id);
+        marks.push_back({id,{static_cast<const char*>(data),static_cast<const char*>(data)+size}});
+        return D3D_OK;
+    }
+    /** Gives them back. */
+    HRESULT STDMETHODCALLTYPE GetPrivateData(REFGUID id,void* data,DWORD* size)override{
+        for(auto& [key,bytes]:marks)if(IsEqualGUID(key,id)){
+            const DWORD room=*size;
+            *size=DWORD(bytes.size());
+            if(!data)return D3D_OK;
+            if(room<bytes.size())return D3DERR_MOREDATA;
+            memcpy(data,bytes.data(),bytes.size());
+            return D3D_OK;
+        }
+        return D3DERR_NOTFOUND;
+    }
+    /** Forgets them. */
+    HRESULT STDMETHODCALLTYPE FreePrivateData(REFGUID id)override{
+        return std::erase_if(marks,[&](auto& m){return IsEqualGUID(m.first,id);})?D3D_OK:D3DERR_NOTFOUND;
+    }
     /** Remembers the priority and gives the old one. */
     DWORD STDMETHODCALLTYPE SetPriority(DWORD p)override{return std::exchange(priority,p);}
     /** The priority. */

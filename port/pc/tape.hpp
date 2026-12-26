@@ -167,7 +167,7 @@ int tapeCalls();
 /** Tells about one of these. */
 FlatCall tapeCall(int index);
 /**
- * Draws one of them again at another place, on the target that is set.
+ * Draws one of them again at another place, on the target that is set. With the better pictures of `hd.hpp`, if there are any.
  * @param index   Its number.
  * @param to      Where.
  * @param window  Size of the target.

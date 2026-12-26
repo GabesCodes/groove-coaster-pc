@@ -1,0 +1,694 @@
+/**
+ * @file
+ * Finds, reads and keeps the HD pictures, see `hd.hpp`.
+ */
+#include "hd.hpp"
+#include "song.hpp"
+#include "store.hpp"
+#include "tape.hpp"
+#include "../../decomp/src/catalog.h"
+#include "../../decomp/src/selectgame.h"
+#include <atomic>
+#include <charconv>
+#include <condition_variable>
+#include <deque>
+#include <fstream>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <set>
+#include <thread>
+#include <unordered_map>
+#include <wrl/client.h>
+#undef timeGetTime
+#undef GetTickCount
+using Microsoft::WRL::ComPtr;
+
+namespace pc {
+namespace {
+namespace fs=std::filesystem;
+constexpr int kVersion=1;          ///< The version of the index that is understood.
+/** A category. */
+struct Kind {
+    const char* name;              ///< Its folder in the pack, and its name in `pc.ini` after `hd.`.
+    const char* originals;         ///< Folder of the game whose files it may replace. Nothing else is taken from its index.
+};
+constexpr Kind kKinds[HD_CATEGORIES]={{"jackets","data/stage/2d/"},{"typography","data/stage/2d/"},{"navigators","data/2d_boost/navigator/"},
+    {"avatars","data/2d_boost/avatar/"}};
+constexpr size_t kMega=1024*1024;
+constexpr int kTile=512,           ///< Width and height of a piece that is uploaded at once.
+    kTiles=8,                      ///< Pieces that wait for the graphics card, at most.
+    kTilesAFrame=4,                ///< Pieces that go up in a frame, 1 MB each.
+    kStale=2,                      ///< Frames after which a picture counts as no longer seen.
+    kRecent=600,                   ///< Frames for which pictures are kept from those that are only expected.
+    kBorder=16;                    ///< Pixels around a face that come with it, so that its edge cannot be seen.
+
+/** A line of an index: a picture and what it replaces. */
+struct Entry {
+    HdCategory category;           ///< Its category.
+    std::string source;            ///< The file of the game.
+    std::string mark;              ///< What hdMark() says about it.
+    HdRect place;                  ///< The rectangle in it.
+    std::string file;              ///< The picture, below the category's folder.
+    unsigned width=0,              ///< Its width.
+        height=0;                  ///< Its height.
+    bool nearest=false;            ///< Pixel art.
+    std::string name;              ///< A navigator's face, `e0m1`, or empty.
+};
+/** All indexes. Never changed once it is made, so every thread may read it. */
+struct Table {
+    fs::path folder;               ///< The folder of the pack.
+    std::vector<Entry> entries;    ///< The lines.
+    std::unordered_map<std::string,std::vector<int>> bySource; ///< Places in #entries for each file of the game.
+    std::unordered_map<std::string,std::string> byMark; ///< The files of the game by their marks.
+    std::set<std::pair<unsigned,unsigned>> sizes; ///< Width and height of them. No other texture has to be compared.
+    int count[HD_CATEGORIES]{};    ///< Pictures of each category.
+};
+/** A picture. */
+struct Image {
+    enum State {NONE,              ///< Not there.
+        READY,                     ///< There.
+        FAILED                     ///< It cannot be used. Not tried again until rescanHd().
+    } state=NONE;                  ///< How far it is.
+    int entry=0;                   ///< Its line, one of them if several have the same file.
+    ComPtr<IDirect3DTexture9> texture; ///< The texture. Empty before.
+    size_t bytes=0;                ///< What it takes.
+    int first=0,                   ///< How many of its largest levels were left out.
+        wanted=-1000,              ///< Frame in which it was last asked for.
+        urgency=0,                 ///< The least urgency of that frame.
+        refused=0;                 ///< How often the graphics card had no room for it.
+    float scale=0;                 ///< The largest scale of that frame.
+    HdRect part;                   ///< For a face: the part of the whole figure that the texture has. Else empty.
+};
+/** Something to read. */
+struct Job {
+    std::string key;               ///< The picture, see #images.
+    int entry=0,                   ///< Its line.
+        body=-1,                   ///< For a face: the line of the figure.
+        first=0,                   ///< Levels to leave out.
+        urgency=0;                 ///< Its urgency.
+    HdRect part;                   ///< For a face: what to read of the figure.
+    std::shared_ptr<const Table> table; ///< The lines.
+};
+/** Something that was read. */
+struct Result {
+    Job job;                       ///< What was asked for.
+    std::vector<HdPixels> levels;  ///< The pixels. Empty when it failed.
+    std::string why;               ///< Why it failed.
+    double took=0;                 ///< Milliseconds that it took.
+};
+/** What the cache has done. */
+struct Counts {
+    long long hits=0,              ///< Better pictures drawn.
+        misses=0;                  ///< The game's own drawn, because the better one was not there yet.
+    int read=0,                    ///< Pictures read.
+        failed=0,                  ///< Of them those that cannot be used.
+        dropped=0,                 ///< Read in vain, because nobody needed them any longer.
+        evicted=0,                 ///< Textures freed for others.
+        made=0,                    ///< Textures made.
+        disturbed=0;               ///< Pictures that were still read while a song was played already.
+    size_t most=0,                 ///< Most bytes of textures at a time.
+        flight=0;                  ///< Most bytes in memory on their way to the graphics card.
+    double reading=0,              ///< Milliseconds of reading in all.
+        slowest=0,                 ///< The slowest picture.
+        upload=0,                  ///< Longest that hdFrame() took, in milliseconds.
+        index=0;                   ///< Milliseconds for the indexes.
+} counts;
+
+std::shared_ptr<const Table> table;///< The indexes. Empty before the first look.
+std::unordered_map<std::string,Image> images; ///< The pictures by category and file.
+size_t used=0;                     ///< Bytes of all textures.
+int frame=0;                       ///< Counts hdFrame().
+bool told=false,                   ///< Failures of the graphics card were noted.
+    resting=true;                  ///< See hdRest().
+int notes=0;                       ///< Failures that were noted.
+double compared=0;                 ///< Milliseconds in this frame for comparing textures.
+int packs=0;                       ///< Counts how often the indexes were read.
+float jacketScale=0;               ///< Scale of the last jacket that was drawn.
+
+std::mutex lock;                   ///< Protects the next four, and #ending.
+std::condition_variable wake;      ///< Wakes the thread.
+std::vector<Job> queue;            ///< What to read, the most urgent last.
+std::deque<Result> done;           ///< What was read.
+std::string reading;               ///< What is being read.
+bool ending=false;                 ///< The thread has to end.
+std::atomic<bool> playing=false;   ///< A song is played. For #Counts::disturbed.
+std::thread reader;                ///< Runs readLoop().
+
+/** What is being uploaded. */
+struct Coming {
+    Result from;                   ///< The pixels.
+    ComPtr<IDirect3DTexture9> texture; ///< Where they go.
+    size_t bytes=0;                ///< What it takes.
+    size_t level=0;                ///< The level that is next.
+    int x=0,                       ///< The piece that is next in it.
+        y=0;                       ///< See #x.
+};
+std::unique_ptr<Coming> coming;    ///< One at a time.
+ComPtr<IDirect3DSurface9> tiles[kTiles]; ///< Pieces on their way. The oldest is used next.
+int tile=0;                        ///< That one.
+
+/** Milliseconds since a moment. */
+double since(const LARGE_INTEGER& from){
+    LARGE_INTEGER now,rate;
+    QueryPerformanceCounter(&now);QueryPerformanceFrequency(&rate);
+    return double(now.QuadPart-from.QuadPart)*1000/double(rate.QuadPart);
+}
+/** The moment. */
+LARGE_INTEGER moment(){LARGE_INTEGER t;QueryPerformanceCounter(&t);return t;}
+
+// ---- the index
+/** The folder with the pack. */
+fs::path folder(){
+    const auto other=settingText("hd.folder","");                      // for tests, and to share one among several builds
+    if(!other.empty()){
+        std::wstring wide(size_t(MultiByteToWideChar(CP_UTF8,0,other.data(),int(other.size()),nullptr,0)),0);
+        MultiByteToWideChar(CP_UTF8,0,other.data(),int(other.size()),wide.data(),int(wide.size()));
+        return wide;
+    }
+    wchar_t path[MAX_PATH]{};
+    GetModuleFileNameW(nullptr,path,MAX_PATH);
+    return fs::path(path).parent_path()/L"HD";
+}
+/** A path from an index that stays inside its folder. */
+bool harmless(std::string_view path){
+    if(path.empty()||path.size()>200||path[0]=='/'||!path.ends_with(".png"))return false;
+    for(const char c:path)if(static_cast<unsigned char>(c)<32||strchr("\\:*?\"<>|",c))return false;
+    for(size_t at=0;at<=path.size();){
+        const size_t to=std::min(path.find('/',at),path.size());
+        const auto part=path.substr(at,to-at);
+        if(part.empty()||part=="."||part==".."||part.back()==' '||(part.back()=='.'))return false;
+        at=to+1;
+    }
+    return true;
+}
+/** The name of a file of the game as it is compared. */
+std::string plain(std::string name){
+    for(char& c:name){if(c=='\\')c='/';if(c>='A'&&c<='Z')c+=32;}
+    return name;
+}
+/**
+ * Reads the index of a category. Throws when it is none, or a line of it makes no sense: then the whole category is not used.
+ * @param at        The category.
+ * @param[out] out  Gets the lines.
+ */
+void readIndex(HdCategory at,Table& out){
+    const auto file=out.folder/kKinds[at].name/L"index.tsv";
+    std::ifstream in(file,std::ios::binary);
+    if(!in)return;                                                     // the category is not there
+    std::error_code e;
+    if(fs::file_size(file,e)>16*kMega)throw std::runtime_error("the index is too large");
+    std::string line;
+    std::vector<Entry> lines;
+    std::set<std::pair<unsigned,unsigned>> sizes;
+    for(int number=1;std::getline(in,line);++number){
+        if(line.ends_with('\r'))line.pop_back();
+        std::vector<std::string> f(1);
+        for(const char c:line){if(c=='\t')f.emplace_back();else f.back()+=c;}
+        const auto bad=[&](const char* why){throw std::runtime_error("line "+std::to_string(number)+" of the index: "+why);};
+        const auto count=[&](const std::string& s,int least,int most,int base=10){
+            unsigned long v=0;
+            const auto [end,error]=std::from_chars(s.data(),s.data()+s.size(),v,base);
+            if(error!=std::errc()||end!=s.data()+s.size()||(base==10&&(v<unsigned(least)||v>unsigned(most))))bad("a number makes no sense");
+            return v;
+        };
+        if(number==1){
+            if(f.size()!=3||f[0]!="gc-hd")bad("it is no index of a pack");
+            if(count(f[1],0,1000000)!=kVersion)throw std::runtime_error("the pack has version "+f[1]+", this game knows "+std::to_string(kVersion));
+            if(f[2]!=kKinds[at].name)bad("it belongs to another category");
+            continue;
+        }
+        if(line.empty())continue;
+        if(f.size()!=11)bad("it has not 11 fields");
+        Entry n{at,plain(f[0])};
+        if(!n.source.starts_with(kKinds[at].originals)||n.source.find("..")!=n.source.npos)bad("this category has nothing to do with that file");
+        n.mark=f[1];
+        const size_t by=n.mark.find('x'),end=n.mark.find('-');
+        if(by==n.mark.npos||end==n.mark.npos||by>end||n.mark.size()!=end+9)bad("the mark makes no sense");
+        const auto across=unsigned(count(n.mark.substr(0,by),1,4096)),down=unsigned(count(n.mark.substr(by+1,end-by-1),1,4096));
+        n.place={int(count(f[2],0,4096)),int(count(f[3],0,4096)),int(count(f[4],1,4096)),int(count(f[5],1,4096))};
+        n.file=f[6];
+        if(n.place.x+n.place.width>int(across)||n.place.y+n.place.height>int(down))bad("the rectangle lies outside of the file");
+        sizes.insert({across,down});
+        if(!harmless(n.file))bad("the path of the picture is not allowed");
+        n.width=unsigned(count(f[7],1,int(kHdLargest)));n.height=unsigned(count(f[8],1,int(kHdLargest)));
+        if(f[9]!="smooth"&&f[9]!="nearest")bad("neither smooth nor nearest");
+        n.nearest=f[9]=="nearest";
+        n.name=f[10];
+        lines.push_back(std::move(n));
+        if(lines.size()>100000)throw std::runtime_error("the index has too many lines");
+    }
+    for(auto& n:lines)if(const auto at_=out.byMark.find(n.mark);at_!=out.byMark.end()&&at_->second!=n.source)throw std::runtime_error("two files of the game have the same mark");
+    for(auto& n:lines){
+        out.byMark[n.mark]=n.source;
+        out.bySource[n.source].push_back(int(out.entries.size()));
+        out.entries.push_back(std::move(n));
+    }
+    out.sizes.merge(sizes);
+    out.count[at]=int(lines.size());
+}
+/** The indexes, read when they are first needed. */
+std::shared_ptr<const Table> tables(){
+    if(table)return table;
+    const auto begun=moment();
+    auto t=std::make_shared<Table>();
+    t->folder=folder();
+    for(int i=0;i<HD_CATEGORIES;++i)try{readIndex(HdCategory(i),*t);}
+        catch(const std::exception& e){flow::note("HD %s cannot be used: %s",kKinds[i].name,e.what());}
+    counts.index=since(begun);
+    if(!t->entries.empty())flow::note("HD pictures: %d jackets, %d letterings, %d of navigators, %d of avatars, read in %.0f ms",
+                                      t->count[0],t->count[1],t->count[2],t->count[3],counts.index);
+    ++packs;
+    return table=std::move(t);
+}
+/** Whether a category is switched on, there or not. */
+bool chosen(HdCategory c){return hdMode()==HD_ENHANCED||(hdMode()==HD_CUSTOM&&hdChosen(c));}
+
+// ---- reading
+/** The key of a line's picture. */
+std::string keyOf(const Entry& e){return std::string(kKinds[e.category].name)+"/"+e.file;}
+/** Path of a line's picture. */
+fs::path fileOf(const Table& t,const Entry& e){return t.folder/kKinds[e.category].name/fs::path(std::u8string(e.file.begin(),e.file.end()));}
+/** Reads what a job asks for. Throws when that is impossible. `last` keeps the piece of the figure around the last face. */
+std::vector<HdPixels> readJob(HdReader& from,const Job& job,std::pair<std::string,HdPixels>& last){
+    const auto& e=job.table->entries[size_t(job.entry)];
+    auto picture=from.read(fileOf(*job.table,e),e.width,e.height);
+    if(job.body<0)return levelsOf(std::move(picture),job.first,!e.nearest);
+    // A face: it takes the place of a rectangle of the figure, with its alpha, and brings some of the figure around it.
+    const auto& body=job.table->entries[size_t(job.body)];
+    if(last.first!=body.file){last={};last.second=from.read(fileOf(*job.table,body),body.width,body.height,job.part);last.first=body.file;}
+    auto out=last.second;
+    const int by=int(body.width)/body.place.width,left=e.place.x*by-job.part.x,top=e.place.y*by-job.part.y;
+    if(left<0||top<0||left+int(e.width)>int(out.width)||top+int(e.height)>int(out.height))throw std::runtime_error("the face lies outside of the figure");
+    for(unsigned y=0;y<e.height;++y)std::copy_n(&picture.dots[size_t(y)*e.width],e.width,&out.dots[(size_t(top)+y)*out.width+size_t(left)]);
+    return levelsOf(std::move(out),job.first,!e.nearest);
+}
+/** The thread: reads the most urgent picture, and waits while two are not fetched yet. */
+void readLoop(){
+    SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_BELOW_NORMAL);
+    HdReader from;
+    std::pair<std::string,HdPixels> last;
+    std::unique_lock l(lock);
+    for(;;){
+        wake.wait(l,[]{return ending||(!queue.empty()&&done.size()<2);});
+        if(ending)return;
+        Result r;
+        r.job=std::move(queue.back());
+        queue.pop_back();
+        reading=r.job.key;
+        l.unlock();
+        const auto begun=moment();
+        try{
+            r.levels=readJob(from,r.job,last);
+        }catch(const std::exception& e){r.levels.clear();r.why=e.what();}
+        r.took=since(begun);
+        l.lock();
+        reading.clear();
+        if(playing)++counts.disturbed;
+        done.push_back(std::move(r));
+    }
+}
+
+// ---- textures
+/** What the player allows, in bytes. Automatic: less if the program itself has little room left. */
+size_t budget(){
+    if(const int m=hdBudget())return size_t(m)*kMega;
+    MEMORYSTATUSEX m{sizeof m};
+    static const size_t automatic=GlobalMemoryStatusEx(&m)&&m.ullAvailVirtual<900*kMega?128*kMega:192*kMega;
+    return automatic;
+}
+/** Frees a texture. */
+void release(Image& i){
+    if(i.texture){used-=i.bytes;i.texture.Reset();}
+    i.bytes=0;
+    if(i.state==Image::READY)i.state=Image::NONE;
+}
+/**
+ * Frees textures until there is room, the ones first that were not needed for the longest time. What is seen stays.
+ * @param bytes    Room that is needed.
+ * @param urgency  Of the picture that needs it. One that is only expected leaves a quarter free and does not drive out what
+ *                 was seen a short time ago.
+ * @return Whether there is enough room now.
+ */
+bool makeRoom(size_t bytes,int urgency){
+    const size_t all=urgency?budget()/4*3:budget();
+    while(used+bytes>all){
+        Image* oldest=nullptr;
+        for(auto& [key,i]:images)
+            if(i.texture&&i.state==Image::READY&&frame-i.wanted>(urgency?kRecent:kStale)&&(!oldest||i.wanted<oldest->wanted))oldest=&i;
+        if(!oldest)return false;
+        release(*oldest);
+        ++counts.evicted;
+    }
+    return true;
+}
+/** Begins the upload of a picture that was read. */
+void begin(Result r){
+    if(r.job.table!=table)return;                                      // the pack was changed meanwhile
+    auto& i=images[r.job.key];
+    ++counts.read;counts.reading+=r.took;counts.slowest=std::max(counts.slowest,r.took);
+    if(r.levels.empty()){
+        release(i);
+        i.state=Image::FAILED;++counts.failed;
+        if(++notes<=20)flow::note("HD picture %s is not used: %s",r.job.key.c_str(),r.why.c_str());
+        return;
+    }
+    if(frame-i.wanted>kStale){++counts.dropped;return;}                // the player has gone on
+    size_t bytes=0;
+    for(auto& level:r.levels)bytes+=level.bytes();
+    counts.flight=std::max(counts.flight,bytes);
+    if(!makeRoom(bytes,i.urgency)){++counts.dropped;return;}
+    auto c=std::make_unique<Coming>();
+    const auto& top=r.levels[0];
+    const HRESULT made=realDevice()->CreateTexture(top.width,top.height,UINT(r.levels.size()),0,D3DFMT_A8R8G8B8,D3DPOOL_DEFAULT,&c->texture,nullptr);
+    if(FAILED(made)){
+        if(!std::exchange(told,true))flow::note("The graphics card has no room for an HD picture: %08x",unsigned(made));
+        makeRoom(budget()/2,0);
+        if(++i.refused>3&&i.state==Image::NONE)i.state=Image::FAILED;
+        return;
+    }
+    c->bytes=bytes;
+    used+=bytes;counts.most=std::max(counts.most,used);
+    c->from=std::move(r);
+    coming=std::move(c);
+}
+/** Uploads the next pieces. Returns false when one could not be. */
+bool upload(int& left){
+    auto* d=realDevice();
+    auto& c=*coming;
+    while(left>0&&c.level<c.from.levels.size()){
+        const auto& p=c.from.levels[c.level];
+        const int w=std::min(kTile,int(p.width)-c.x),h=std::min(kTile,int(p.height)-c.y);
+        auto& piece=tiles[tile];
+        if(!piece&&FAILED(d->CreateOffscreenPlainSurface(kTile,kTile,D3DFMT_A8R8G8B8,D3DPOOL_SYSTEMMEM,&piece,nullptr)))return false;
+        D3DLOCKED_RECT room{};
+        const RECT part{0,0,w,h};
+        const POINT to{c.x,c.y};
+        ComPtr<IDirect3DSurface9> level;
+        if(FAILED(piece->LockRect(&room,&part,0)))return false;
+        for(int y=0;y<h;++y)memcpy(static_cast<char*>(room.pBits)+y*room.Pitch,&p.dots[size_t(c.y+y)*p.width+size_t(c.x)],size_t(w)*4);
+        piece->UnlockRect();
+        if(FAILED(c.texture->GetSurfaceLevel(UINT(c.level),&level))||FAILED(d->UpdateSurface(piece.Get(),&part,level.Get(),&to)))return false;
+        tile=(tile+1)%kTiles;
+        if((c.x+=w)>=int(p.width)){c.x=0;c.y+=h;}
+        if(c.y>=int(p.height)){c.y=0;++c.level;}
+        if(w*h>kTile*kTile/8)--left;
+    }
+    return true;
+}
+/**
+ * Asks for a picture in this frame.
+ * @param entry    Its line.
+ * @param scale    Pixels of the window for one of the original.
+ * @param urgency  See findHd().
+ * @param body     For a face: the line of the figure.
+ * @return The picture if it is there.
+ */
+Image* want(const Table& t,int entry,float scale,int urgency,int body=-1){
+    const auto& e=t.entries[size_t(entry)];
+    auto& i=images[keyOf(e)];
+    if(i.wanted!=frame){i.scale=0;i.urgency=urgency;}
+    i.entry=entry;i.wanted=frame;
+    i.scale=std::max(i.scale,scale);i.urgency=std::min(i.urgency,urgency);
+    if(body>=0){                   // with a border, and so that the smaller levels have the same pixels as those of the figure
+        const auto& b=t.entries[size_t(body)];
+        const int by=int(b.width)/b.place.width,x0=std::max(0,(e.place.x*by-2*kBorder)/kBorder*kBorder),y0=std::max(0,(e.place.y*by-2*kBorder)/kBorder*kBorder);
+        i.part={x0,y0,std::min(int(b.width),(e.place.x*by+int(e.width)+3*kBorder-1)/kBorder*kBorder)-x0,
+                std::min(int(b.height),(e.place.y*by+int(e.height)+3*kBorder-1)/kBorder*kBorder)-y0};
+    }
+    return i.state==Image::READY?&i:nullptr;
+}
+/** How many of the largest levels are not needed at a scale. */
+int spare(const Entry& e,float scale){
+    if(e.nearest||scale<=0)return 0;
+    int first=0;
+    for(float by=float(e.width)/float(e.place.width);by/2>=scale*.98f&&first<3;by/=2)++first;
+    return first;
+}
+}
+
+/** For tests: `hd.faces` shows one navigator after the other with every face, `hd.faces` frames each. */
+static void showFaces(){
+    const int each=setting("hd.faces",0);
+    auto* t=each?Talker():nullptr;
+    if(!t||!t->IsShown())return;
+    static int count=0;
+    const int at=count++;
+    const int id=setting("hd.navigator",0)+at/each,face=at%each/6;     // six frames for each face: normal, eyes closed, mouth open
+    if(!Avatars()->Navigator(id))return;
+    if(at%each==0)t->Load(id);
+    t->Choose(id,true);
+    t->talking=face/6;
+    t->SetFace(face%6);
+    t->blinking=at%6/2==1;t->blinkWait=60;
+    t->mouthClosed=at%6/2!=2;t->mouthWait=60;
+}
+
+HdMode hdMode(){return HdMode(std::clamp(setting("hd.mode",0),0,2));}
+void setHdMode(HdMode mode){if(mode==hdMode())return;set("hd.mode",mode);if(!hdOn())dropHd();}
+bool hdChosen(HdCategory c){return setting((std::string("hd.")+kKinds[c].name).c_str(),0)!=0;}
+void chooseHd(HdCategory c,bool on){set((std::string("hd.")+kKinds[c].name).c_str(),on);if(!hdOn())dropHd();}
+int hdInstalled(HdCategory c){return tables()->count[c];}
+bool hdUses(HdCategory c){return chosen(c)&&hdInstalled(c)>0;}
+bool hdOn(){
+    if(hdMode()==HD_ORIGINAL)return false;
+    for(int i=0;i<HD_CATEGORIES;++i)if(hdUses(HdCategory(i)))return true;
+    return false;
+}
+int hdBudget(){const int m=setting("hd.cache",0);return m>=16&&m<=512?m:0;}
+void setHdBudget(int megabytes){set("hd.cache",megabytes);makeRoom(0,0);}
+void rescanHd(){
+    dropHd();
+    images.clear();
+    notes=0;told=false;
+    table.reset();
+}
+
+/** What is kept with a texture of the game. It goes with the texture, so no other one can be taken for it. */
+struct Known {
+    int pack=0,                    ///< #packs at that time.
+        number=0;                  ///< Place in #names. 0 for none.
+};
+static const GUID kKnown={0x9b1f7a52,0x5b0e,0x4b7c,{0x9d,0x33,0x47,0x43,0x48,0x44,0x30,0x31}}; ///< Tells it from what others keep.
+static std::vector<std::string> names(1); ///< Files of the game by number. The first one is none.
+std::string hdMark(const void* dots,int pitch,unsigned width,unsigned height){
+    std::uint32_t sum=0;
+    for(unsigned y=1;y<height;y+=4)sum=crc32({static_cast<const char*>(dots)+ptrdiff_t(pitch)*y,size_t(width)*4},sum);
+    char text[40];
+    sprintf_s(text,"%ux%u-%08x",width,height,sum);
+    return text;
+}
+const std::string& hdSourceOf(IDirect3DBaseTexture9* texture){
+    const auto& none=names[0];
+    if(!texture)return none;
+    const auto t=tables();
+    Known known;
+    DWORD size=sizeof known;
+    if(SUCCEEDED(texture->GetPrivateData(kKnown,&known,&size))&&known.pack==packs)return names[size_t(known.number)];
+    ComPtr<IDirect3DTexture9> flat;
+    D3DSURFACE_DESC d{};
+    if(texture->GetType()!=D3DRTYPE_TEXTURE||FAILED(texture->QueryInterface(IID_PPV_ARGS(&flat)))||FAILED(flat->GetLevelDesc(0,&d)))return none;
+    known={packs,0};
+    if((d.Format==D3DFMT_A8R8G8B8||d.Format==D3DFMT_X8R8G8B8)&&t->sizes.contains({d.Width,d.Height})){
+        if(compared>1.5)return none;                                   // enough for this frame
+        const auto begun=moment();
+        D3DLOCKED_RECT r{};
+        if(FAILED(flat->LockRect(0,&r,nullptr,D3DLOCK_READONLY)))return none;
+        const auto mark=hdMark(r.pBits,r.Pitch,d.Width,d.Height);
+        flat->UnlockRect(0);
+        compared+=since(begun);
+        const auto at=t->byMark.find(mark);
+        if(setting("hd.tell",0))flow::note("HD: a picture of the game %s %s",mark.c_str(),at==t->byMark.end()?"":at->second.c_str()); // for tests
+        if(at!=t->byMark.end()){
+            static std::unordered_map<std::string,int> numbers;
+            const auto [number,fresh]=numbers.try_emplace(at->second,int(names.size()));
+            if(fresh)names.push_back(at->second);
+            known.number=number->second;
+        }
+    }
+    texture->SetPrivateData(kKnown,&known,sizeof known,0);
+    return names[size_t(known.number)];
+}
+
+void hdFrame(){
+    if(!hdOn())return;
+    const auto begun=moment();
+    ++frame;
+    compared=0;
+    resting=false;
+    playing=false;
+    if(const int each=setting("hd.drop",0);each&&frame%each==0)dropHd(); // for tests: the device was reset
+    showFaces();
+    if(!reader.joinable()&&!ending)reader=std::thread(readLoop);
+    int left=kTilesAFrame;
+    while(left>0){
+        if(!coming){
+            Result r;
+            {
+                std::lock_guard l(lock);
+                if(done.empty())break;
+                r=std::move(done.front());
+                done.pop_front();
+            }
+            wake.notify_one();
+            begin(std::move(r));
+            if(!coming)continue;
+        }
+        const bool good=upload(left);
+        auto& i=images[coming->from.job.key];
+        if(!good){used-=coming->bytes;if(++i.refused>3&&i.state==Image::NONE)i.state=Image::FAILED;coming.reset();break;}
+        if(coming->level<coming->from.levels.size())break;
+        release(i);                // a smaller one, which was seen until now
+        i.texture=coming->texture;i.bytes=coming->bytes;i.first=coming->from.job.first;
+        i.state=Image::READY;i.refused=0;
+        ++counts.made;
+        coming.reset();
+    }
+    // What the last picture needed and did not find. Whatever else was in the queue is no longer needed.
+    std::vector<Job> next;
+    const auto t=tables();
+    for(auto& [key,i]:images){
+        if(i.wanted!=frame-1||i.state==Image::FAILED||(coming&&coming->from.job.key==key))continue;
+        const auto& e=t->entries[size_t(i.entry)];
+        int body=-1;
+        if(!e.name.empty())for(const int n:t->bySource.at(e.source))if(t->entries[size_t(n)].name.empty())body=n;
+        const int first=spare(body>=0?t->entries[size_t(body)]:e,i.scale);
+        if(i.state==Image::READY&&i.first<=first)continue;             // else it is too small for what it is needed now
+        next.push_back({key,i.entry,body,first,i.urgency+(i.state==Image::READY?5:0),i.part,t});
+    }
+    std::sort(next.begin(),next.end(),[](const Job& a,const Job& b){return a.urgency!=b.urgency?a.urgency>b.urgency:a.key>b.key;});
+    {
+        std::lock_guard l(lock);
+        std::erase_if(next,[](const Job& j){return j.key==reading||std::any_of(done.begin(),done.end(),[&](auto& r){return r.job.key==j.key;});});
+        queue=std::move(next);
+        if(queue.empty()&&reading.empty()&&!coming&&frame%300==0)for(auto& p:tiles)p.Reset();
+    }
+    wake.notify_one();
+    counts.upload=std::max(counts.upload,since(begun));
+}
+void hdRest(){
+    if(!resting){
+        resting=true;
+        std::lock_guard l(lock);
+        queue.clear();done.clear();
+        return;
+    }
+    if(playing||!songRuns())return;
+    std::lock_guard l(lock);       // the first note may come any moment
+    playing=true;
+    queue.clear();done.clear();
+}
+bool findHd(const std::string& source,const HdRect& part,float scale,HdPart& out,int urgency){
+    if(source.empty())return false;
+    const auto t=tables();
+    const auto lines=t->bySource.find(source);
+    if(lines==t->bySource.end())return false;
+    for(const int n:lines->second){
+        const auto& e=t->entries[size_t(n)];
+        const auto& p=e.place;
+        if(!e.name.empty()||!chosen(e.category)||part.x<p.x-1||part.y<p.y-1||part.x+part.width>p.x+p.width+1||part.y+part.height>p.y+p.height+1)continue;
+        const auto* i=want(*t,n,scale,urgency);
+        if(!urgency)++(i?counts.hits:counts.misses);
+        if(!urgency&&e.category==HD_JACKETS)jacketScale=scale;
+        if(!i)return false;
+        out={i->texture.Get(),p,e.nearest};
+        return true;
+    }
+    return false;
+}
+void expectHd(const std::string& source,float scale,float distance){
+    if(distance>4.5f)return;
+    const auto t=tables();
+    const auto lines=t->bySource.find(source);
+    if(lines==t->bySource.end())return;
+    static std::vector<std::pair<int,float>> soon;                     // want() may change the lists
+    soon.clear();
+    for(const int n:lines->second){
+        const auto& e=t->entries[size_t(n)];
+        const bool there=e.category==HD_JACKETS;
+        if(chosen(e.category)&&(there||(e.category==HD_TYPOGRAPHY&&e.place.width!=314)))soon.push_back({n,there?std::max(scale,jacketScale):scale});
+    }
+    for(auto [n,by]:soon)want(*t,n,by,10+int(distance));
+}
+bool findHdFigure(const std::string& source,int eyes,int mouth,float scale,HdFigure& out){
+    const auto t=tables();
+    const auto lines=t->bySource.find(source);
+    if(lines==t->bySource.end()||!chosen(HD_NAVIGATORS))return false;
+    int body=-1,face=-1;
+    const std::string name="e"+std::to_string(eyes)+"m"+std::to_string(mouth);
+    bool all=true;
+    for(const int n:lines->second)if(t->entries[size_t(n)].name.empty())body=n;
+    if(body<0)return false;
+    const auto& b=t->entries[size_t(body)];
+    const auto* figure=want(*t,body,scale,0);
+    if(eyes>=0)for(const int n:lines->second)if(n!=body){
+        const bool now=t->entries[size_t(n)].name==name;
+        if(now)face=n;
+        all=want(*t,n,scale,now?0:1,body)!=nullptr&&all;
+    }
+    ++(figure&&all?counts.hits:counts.misses);
+    if(setting("hd.tell",0)){      // for tests
+        static std::string last;
+        const auto text=source+" "+name+(figure&&all?face>=0?", its own face":", the normal face":", not there yet");
+        if(text!=last)flow::note("HD navigator: %s",(last=text).c_str());
+    }
+    if(!figure||!all)return false;
+    out.body={figure->texture.Get(),b.place,b.nearest};
+    out.face={};
+    if(face>=0){
+        const auto& e=t->entries[size_t(face)];
+        const auto& i=images[keyOf(e)];
+        const int by=int(b.width)/b.place.width;
+        out.face={i.texture.Get(),{i.part.x/by,i.part.y/by,i.part.width/by,i.part.height/by},e.nearest};
+        // Half of the border is drawn, the other half is there for the pixels at its edge.
+        const int more=kBorder/by;
+        const auto& whole=out.face.place;
+        const int x0=std::max(whole.x,e.place.x-more),y0=std::max(whole.y,e.place.y-more);
+        out.cut={x0,y0,std::min(whole.x+whole.width,e.place.x+e.place.width+more)-x0,std::min(whole.y+whole.height,e.place.y+e.place.height+more)-y0};
+    }
+    return true;
+}
+void setHdSampling(bool nearest){
+    auto* d=realDevice();
+    const DWORD how=nearest?D3DTEXF_POINT:D3DTEXF_LINEAR;
+    d->SetSamplerState(0,D3DSAMP_MAGFILTER,how);d->SetSamplerState(0,D3DSAMP_MINFILTER,how);
+    d->SetSamplerState(0,D3DSAMP_MIPFILTER,nearest?D3DTEXF_NONE:D3DTEXF_LINEAR);
+    for(const auto s:{D3DSAMP_ADDRESSU,D3DSAMP_ADDRESSV})d->SetSamplerState(0,s,D3DTADDRESS_CLAMP);
+    const float sharper=-.5f;      // a texture is at most twice as large as it is seen, so half a level less blur is still calm
+    DWORD bias;
+    memcpy(&bias,&sharper,4);
+    d->SetSamplerState(0,D3DSAMP_MIPMAPLODBIAS,nearest?0:bias);
+}
+fs::path hdFile(const std::string& source,const HdRect& part,unsigned& width,unsigned& height,std::string& mark){
+    if(!hdOn())return {};
+    const auto t=tables();
+    const auto lines=t->bySource.find(plain(source));
+    if(lines!=t->bySource.end())for(const int n:lines->second){
+        const auto& e=t->entries[size_t(n)];
+        if(e.place==part&&e.name.empty()&&chosen(e.category)){width=e.width;height=e.height;mark=e.mark;return fileOf(*t,e);}
+    }
+    return {};
+}
+void dropHd(){
+    if(coming)used-=coming->bytes;
+    coming.reset();
+    for(auto& [key,i]:images)release(i);
+    for(auto& p:tiles)p.Reset();
+    std::lock_guard l(lock);
+    queue.clear();
+}
+void closeHd(){
+    hdTotals();
+    {std::lock_guard l(lock);ending=true;queue.clear();done.clear();}
+    wake.notify_all();
+    if(reader.joinable())reader.join();
+    dropHd();
+}
+void hdTotals(){
+    if(!counts.hits&&!counts.misses)return;
+    flow::note("HD pictures: drawn %lld times, the game's own %lld times meanwhile; %d read in %.1f ms each, %.0f at most, %d failed, %d in vain; %d textures, "
+               "%d freed for others, %d read in a song; %.1f MB of %.0f, %.1f at most, %.1f on their way at most; %.1f ms in a frame at most",
+               counts.hits,counts.misses,counts.read,counts.read?counts.reading/counts.read:0.,counts.slowest,counts.failed,counts.dropped,counts.made,
+               counts.evicted,counts.disturbed,double(used)/kMega,double(budget())/kMega,double(counts.most)/kMega,double(counts.flight)/kMega,counts.upload);
+}
+}

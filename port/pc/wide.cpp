@@ -5,6 +5,7 @@
 #include "wide.hpp"
 #include "display.hpp"
 #include "flip.hpp"
+#include "hd.hpp"
 #include "menus.hpp"
 #include "pages.hpp"
 #include "quick.hpp"
@@ -28,6 +29,7 @@ ComPtr<IDirect3DSurface9> beside,  ///< What is around the game's picture. Smoot
     whole;                         ///< The picture for the window.
 ComPtr<IDirect3DTexture9> navigator; ///< Seine, for drawPage(). Empty until she is needed.
 SIZE made{};                       ///< Size of all three.
+bool composed=false;               ///< See wideShown().
 bool broken=false,                 ///< Something has failed. The game's picture alone is shown from now on.
     painted=false;                 ///< #beside has a picture for this size.
 int menuShown=-1;                  ///< The frame whose menus #beside has, see menuFrame(). -1 for none.
@@ -105,17 +107,20 @@ void drawPage(const SceneRoom& room){
             navigator->UnlockRect(0);
         }
     }
-    if(theme::figureWanted()&&navigator){
-        // As large as there is room for, and like in the game's menus not larger than twice.
+    HdFigure better;
+    const float across=std::min(512*1.95f,(wide-to)*1.12f)*unit;       // as large as there is room for, and like in the game's menus not larger than twice
+    const bool fine=theme::figureWanted()&&hdUses(HD_NAVIGATORS)&&findHdFigure("data/2d_boost/navigator/034_seine/base.dds",-1,0,across/512,better);
+    if(theme::figureWanted()&&(navigator||fine)){
         struct Corner {float x,y,z,w,u,v;};
-        const float across=std::min(512*1.95f,(wide-to)*1.12f)*unit,right=float(room.size.cx)-.5f,low=float(room.size.cy)-.5f;
+        const float right=float(room.size.cx)-.5f,low=float(room.size.cy)-.5f;
         const Corner corners[4]={{right-across,low-across,0,1,0,0},{right,low-across,0,1,1,0},{right-across,low,0,1,0,1},{right,low,0,1,1,1}};
-        d->SetTexture(0,navigator.Get());
+        d->SetTexture(0,fine?better.body.texture:navigator.Get());
         for(const auto s:{D3DTSS_COLOROP,D3DTSS_ALPHAOP})d->SetTextureStageState(0,s,D3DTOP_SELECTARG1);
         for(const auto s:{D3DTSS_COLORARG1,D3DTSS_ALPHAARG1})d->SetTextureStageState(0,s,D3DTA_TEXTURE);
         for(const auto s:{D3DSAMP_MINFILTER,D3DSAMP_MAGFILTER})d->SetSamplerState(0,s,D3DTEXF_LINEAR);
         for(const auto s:{D3DSAMP_ADDRESSU,D3DSAMP_ADDRESSV})d->SetSamplerState(0,s,D3DTADDRESS_CLAMP);
-        d->SetRenderState(D3DRS_SRCBLEND,D3DBLEND_ONE);
+        d->SetRenderState(D3DRS_SRCBLEND,fine?D3DBLEND_SRCALPHA:D3DBLEND_ONE);
+        if(fine)setHdSampling(better.body.nearest);
         d->SetFVF(D3DFVF_XYZRHW|D3DFVF_TEX1);
         d->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP,2,corners,sizeof(Corner));
         d->SetTexture(0,nullptr);
@@ -193,9 +198,22 @@ bool wideNow(){
     const SIZE size=wideWindow();
     return size.cy>=200&&widePlace(size).left>=kLeast;
 }
+bool menusNow(){
+    if(broken||flow::noPicture||!hdOn()||wideNow()||flow::hasTask("CGameMainTask")||flow::hasTask("CDemoPlayTask"))return false;
+    const RECT place=widePlace(wideWindow());
+    return place.bottom-place.top>=200;
+}
+bool wideShown(){return composed;}
 IDirect3DSurface9* composeWide(IDirect3DSurface9* game,const RECT& from,float part){
-    const SIZE size=wideWindow();
-    if(!wideNow()||!make(size))return nullptr;
+    composed=false;
+    const bool wide=wideNow();
+    SIZE size=wideWindow();
+    if(!wide){
+        const RECT place=widePlace(size);
+        size={place.right-place.left,place.bottom-place.top};
+        if(!menusNow()||!hasMenus())return nullptr;
+    }
+    if(!make(size))return nullptr;
     LARGE_INTEGER rate,begun,done;
     QueryPerformanceFrequency(&rate);
     QueryPerformanceCounter(&begun);
@@ -217,14 +235,18 @@ IDirect3DSurface9* composeWide(IDirect3DSurface9* game,const RECT& from,float pa
         d->Clear(0,nullptr,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER|D3DCLEAR_STENCIL,0xff000000,1,0);
         bool good=true;
         if(scene)good=drawScene(room,part);
-        else arranged=paintMenus(size);
+        else{
+            hdFrame();
+            arranged=paintMenus(size);
+        }
         menuShown=arranged?menuFrame():-1;
         d->EndScene();
         if(!good){fail("drawing",0);return nullptr;}
         painted=true;
     }
+    if(!wide&&!arranged)return nullptr;
     HRESULT h=scene||arranged?d->StretchRect(beside.Get(),nullptr,whole.Get(),nullptr,D3DTEXF_NONE):D3D_OK;
-    if(!scene&&!arranged&&(panelOpen()||rushing())&&SUCCEEDED(h))drawPage(room);
+    if(!scene&&!arranged&&(panelOpen()||rushing())&&SUCCEEDED(h)){hdFrame();drawPage(room);}
     else if(!scene&&!arranged)for(const bool last:{false,true}){
         // Loading, and the page before a song: only background reaches the edges of the game's picture, so its outermost
         // pixels go on to the edges of the window.
@@ -255,9 +277,10 @@ IDirect3DSurface9* composeWide(IDirect3DSurface9* game,const RECT& from,float pa
     const double ms=double(done.QuadPart-begun.QuadPart)*1000/double(rate.QuadPart);
     ++pictures;scenes+=scene;
     took+=ms;longest=std::max(longest,ms);
+    composed=true;
     return whole.Get();
 }
-void dropWide(){dropMenus();beside.Reset();depth.Reset();whole.Reset();navigator.Reset();made={};painted=false;menuShown=-1;}
+void dropWide(){dropMenus();composed=false;beside.Reset();depth.Reset();whole.Reset();navigator.Reset();made={};painted=false;menuShown=-1;}
 bool captureWide(const char* file){return save(whole.Get(),file);}
 bool captureUsual(IDirect3DSurface9* game,const RECT& from,const char* file){
     const RECT place=widePlace(wideWindow());

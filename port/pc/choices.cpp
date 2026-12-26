@@ -17,6 +17,7 @@
 #include "sides.hpp"
 #include "speakers.hpp"
 #include "store.hpp"
+#include "hd.hpp"
 #include "timing.hpp"
 #include "wide.hpp"
 #include <filesystem>
@@ -71,6 +72,41 @@ void openPicture(){
             {L"Back",L"",L"The game itself always runs at 60 frames a second.",[]{closePage();},{}}};
     }));
 }
+/** Opens the page about HD pictures. */
+void openArtwork(){
+    openPage(std::make_unique<Menu>(L"HD artwork",[]{
+        static const wchar_t* const modes[]={L"Original",L"Enhanced",L"Custom"};
+        static const std::pair<HdCategory,const wchar_t*> kinds[]={{HD_JACKETS,L"Song jackets"},{HD_TYPOGRAPHY,L"Song lettering"},{HD_NAVIGATORS,L"Navigators"},
+            {HD_AVATARS,L"Avatar icons"}};
+        static const wchar_t* const helps[]={L"The pictures of the songs in the menus.",L"Titles and artists in the song list, difficulty and result.",
+            L"The figure in the menus, with all of her faces.",L"Your avatar where you choose it and in the menus."};
+        const auto mode=hdMode();
+        bool any=false;
+        for(auto& [kind,name]:kinds)any=any||hdInstalled(kind);
+        const auto turn=[mode](int to){setHdMode(HdMode((int(mode)+to+3)%3));};
+        std::vector<Row> rows{{L"Artwork",modes[mode],!any?L"No pack is installed. It belongs in the folder HD beside Play.exe.":mode==HD_ORIGINAL?L"The game's own pictures.":
+            mode==HD_ENHANCED?L"All pictures of your pack, in the menus only.":L"Those that you switch on here, in the menus only.",{},turn}};
+        for(size_t i=0;i<std::size(kinds);++i){
+            const auto [kind,name]=kinds[i];
+            const int there=hdInstalled(kind);
+            const auto change=[kind,mode]{                             // from another mode, what is used now stays as it is
+                if(mode!=HD_CUSTOM)for(int k=0;k<HD_CATEGORIES;++k)chooseHd(HdCategory(k),mode==HD_ENHANCED);
+                setHdMode(HD_CUSTOM);
+                chooseHd(kind,!hdChosen(kind));
+            };
+            const std::function<void()> press=there?std::function<void()>(change):std::function<void()>();
+            rows.push_back({name,!there?L"Not installed":hdUses(kind)?L"On":L"Off",there?helps[i]:L"Your HD folder does not have it.",press,
+                there?std::function<void(int)>([change](int){change();}):std::function<void(int)>()});
+        }
+        static constexpr int budgets[]={0,128,256,512};
+        const int at=int(std::find(std::begin(budgets),std::end(budgets),hdBudget())-std::begin(budgets))%4;
+        rows.push_back({L"Texture memory",hdBudget()?std::to_wstring(hdBudget())+L" MB":L"Automatic",L"The most that HD pictures take. More makes them come sooner again.",{},
+            [at](int to){setHdBudget(budgets[(at+to+4)%4]);}});
+        rows.push_back({L"Reload the pack",L"",L"Reads the folder HD again, after you have changed it.",rescanHd,{}});
+        rows.push_back({L"Back",L"",L"Songs always look like in the arcade.",[]{closePage();},{}});
+        return rows;
+    }));
+}
 /** Asks before the game takes the loudspeakers for itself. */
 void warnAlone(){
     openPage(std::make_unique<Menu>(L"Mute other programs?",[]{
@@ -103,6 +139,7 @@ void openOptions(){
             volume(L"Music",L"Songs and the music of the menus.","volume.music"),
             volume(L"Effects and voices",L"Taps, menu sounds and the navigator.","volume.effects"),
             {L"Picture…",pictureScale()>1||smoothMotion()?L"Improved":L"Arcade",L"Sharpness, smooth motion, full screen.",openPicture,{}},
+            {L"HD artwork…",hdOn()?L"On":hdMode()==HD_ORIGINAL?L"Original":L"No pack",L"Better jackets, lettering, navigators and avatars, from a pack.",openArtwork,{}},
             {L"Sound output…",soundWay()==WAY_ARCADE?L"Standard":soundWay()==WAY_SHARED?L"Modern":L"Exclusive",L"Less delay between your press and its sound.",openSpeakers,{}},
             choice(L"Quick start",L"Starts with your card in the song list of Free Play.","start.quick",0),
             choice(L"Go to the last song",L"The song list opens where you left it.","list.open",1),

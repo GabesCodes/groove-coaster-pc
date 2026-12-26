@@ -28,6 +28,7 @@
 #include "../pc/display.hpp"
 #include "../pc/finder.hpp"
 #include "../pc/flip.hpp"
+#include "../pc/hd.hpp"
 #include "../pc/hold.hpp"
 #include "../pc/choices.hpp"
 #include "../pc/pace.hpp"
@@ -369,6 +370,7 @@ void stop(){
     pc::closeSpeakers();
     pc::closeSides();
     pc::closePreview();
+    pc::closeHd();
 #endif
     flow::endTasks();
     flow::closeTune();
@@ -663,7 +665,7 @@ int run(){
                 sprintf_s(usual,"%06d-usual.bmp",frame);
                 pc::captureShown((args.shots/usual).string().c_str());
             }
-            if(pc::wideNow()){                     // the picture for the whole window
+            if(pc::wideShown()){                   // the picture for the whole window
                 char wide[40];
                 sprintf_s(wide,"%06d-wide.bmp",frame);
                 pc::captureWide((args.shots/wide).string().c_str());

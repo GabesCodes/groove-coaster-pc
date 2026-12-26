@@ -3,20 +3,16 @@
  * The jacket in the wide menus, see `jacket.hpp`.
  */
 #include "jacket.hpp"
+#include "hd.hpp"
 #include "tape.hpp"
-#include "../../decomp/src/flow.h"
 #include "../../decomp/src/selectmusic.h"
 
 namespace pc {
-Jacket jacketFor(IDirect3DBaseTexture9* sheet,int){
+Jacket jacketFor(IDirect3DBaseTexture9* sheet,float size){
+    HdPart better;
+    if(hdOn()&&findHd(hdSourceOf(sheet),{1,1,196,196},size/196,better))return {better.texture,0,0,1,1,true};
     constexpr float kSize=196,kWidth=512,kHeight=256;                  // PART_JACKET begins at (1, 1)
     return {sheet,1.5f/kWidth,1.5f/kHeight,(kSize+.5f)/kWidth,(kSize+.5f)/kHeight};
-}
-std::string jacketFile(int song){
-    const auto* data=song>=0&&song<=Avatars()->lastSong?Avatars()->Song(song):nullptr;
-    if(!data||!data->art)return {};
-    const auto english=std::string("data/stage/2d/eng/")+data->art+"_menu.dds";
-    return flow::hasFile(english.c_str())?english:std::string("data/stage/2d/")+data->art+"_menu.dds";
 }
 void drawJacket(const Jacket& j,float x,float y,float size,float alpha){
     if(!j.picture)return;
@@ -31,6 +27,7 @@ void drawJacket(const Jacket& j,float x,float y,float size,float alpha){
     for(const auto s:{D3DSAMP_MINFILTER,D3DSAMP_MAGFILTER})d->SetSamplerState(0,s,D3DTEXF_LINEAR);
     d->SetSamplerState(0,D3DSAMP_MIPFILTER,D3DTEXF_NONE);
     for(const auto s:{D3DSAMP_ADDRESSU,D3DSAMP_ADDRESSV})d->SetSamplerState(0,s,D3DTADDRESS_CLAMP);
+    if(j.better)setHdSampling(false);
     d->SetVertexShader(nullptr);d->SetPixelShader(nullptr);
     d->SetTexture(0,j.picture);
     d->SetFVF(D3DFVF_XYZRHW|D3DFVF_DIFFUSE|D3DFVF_TEX1);

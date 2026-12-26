@@ -67,6 +67,31 @@ Track, notes, avatar, hits, effects and display are never drawn beside the game.
 
 **The PC edition's own pages** keep their size. Their header, colors and footer go on to the sides, and the navigator stands at the edge of the window. Loading, and the page before a song, go on with the outermost pixels of the picture.
 
+## HD pictures for the menus
+
+A player may put a folder `HD` beside `Play.exe`. Its pictures then take the place of the game's own in the menus: jackets, lettering of the songs, navigators, avatars. Without the folder, or with Options > HD artwork on Original as at first, nothing of this is there, and the pictures of the menus are the same in every pixel as before. The files of the game are never changed, and a song never shows an HD picture.
+
+**A pack.** Each category is a folder with an `index.tsv`: `jackets`, `typography`, `navigators`, `avatars`. Any of them may be missing. Every line is a picture that replaces a rectangle of one file of the game, with a mark that is worked out from that file's content. So there is one format, one loader and one cache for all, and a picture for another version of a file is not used. `decomp/tools/hd_pack.py` describes the format and makes a pack from prepared artwork. It compares each picture with the file of the game first and copies the files as they are.
+
+**How a picture gets on the screen**
+
+1. The code that loads files and makes textures knows nothing of HD pictures, because songs use it too. When the menus are about to draw a texture for the first time, `hdSourceOf()` works out the mark of its pixels and looks for it in the index. The answer is kept with the texture as private data of Direct3D, so no other texture can be mistaken for it.
+2. The menus are drawn a second time in the window's own size, as for a wide window (`menus.hpp`). In a window that is not wide, HD pictures switch that on too: everything has the place that the game gives it, only sharper. On the game's own 720 x 1280 pixels nothing better could be seen.
+3. `playAt()` asks `findHd()` for every rectangle that it draws. If the picture is there, it is drawn at the same place, with the same color, alpha and blending. If not, the game's own is, and the other one is asked for. So nothing waits, and nothing of the last song is ever shown for the next one.
+4. The game draws most pictures pixel by pixel and aims at the edge between two pixels. `playBetter()` works out which pixel is hit, and aims at the middle of it.
+
+**The cache.** One thread reads PNG files, checks them, and makes the smaller levels. `hdFrame()` uploads at most 4 MB a frame and hands over what the last picture needed, the most urgent first: what is seen, then the songs near the chosen one. Requests that are no longer needed are gone with the next frame. All textures together stay below a budget, 192 MB or what the player chooses. What was not seen for the longest time is freed first, and what is seen never. If there is no room, the game's own picture stays. Levels that are larger than a window can show are not loaded, so a jacket of 1024 pixels takes 1.3 MB in a window with 1080 rows. In a song the thread rests.
+
+**Navigators.** Fifteen have eyes and a mouth that the game draws over them. Which ones is read from the calls that draw them, so speaking and blinking stay as they are. A pack has a finished piece for each pair. It is drawn in the place of that part of the figure and not over it. All pieces are loaded before the first is shown.
+
+**Another category** needs a name and the folder of its originals in `kKinds`, a name in `HdCategory`, and a line on the page in `choices.cpp`. Anything that the menus draw through `playAt()` works then. Pictures inside the menus' own movies do not go that way: they would need the same question in `anim_draw.cpp`.
+
+**What stays the game's own:** the four small jackets on a folder of the song list and the heads of the navigators in the list, which are other pictures than those of a pack; the figure on the PC edition's pages in a window that is not wide, which is painted into the page; and everything in songs.
+
+**Avatars in songs** are left out on purpose, although packs may have their sprites one day. The hard rule for songs would have to be lifted by the owner for exactly that. Then the place is `play()` and `playWide()` in `tape.cpp`, at calls of `PART_FRONT` whose texture has a mark, and never the game's own drawing. `test_whole.py` would have to stay as it is, and `test_widescreen.py --songs` would need a pack that looks like the original, as `test_hd.py` makes one.
+
+`test_hd.py` makes a pack out of the game's own files, so the menus have to look the same with it. For tests, `hd.tell` writes to the log what is loaded, `hd.faces` and `hd.navigator` go through the navigators and all faces, `hd.drop` loses all textures again and again, and `hd.folder` names another folder for the pack.
+
 ## How the PC edition brings sound and picture out faster
 
 **Sound.** `speakers.cpp` has a `DirectSoundCreate8()` that the linker takes before that of Windows, so the game's sound code stays the same machine code. Its buffers are passed on to the real DirectSound, or mixed on a thread of their own for WASAPI, shared or exclusive. The game sets the music anew every 180 frames. A mixer that only works in steps would make a jump of each of those, so the music is put where it belongs at that very moment, and left alone when it is there already within 4 ms. `test_sound.py` compares the result with the file. When the loudspeakers go away, only the time is counted, so a song goes on.

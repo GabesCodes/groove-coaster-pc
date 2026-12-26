@@ -43,6 +43,12 @@ What the PC edition adds
     window the menus are laid out for the whole screen, and the scenery of a song
     goes on to its edges. The game's own picture stays where it is, in the same
     size. Track, notes and display are never shown beside it.
+  - HD artwork (Options; Original at first): shows sharper jackets, song titles,
+    navigators and avatars in the menus, if you have a pack of them. A pack is a
+    folder named HD. Put it beside Play.exe, choose "Enhanced", or "Custom" to
+    switch each kind on or off. To remove it, choose "Original" or delete the
+    folder. This build has no pack. Nothing of your game files is changed, and
+    songs always look like in the arcade.
   - Beside the picture, while Wide picture is off: in full screen (F11) or a wide window, the sides show the
     song with its art and levels, your best result, and the course you play or
     today's missions. They stand still during a song. Options, Picture, "Beside

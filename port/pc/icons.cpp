@@ -36,6 +36,15 @@ void icon(Sheet& s,const std::wstring& name,float x,float y,float size){
         line({{0,10},{0,16}});line({{-9,16},{9,16}});
         if(name==L"Beside the picture"){line({{-9,-14},{-9,10}});line({{9,-14},{9,10}});}
         if(name==L"Wide picture"){line({{-12,-2},{12,-2}});line({{-8,-6},{-12,-2},{-8,2}});line({{8,-6},{12,-2},{8,2}});}
+    }else if(name==L"HD artwork"||name==L"Artwork"||name==L"Song jackets"){
+        path.AddRectangle(Rect(-17,-15,34,30));round(-6,-6,3);line({{-17,11},{-5,1},{1,6},{8,-3},{17,7}});
+    }else if(name==L"Song lettering"){
+        line({{-15,14},{-4,-15},{7,14}});line({{-11,4},{3,4}});line({{11,14},{17,14}});line({{14,14},{14,-4}});
+    }else if(name==L"Navigators"||name==L"Avatar icons"){
+        round(0,-7,8);path.StartFigure();path.AddArc(-15,5,30,26,180,180);
+    }else if(name==L"Texture memory"){
+        path.AddRectangle(Rect(-12,-12,24,24));
+        for(float a:{-6.f,0.f,6.f}){line({{a,-12},{a,-18}});line({{a,12},{a,18}});line({{-12,a},{-18,a}});line({{12,a},{18,a}});}
     }else if(name==L"Quick start"||name==L"Smooth motion"||name==L"Faster display"){
         for(float a:{-17.f,0.f})line({{a,-14},{a+17,0},{a,14},{a,-14}});
     }else if(name==L"Timing"||name==L"Measure"){
@@ -53,7 +62,7 @@ void icon(Sheet& s,const std::wstring& name,float x,float y,float size){
     }else if(name==L"Controllers"||name==L"Like the arcade"){
         line({{-18,9},{-14,-10},{-9,-13},{9,-13},{14,-10},{18,9},{14,13},{6,5},{-6,5},{-14,13},{-18,9}});
         line({{-11,-4},{-4,-4}});line({{-7.5f,-7.5f},{-7.5f,-.5f}});round(6,-2,1);round(10,-6,1);
-    }else if(name==L"Restart"||name==L"Begin the course again"){
+    }else if(name==L"Restart"||name==L"Reload the pack"||name==L"Begin the course again"){
         path.AddArc(-15,-15,30,30,5,302);line({{0,-10},{11,-10},{11,-20}});
     }else if(name==L"Back to the song list"||name==L"Courses"||name==L"Records"){
         for(float a:{-12.f,0.f,12.f}){line({{-6,a},{16,a}});line({{-16,a},{-14,a}});}

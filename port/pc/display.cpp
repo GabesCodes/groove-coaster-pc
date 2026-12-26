@@ -4,6 +4,7 @@
  */
 #include "display.hpp"
 #include "flip.hpp"
+#include "hd.hpp"
 #include "menus.hpp"
 #include "store.hpp"
 #include "tape.hpp"
@@ -58,7 +59,7 @@ bool fail(const char* what,HRESULT why=0){
 }
 /** Whether anything here is switched on. */
 bool wanted(){
-    return !broken&&realDevice()&&!flow::noPicture&&(std::min(pictureScale(),mostScale)>1||(smoothMotion()&&!tooSmooth)||wideNow());
+    return !broken&&realDevice()&&!flow::noPicture&&(std::min(pictureScale(),mostScale)>1||(smoothMotion()&&!tooSmooth)||wideNow()||menusNow());
 }
 /** How many times larger it is drawn: as the player wants it, or less if that is too slow. */
 int scaleNow(){return std::min(pictureScale(),mostScale);}
@@ -131,11 +132,13 @@ bool show(float part){
     shown=true;
     auto* picture=large.Get();
     RECT from=whole(),to=place;
-    if(wideNow())if(auto* wide=composeWide(picture,from,part)){        // the picture for the whole window
+    const bool whole_=wideNow();
+    if(whole_||menusNow())if(auto* wide=composeWide(picture,from,part)){ // the picture for the whole window, or for the game's place in it
         D3DSURFACE_DESC size{};
         wide->GetDesc(&size);
         picture=wide;
-        from=to={0,0,LONG(size.Width),LONG(size.Height)};
+        from={0,0,LONG(size.Width),LONG(size.Height)};
+        if(whole_)to=from;
     }
     restore();
     // For tests: the game's own picture stays as it is, or the window has another size than the picture for it.
@@ -147,8 +150,9 @@ bool show(float part){
         if(SUCCEEDED(h))h=chain->Present(nullptr,&to,nullptr,nullptr,0);
     }else{
         d->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&back);
-        h=d->StretchRect(large.Get(),&from,back.Get(),nullptr,largeScale==1?D3DTEXF_POINT:D3DTEXF_LINEAR);
-        if(SUCCEEDED(h))h=d->Present(nullptr,&place,nullptr,nullptr);
+        const bool same=from.right-from.left==kWidth&&from.bottom-from.top==kHeight;
+        h=d->StretchRect(picture,&from,back.Get(),nullptr,same?D3DTEXF_POINT:D3DTEXF_LINEAR);
+        if(SUCCEEDED(h))h=d->Present(nullptr,&to,nullptr,nullptr);
     }
     // The window may have got another size at this very moment. That is over with the next picture.
     if(FAILED(h)&&h!=D3DERR_DEVICELOST){
@@ -180,7 +184,7 @@ IDirect3DDevice9* openDisplay(IDirect3DDevice9* real){
     rate=f.QuadPart;
     return recordOn(real);
 }
-void dropDisplay(){states.Reset();large.Reset();deep.Reset();chain.Reset();largeScale=0;shown=false;dropTape();dropFlip();dropWide();}
+void dropDisplay(){states.Reset();large.Reset();deep.Reset();chain.Reset();largeScale=0;shown=false;dropTape();dropFlip();dropWide();dropHd();}
 void expectShot(bool yes){expected=yes;}
 int pictureScale(){return std::clamp(setting("picture.scale",1),1,3);}
 bool smoothMotion(){return setting("picture.smooth",0)!=0;}
@@ -196,6 +200,7 @@ void tryAgain(){broken=tooSmooth=false;mostScale=3;watched=slowFrames=0;}
 void keepsTime(bool yes){paced=yes;}
 /** The same as displayFrame(), for the larger and the smoother picture. */
 static bool betterFrame(const RECT& to){
+    if(flow::hasTask("CGameMainTask")||flow::hasTask("CDemoPlayTask"))hdRest();
     const bool on=wanted();
     record(on);
     watchSpeed();

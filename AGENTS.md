@@ -81,6 +81,7 @@ All from this folder. `py` stands for `build\venv\Scripts\python`. The README sa
 cmake --preset Win32
 cmake --build --preset Win32
 py decomp\tools\package.py <name>          # a playable build in build\<name>
+py decomp\tools\hd_pack.py <artwork> <HD>  # a pack of HD pictures, never part of a build or of Git
 ```
 
 | Tool in `decomp\tools` | What it does | Time |
@@ -110,6 +111,7 @@ py decomp\tools\package.py <name>          # a playable build in build\<name>
 | `test_picture.py`, `--loose` | The PC edition's picture: drawn again it is identical, nothing comes loose with smooth motion, the pace on monitors from 60 to 240 Hz. Needs `soft9` | 3 min |
 | `test_sides.py` | The PC edition: a player begins with the card, the song list never halts for a preview, and what is beside the picture is right and leaves the picture alone | 60 s |
 | `test_widescreen.py`, `--songs`, `--windows`, `--menus` | The wide picture: the game's own picture is the same in every pixel, beside it there is only scenery, no seam, pause, leaving, a minimized window, windows of ten sizes, and that the wide menus leave nothing out. Needs `soft9`. After `test_pc.py` | 15 min |
+| `test_hd.py`, `--pack <HD>` | HD pictures: with a pack made of the game's own files the menus look the same, at the right place and with every face; broken packs, the budget, lost textures, and that songs are untouched. `--pack` looks at a real pack too. Needs `soft9`. After `test_pc.py` | 15 min |
 | `test_sound.py` | The modern way of the sound: a song's music compared with its file, and the menu for it. Silent. After `test_pc.py` | 1 min |
 | `test_menu_style.py` | Draws eleven PC menus with `soft9` and checks their headings and cursor or content. After `test_pc.py`. See `build/decomp/menu-style/<menu>/preview.png` | 3 to 5 min |
 | `test_late.py` | The PC edition's timing: a delay that is set makes up for a player who is as late. After `test_whole.py` | 40 s |

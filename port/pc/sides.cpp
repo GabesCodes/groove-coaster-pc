@@ -15,6 +15,7 @@
 #include "courses.hpp"
 #include "favorites.hpp"
 #include "finder.hpp"
+#include "hd.hpp"
 #include "missions.hpp"
 #include "paint.hpp"
 #include "records.hpp"
@@ -58,6 +59,9 @@ struct Scene {
         artist,                    ///< Its artist.
         tempo;                     ///< Its tempo.
     std::string art;               ///< The game's name of its picture.
+    std::filesystem::path better;  ///< The jacket of an HD pack. Empty without one.
+    unsigned betterSize=0;         ///< Its width and height.
+    std::string betterFor;         ///< The mark of the sheet that it is made for, see hdMark().
     bool favorite=false;           ///< It is one.
     Line charts[4];                ///< Its charts.
     enum Who {NOBODY,GUEST,PLAYER} who=NOBODY; ///< Who plays.
@@ -130,7 +134,7 @@ public:
             g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
             Gdiplus::ImageAttributes edge;
             edge.SetWrapMode(Gdiplus::WrapModeTileFlipXY);
-            g.DrawImage(art,Gdiplus::Rect(0,0,12,12),0,0,kArt,kArt,Gdiplus::UnitPixel,&edge);
+            g.DrawImage(art,Gdiplus::Rect(0,0,12,12),0,0,int(art->GetWidth()),int(art->GetHeight()),Gdiplus::UnitPixel,&edge);
             const float side=std::max(w,h);                            // the middle of the art, without stretching it
             on.DrawImage(&tiny,Gdiplus::RectF((w-side)/2,(h-side)/2,side,side),0,0,12,12,Gdiplus::UnitPixel,&edge);
         }
@@ -154,7 +158,7 @@ public:
     void picture(Gdiplus::Bitmap* art,float x,float y,float size){
         Gdiplus::ImageAttributes edge;
         edge.SetWrapMode(Gdiplus::WrapModeTileFlipXY);
-        on.DrawImage(art,at(x,y,size,size),0,0,kArt,kArt,Gdiplus::UnitPixel,&edge);
+        on.DrawImage(art,at(x,y,size,size),0,0,float(art->GetWidth()),float(art->GetHeight()),Gdiplus::UnitPixel,&edge);
     }
     /** A text in one line, with an ellipsis when it is too long. `width` is the room for it. */
     void write(const std::wstring& text,float x,float y,float size,unsigned color,float width,Side side=SIDE_LEFT,bool bold=false){
@@ -186,6 +190,26 @@ std::unique_ptr<Gdiplus::Bitmap> readArt(const std::string& name){
     for(int y=0;y<kArt;++y)memcpy(static_cast<char*>(to.Scan0)+y*to.Stride,file.data()+sizeof head+(size_t(y+1)*w+1)*4,kArt*4);
     art->UnlockBits(&to);
     return art;
+}
+/** Reads the better jacket of an HD pack. Empty when there is none, or when it cannot be used. */
+std::unique_ptr<Gdiplus::Bitmap> readBetter(const Scene& s){
+    if(s.better.empty())return {};
+    try{
+        std::vector<char> sheet;
+        unsigned head[32]{};
+        if(!flow::readFile(s.art.c_str(),sheet)||sheet.size()<sizeof head)return {};
+        memcpy(head,sheet.data(),sizeof head);
+        if(head[4]>4096||head[3]>4096||sheet.size()<sizeof head+size_t(head[4])*head[3]*4||hdMark(sheet.data()+sizeof head,int(head[4]*4),head[4],head[3])!=s.betterFor)return {};
+        const auto picture=HdReader().read(s.better,s.betterSize,s.betterSize);
+        const int size=int(picture.width);
+        auto art=std::make_unique<Gdiplus::Bitmap>(size,size,PixelFormat32bppRGB);
+        Gdiplus::BitmapData to{};
+        const Gdiplus::Rect all(0,0,size,size);
+        if(art->LockBits(&all,Gdiplus::ImageLockModeWrite,PixelFormat32bppRGB,&to)!=Gdiplus::Ok)return {};
+        for(int y=0;y<size;++y)memcpy(static_cast<char*>(to.Scan0)+y*to.Stride,&picture.dots[size_t(y)*picture.width],size_t(size)*4);
+        art->UnlockBits(&to);
+        return art;
+    }catch(const std::exception&){return {};}
 }
 /** The left side: the song and its charts. */
 void drawSong(Board& b,const Scene& s,Gdiplus::Bitmap* art){
@@ -276,7 +300,8 @@ Painted paint(const Scene& s){
     Painted p{s.width,s.height};
     const RECT game=gamePlace(s.width,s.height);
     p.left=int(game.left);p.right=s.width-int(game.right);
-    const auto art=readArt(s.art);
+    auto art=readBetter(s);
+    if(!art)art=readArt(s.art);
     for(int side=0;side<2;++side){
         const int w=side?p.right:p.left;
         p.dots[side].resize(size_t(w)*s.height);
@@ -334,6 +359,9 @@ Scene look(SIZE size){
     s.artist=gameText(song->artist);
     s.tempo=gameText(song->tempo);
     s.art=std::string("data/stage/2d/")+song->art+"_menu.dds";
+    unsigned width=0,height=0;
+    s.better=hdFile(s.art,{1,1,kArt,kArt},width,height,s.betterFor);
+    if(width==height)s.betterSize=width;else s.better.clear();
     s.favorite=isFavorite(s.song);
     for(int d=0;d<4;++d){
         if(!chartThere(s.song,d))continue;
