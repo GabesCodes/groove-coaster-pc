@@ -34,7 +34,7 @@ import time
 from ctypes import wintypes
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tools"))
 from build_tests import OUT, game_data  # noqa: E402
@@ -57,6 +57,20 @@ def place(width, height):
     """The game's place in a window: left, top, right, bottom."""
     w, h = min(width, height * 720 // 1280), min(height, width * 1280 // 720)
     return (width - w) // 2, (height - h) // 2, (width - w) // 2 + w, (height - h) // 2 + h
+
+
+def crack(path):
+    """How much of the circle at 800 units, where the rays of pattern 6 go on, has a dark hairline. 0 to 1."""
+    with Image.open(path) as picture:
+        grey = picture.convert("L")
+    closed = grey.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))
+    gap = np.asarray(closed).astype(int) - np.asarray(grey).astype(int)
+    h, w = gap.shape
+    y, x = np.mgrid[:h, :w]
+    x, y = (x + .5 - w / 2) * 1280 / h, (y + .5 - h / 2) * 1280 / h
+    ring = (abs(np.hypot(x, y) - 797.5) < 7.5) & (abs(x) > 364)
+    turn = np.degrees(np.arctan2(y, x)).astype(int)
+    return len(np.unique(turn[ring & (gap > 5)])) / len(np.unique(turn[ring]))
 
 
 def run(name, chart, *settings, size=SIZE, last=3500, every=433, extra=(), frames=60000):
@@ -139,6 +153,9 @@ def songs(expect):
                     odd_ = np.maximum(shown[free, a:b] - near.max(0), near.min(0) - shown[free, a:b])
                     seams.append((odd_.max(2) > 24).mean())
         expect(len(seams) > 8 and np.median(seams) < .01 and max(seams) < .1, f"{chart}: no seam, {np.median(seams):.4f} of the pixels at the edge differ, {max(seams):.3f} at most")
+        if chart == "65:0":                                        # its rays go on in a ring of their own
+            cracks = [crack(wide / f"{f:06d}-wide.bmp") for f in sorted(frames[f"wide-{name}"])]
+            expect(len(cracks) > 4 and max(cracks) < .05, f"{chart}: no crack where the rays go on, {max(cracks):.3f} of the circle at most")
     odd, many = differ(ran[f"usual-{first}"][0], ran["shifted"][0], ("usual", lambda p: p), ("wide", center))
     expect(many > 4 and len(odd) == many, f"control: a picture that is off by one pixel is noticed in {len(odd)} of {many}")
     odd, many = differ(ran["leaking"][0], ran["leaking"][0], ("scene", beside), ("wide", beside))

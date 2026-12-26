@@ -84,8 +84,10 @@ bool drawPatterns(const SceneRoom& room,float part){
                 for(auto& c:v){const float from=std::hypot(c.x,c.y);ring=ring&&(std::abs(from-200)<4||std::abs(from-800)<16);}
                 for(auto& c:v){
                     if(!ring){c.color=0;continue;}
-                    const float from=std::hypot(c.x,c.y),to=from<500?800:far_;
-                    c.x*=to/from;c.y*=to/from;
+                    // Both rings of the game come from the same table of sines, which is not exact. With this very factor
+                    // the corners are the game's own, and no crack is left between.
+                    const float from=std::hypot(c.x,c.y),by=from<500?4:far_/from;
+                    c.x*=by;c.y*=by;
                 }
             });
             return true;
