@@ -286,6 +286,8 @@ def menus(expect):
             "skins": ((1280, 720), 3700, 20, ["--auto", "--list", "BDDB", *press("CDifficultyTask", 54, 68), *press("CCustomTask", 60)]),
             "sounds": ((2560, 720), 3700, 20, ["--auto", "--list", "BDDB", *press("CDifficultyTask", 54, 68, 82), *press("CCustomTask", 60, 74)]),
             "game": ((1280, 960), 14500, 25, ["--auto", "--free", "1"]),
+            # Every single picture after a quick start: what was drawn during it must not be in the first one.
+            "quick": ((700, 292), 4200, 400, ["--quick", "--auto", "--list", "BDDB", "--set", "wide.always=1", "--set", "picture.smooth=1"]),
             "narrow": ((900, 1000), 3700, 50, ["--auto", "--list", letters])}
 
     def go(name):

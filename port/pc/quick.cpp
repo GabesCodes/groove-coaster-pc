@@ -60,6 +60,7 @@ unsigned rushButtons(){
 void rushed(){
     frameDone();
     ++frames;
+    skipFrame();                       // its draw calls are not to be in the next picture that is shown
     auto* device=SoundDevice();
     if(device->Ready())for(auto* c:device->channels)if(c&&c->buffer)c->buffer->Stop();
     static ULONGLONG last=0;
