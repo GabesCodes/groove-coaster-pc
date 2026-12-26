@@ -11,7 +11,9 @@
 #include "wide.hpp"
 #include "../../decomp/src/flow.h"
 #include "../../decomp/src/soundtasks.h"
+#include <array>
 #include <cmath>
+#include <set>
 #include <wrl/client.h>
 using Microsoft::WRL::ComPtr;
 
@@ -75,6 +77,13 @@ const Sheet_& sheetOf(IDirect3DBaseTexture9* picture){
     if(sheets.size()>=24)sheets.erase(sheets.begin());
     sheets.push_back(std::move(s));
     return sheets.back();
+}
+/** Notes in the log, once for each kind, a picture of a screen with an arrangement of its own that has no place there. */
+void tellStray(const FlatCall& call){
+    static std::set<std::array<int,6>> told;
+    if(!told.insert({int(call.width),int(call.height),int(call.quads.size()),int(call.left)/8,int(call.top)/8,call.flat}).second||told.size()>40)return;
+    flow::note("Menus: no place for a picture: %u x %u, %d rectangles, %.0f %.0f to %.0f %.0f, %s %d",call.width,call.height,int(call.quads.size()),
+               double(call.left),double(call.top),double(call.right),double(call.bottom),call.flat?"flat":"mesh",int(call.shapes));
 }
 /** From one value to another. */
 float between(float a,float b,float part){return a+(b-a)*part;}
@@ -280,12 +289,16 @@ bool Layout::playMusic(int index,const FlatCall& call)const{
         playAt(index,at(251,484,listLeft+16*listScale,focusLine(),listScale),window,{2,4}); // the title in its line
         return true;
     }
+    if(call.quads.size()==1&&std::abs(call.left-20)<2&&std::abs(call.top-438)<2&&std::abs(call.bottom-550)<2){
+        playAt(index,at(68,494,panel-jacket/2-52,between(200,290,(392-jacket)/102),1.35f),window); // "recommended" or "level 15", at the jacket and clear of the tabs
+        return true;
+    }
     if(call.width>=256&&!call.quads.empty()){ // titles of songs and names of folders, a rectangle for each line
         for(int n=0;n<int(call.quads.size());++n){
             const auto& q=call.quads[size_t(n)];
             const float h=q.bottom-q.top;
             const std::pair one{n*2,n*2+2};
-            if(h>40||h<30)playAt(index,middle(),window,one);
+            if(h>40||h<30){tellStray(call);playAt(index,middle(),window,one);}
             else if(q.right-q.left>300)playAt(index,row(q.top-17,q.left+2),window,one);
             else if(std::abs(q.top-536)<1&&std::abs(q.left-330)<1){    // the folder in the focus
                 playAt(index,folderPanel(),window,one);
@@ -335,6 +348,7 @@ void Layout::play(int index,const FlatCall& call)const{
         return;
     }
     if(framed&&playNavigator(index))return;
+    if(listed)tellStray(call);
     playAt(index,!call.flat&&call.shapes>100?at(360,640,wide/2,600,1.1f):framed?content():middle(),window);
 }
 void Layout::beneath()const{

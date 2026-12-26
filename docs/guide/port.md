@@ -63,7 +63,7 @@ Track, notes, avatar, hits, effects and display are never drawn beside the game.
 - Any other screen of the game is in the middle, larger, with its bands across the window.
 - In a window that is narrower than 5:4 the menus look as in the game, with its colors and stripes to both sides.
 - `jacket.hpp` is the one place that says which picture a jacket is.
-- The log tells at the end what the game has shown and the arrangement has not. `test_widescreen.py --menus` compares that with the short list of things that are left out on purpose.
+- The log tells at the end what the game has shown and the arrangement has not, and "no place for a picture" when the game draws one that the arrangement does not know. `test_widescreen.py --menus` compares the first with the short list of things that are left out on purpose, and allows none of the second.
 
 **The PC edition's own pages** keep their size. Their header, colors and footer go on to the sides, and the navigator stands at the edge of the window. Loading, and the page before a song, go on with the outermost pixels of the picture.
 

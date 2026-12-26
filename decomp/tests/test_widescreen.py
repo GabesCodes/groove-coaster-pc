@@ -304,10 +304,11 @@ def menus(expect):
     seen = set()
     for name, (_, log, code) in ran.items():
         count = re.search(r"Menus arranged for the window: (\d+) frames", log)
+        stray = re.findall(r"no place for a picture: (.*)$", log, re.M)
         lost = {m for m in re.findall(r"not shown in \d+ frames: (.*)$", log, re.M)} - KEPT_OUT
         seen |= set(re.findall(r"Start (C\w+Task)", log))
-        expect(code == 0 and log.rstrip().endswith("Ended") and "cannot be arranged" not in log and "does not work" not in log and count and int(count[1]) > 40 and not lost,
-               f"menus, {name} at {jobs[name][0][0]} x {jobs[name][0][1]}: {count[1] if count else 0} pictures, nothing is missing {sorted(lost) or ''}")
+        expect(code == 0 and log.rstrip().endswith("Ended") and "cannot be arranged" not in log and "does not work" not in log and count and int(count[1]) > 40 and not lost and not stray,
+               f"menus, {name} at {jobs[name][0][0]} x {jobs[name][0][1]}: {count[1] if count else 0} pictures, nothing is missing {sorted(lost) or ''}, nothing without a place {stray or ''}")
     wanted = {"CTitleTask", "CStartTask", "CCustomTask", "CSelectGameTask", "CSelectMusicTask", "CDifficultyTask", "CResultTask", "CRewardTask", "CGameOverTask"}
     expect(wanted <= seen, f"menus: all screens were there {sorted(wanted - seen) or ''}")
 
