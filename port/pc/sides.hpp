@@ -21,6 +21,15 @@ void watchSides();
  * @return False when there are none for its present size. Then nothing was painted.
  */
 bool paintSides(HWND window);
+/**
+ * The pixels of a side, for `flip.hpp`, which shows them itself.
+ * @param side         0 for the left one, 1 for the right one.
+ * @param[out] width   Pixels in a row.
+ * @param[out] height  Rows.
+ * @param[out] number  Another one whenever the picture has changed.
+ * @return The pixels, or NULL when there is nothing for the window's present size.
+ */
+const unsigned* sidePixels(int side,int& width,int& height,int& number);
 /** Ends the thread. At the end of the program, before GDI+ ends. */
 void closeSides();
 }

@@ -35,10 +35,13 @@ void icon(Sheet& s,const std::wstring& name,float x,float y,float size){
         path.AddRectangle(Rect(-18,-14,36,24));
         line({{0,10},{0,16}});line({{-9,16},{9,16}});
         if(name==L"Beside the picture"){line({{-9,-14},{-9,10}});line({{9,-14},{9,10}});}
-    }else if(name==L"Quick start"||name==L"Smooth motion"){
+    }else if(name==L"Quick start"||name==L"Smooth motion"||name==L"Faster display"){
         for(float a:{-17.f,0.f})line({{a,-14},{a+17,0},{a,14},{a,-14}});
     }else if(name==L"Timing"||name==L"Measure"){
         round(0,3,15);line({{-5,-18},{5,-18}});line({{0,-18},{0,-9}});line({{0,3},{7,-4}});
+    }else if(name==L"Variable refresh"){
+        path.AddRectangle(Rect(-18,-14,36,24));
+        line({{0,10},{0,16}});line({{-9,16},{9,16}});line({{-11,-2},{-5,-8},{1,4},{11,-6}});
     }else if(name==L"Countdowns"){
         round(0,0,16);line({{0,-10},{0,0},{8,4}});
     }else if(name==L"Pause when I leave"){

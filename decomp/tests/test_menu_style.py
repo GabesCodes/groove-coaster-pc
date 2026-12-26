@@ -16,7 +16,7 @@ def check(name, image):
     assert np.count_nonzero(np.asarray(image.crop(title).convert("RGB")).min(axis=2) > 215) > 70, (name, "missing heading")
     # The cursor is orange. The clear count in Records sits on a pink strip.
     targets = {"options": (535, 368, 580, 388), "pause": (515, 510, 575, 538),
-               "picture": (535, 368, 580, 388), "finder": (30, 408, 72, 458),
+               "picture": (535, 276, 580, 296), "finder": (30, 408, 72, 458),
                "courses": (30, 240, 72, 290), "missions": (30, 260, 72, 320),
                "records": (165, 330, 215, 355)}
     if name in targets:
@@ -58,6 +58,7 @@ def capture(name, commands):
 if __name__ == "__main__":
     menus = {"options": "DDDDDBDDD", "pause": "", "records": "DDB", "finder": "DBDDDD",
              "missions": "DDDBD", "courses": "DDDDBD", "picture": "DDDDDBDDDB", "timing": "DDDDDBBB",
-             "sound": "DDDDDBDDDDBDD", "exclusive": "DDDDDBDDDDBDDB"}
+             "sound": "DDDDDBDDDDBDD", "exclusive": "DDDDDBDDDDBDDB",
+             "display": "DDDDDBDDDBDDDD"}
     for menu in sys.argv[1:] or menus:
         capture(menu, menus[menu])

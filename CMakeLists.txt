@@ -32,7 +32,7 @@ get_target_property(arcade_source gc471_arcade SOURCES)
 get_target_property(arcade_libraries gc471_arcade LINK_LIBRARIES)
 add_executable(gc471_pc WIN32 ${arcade_source} ${pc_source})
 target_compile_definitions(gc471_pc PRIVATE PC_EDITION)
-target_link_libraries(gc471_pc PRIVATE ${arcade_libraries} avrt dwmapi)
+target_link_libraries(gc471_pc PRIVATE ${arcade_libraries} avrt d3d11 dwmapi dxgi)
 target_compile_options(gc471_pc PRIVATE /Zi)
 target_link_options(gc471_pc PRIVATE /DEBUG /OPT:REF /OPT:ICF /MAP /PDBALTPATH:%_PDB%)  # no folder of the builder in the EXE
 

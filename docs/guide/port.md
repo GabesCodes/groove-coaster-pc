@@ -42,6 +42,12 @@ The game's frames go first. Pictures fill the time between them, and one that wo
 
 `test_picture.py` proves the parts: drawn again for the same moment and size, a frame is identical to the game's own picture.
 
+## How the PC edition brings sound and picture out faster
+
+**Sound.** `speakers.cpp` has a `DirectSoundCreate8()` that the linker takes before that of Windows, so the game's sound code stays the same machine code. Its buffers are passed on to the real DirectSound, or mixed on a thread of their own for WASAPI, shared or exclusive. The game sets the music anew every 180 frames. A mixer that only works in steps would make a jump of each of those, so the music is put where it belongs at that very moment, and left alone when it is there already within 4 ms. `test_sound.py` compares the result with the file. When the loudspeakers go away, only the time is counted, so a song goes on.
+
+**Picture.** `flip.cpp` hands each finished picture to DXGI, which shows it without the compositor of the desktop. That needs a device of Direct3D 9Ex, which has no memory managed by Windows: `flipMemory()` puts what the game wants there on the graphics card. This part cannot run without a display. `Delays.exe` measures what both are worth on a computer.
+
 ## How port and game meet
 
 The game knows nothing of `port`. It calls its own functions, such as `OpenFile()` or `SwitchDown()`, and where those would reach the engine or the hardware, their bodies are in `port/flow`. `port/flow/prefix.h` stands in front of every decompiled file and turns a few calls of Windows, such as the clock, to functions of ours.

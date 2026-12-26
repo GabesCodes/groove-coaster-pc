@@ -8,6 +8,7 @@
  * All sizes are in units of 1/1080 of the window's height, and shrink with a narrow side.
  */
 #include "sides.hpp"
+#include "flip.hpp"
 #include "../../decomp/src/flow.h"
 #include "../../decomp/src/selectmusic.h"
 #include "../../decomp/src/soundtasks.h"
@@ -72,6 +73,7 @@ struct Painted {
     int left=0,                    ///< Width of the left one.
         right=0;                   ///< Width of the right one.
     std::vector<unsigned> dots[2]; ///< The pixels, left and right.
+    int number=0;                  ///< Counts the pictures.
 };
 std::mutex lock;                   ///< Protects the next five.
 std::condition_variable wake;      ///< Wakes the thread.
@@ -297,6 +299,8 @@ void paintLoop(){
         l.unlock();
         auto p=paint(s);
         l.lock();
+        static int count=0;
+        p.number=++count;
         if(!waiting)fresh=std::move(p);
     }
 }
@@ -426,11 +430,19 @@ void watchSides(){
 bool paintSides(HWND window){
     RECT r{};
     GetClientRect(window,&r);
+    if(flipRuns()){ValidateRect(window,nullptr);return true;}          // the pictures cover the whole window
     if(!sidesOn()||!shown.width||r.right!=shown.width||r.bottom!=shown.height)return false;
     PAINTSTRUCT p;
     paintInto(BeginPaint(window,&p));
     EndPaint(window,&p);
     return true;
+}
+const unsigned* sidePixels(int side,int& width,int& height,int& number){
+    RECT r{};
+    GetClientRect(flow::window,&r);
+    if(!sidesOn()||!shown.width||r.right!=shown.width||r.bottom!=shown.height)return nullptr;
+    width=side?shown.right:shown.left;height=shown.height;number=shown.number;
+    return shown.dots[side].data();
 }
 void closeSides(){
     {std::lock_guard l(lock);ending=true;}

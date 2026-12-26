@@ -8,6 +8,7 @@
 #include "courses.hpp"
 #include "display.hpp"
 #include "finder.hpp"
+#include "flip.hpp"
 #include "free_play.hpp"
 #include "missions.hpp"
 #include "choices.hpp"
@@ -51,6 +52,8 @@ void openPicture(){
     openPage(std::make_unique<Menu>(L"Picture",[]{
         const auto turn=[]{SendMessageW(flow::window,WM_KEYDOWN,VK_F11,0);set("window.full",full());};
         const auto motion=[]{set("picture.smooth",!smoothMotion());tryAgain();};
+        const auto newer=[]{set("picture.modern",!flipWanted());};
+        const auto sync=[]{set("picture.waits",!setting("picture.waits",0));};
         static const wchar_t* const names[]={L"Arcade",L"Sharp",L"Sharper"};
         const int scale=pictureScale(),rate=monitorRate();
         return std::vector<Row>{
@@ -60,6 +63,8 @@ void openPicture(){
                 motion,[motion](int){motion();}},
             {L"Beside the picture",sidesOn()?L"Song and records":L"Black",L"Fills the sides in full screen or a wide window.",[]{showSides(!sidesOn());},[](int){showSides(!sidesOn());}},
             {L"Full screen",full()?L"On":L"Off",L"The same as F11. The game remembers it.",turn,[turn](int){turn();}},
+            {L"Faster display",flipWanted()?flipRuns()?L"On":L"Next start":L"Off",L"Less delay. Counts from the next start of the game.",newer,[newer](int){newer();}},
+            {L"Variable refresh",setting("picture.waits",0)?flipWaits()?L"On":L"Not now":L"Off",L"For G-Sync and FreeSync, with Faster display on, Smooth motion off.",sync,[sync](int){sync();}},
             {L"Back",L"",L"The game itself always runs at 60 frames a second.",[]{closePage();},{}}};
     }));
 }

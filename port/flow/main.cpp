@@ -27,6 +27,7 @@
 #ifdef PC_EDITION
 #include "../pc/display.hpp"
 #include "../pc/finder.hpp"
+#include "../pc/flip.hpp"
 #include "../pc/hold.hpp"
 #include "../pc/choices.hpp"
 #include "../pc/pace.hpp"
@@ -374,6 +375,9 @@ void stop(){
     Avatars()->Free();
     flow::closeMovies();
     flow::closeFiles();
+#ifdef PC_EDITION
+    pc::closeFlip();
+#endif
     flow::closeScreen();
 }
 }

@@ -3,6 +3,7 @@
  * The larger and the smoother picture, see `display.hpp`.
  */
 #include "display.hpp"
+#include "flip.hpp"
 #include "store.hpp"
 #include "tape.hpp"
 #include <dwmapi.h>
@@ -111,7 +112,7 @@ RECT whole(){const LONG s=largeScale;return {0,0,kWidth*s-(s-1),kHeight*s-(s-1)}
 bool show(float part){
     auto* d=realDevice();
     if(!hasTape()||!makeLarge())return false;
-    makeChain();
+    if(!flipRuns())makeChain();
     const auto begun=clock();
     // The game finds its device as it left it.
     ComPtr<IDirect3DSurface9> target,depth,back;
@@ -129,7 +130,8 @@ bool show(float part){
     shown=true;
     if(setting("picture.compare",0))return true;                       // for tests: the game's own picture stays as it is
     const RECT from=whole();
-    if(chain&&SUCCEEDED(chain->GetBackBuffer(0,D3DBACKBUFFER_TYPE_MONO,&back))){
+    if(flipShow(large.Get(),from,place))h=S_OK;
+    else if(chain&&SUCCEEDED(chain->GetBackBuffer(0,D3DBACKBUFFER_TYPE_MONO,&back))){
         h=d->StretchRect(large.Get(),&from,back.Get(),nullptr,D3DTEXF_LINEAR);
         if(SUCCEEDED(h))h=chain->Present(nullptr,&place,nullptr,nullptr,0);
     }else{
@@ -152,6 +154,8 @@ bool monitor(long long after,long long& next,double& apart){
     apart=double(t.qpcRefreshPeriod);
     const double steps=std::ceil(double(after-(long long)t.qpcVBlank)/apart);
     next=(long long)t.qpcVBlank+(long long)(steps*apart);
+    // Past the compositor only DXGI knows when the monitor takes its pictures.
+    if(const auto seen=flipSeen();seen&&std::abs(after-seen)<rate)next=seen+(long long)(std::ceil(double(after-seen)/apart)*apart);
     return true;
 }
 }
@@ -161,7 +165,7 @@ IDirect3DDevice9* openDisplay(IDirect3DDevice9* real){
     rate=f.QuadPart;
     return recordOn(real);
 }
-void dropDisplay(){states.Reset();large.Reset();deep.Reset();chain.Reset();largeScale=0;shown=false;dropTape();}
+void dropDisplay(){states.Reset();large.Reset();deep.Reset();chain.Reset();largeScale=0;shown=false;dropTape();dropFlip();}
 int pictureScale(){return std::clamp(setting("picture.scale",1),1,3);}
 bool smoothMotion(){return setting("picture.smooth",0)!=0;}
 int monitorRate(){
@@ -174,7 +178,8 @@ int monitorRate(){
 }
 void tryAgain(){broken=tooSmooth=false;mostScale=3;watched=slowFrames=0;}
 void keepsTime(bool yes){paced=yes;}
-bool displayFrame(const RECT& to){
+/** The same as displayFrame(), for the larger and the smoother picture. */
+static bool betterFrame(const RECT& to){
     const bool on=wanted();
     record(on);
     watchSpeed();
@@ -190,6 +195,13 @@ bool displayFrame(const RECT& to){
     if(paced&&smoothMotion()&&!tooSmooth&&monitor(clock(),next,apart))return true; // fillTime() shows it
     // For tests a fixed part of the way, in percent.
     return show(float(setting("picture.phase",0))/100);
+}
+bool displayFrame(const RECT& to){
+    if(betterFrame(to))return true;
+    if(!flipRuns()||to.right<=to.left||to.bottom<=to.top)return false;
+    ComPtr<IDirect3DSurface9> back;
+    const RECT all{0,0,kWidth,kHeight};
+    return SUCCEEDED(realDevice()->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&back))&&flipShow(back.Get(),all,to);
 }
 /**
  * Plans the next picture between two frames of the game. All times in milliseconds of one clock.
@@ -267,10 +279,13 @@ bool copyDisplay(ComPtr<IDirect3DTexture9>& picture,float& right,float& bottom){
     large->GetDesc(&size);
     ComPtr<IDirect3DSurface9> copy;
     D3DLOCKED_RECT from{},to{};
+    D3DPOOL pool=D3DPOOL_MANAGED;
+    DWORD usage=0;
+    flipMemory(pool,usage,true);
     picture.Reset();
     if(FAILED(d->CreateOffscreenPlainSurface(size.Width,size.Height,size.Format,D3DPOOL_SYSTEMMEM,&copy,nullptr))||
        FAILED(d->GetRenderTargetData(large.Get(),copy.Get()))||
-       FAILED(d->CreateTexture(size.Width,size.Height,1,0,size.Format,D3DPOOL_MANAGED,&picture,nullptr))||
+       FAILED(d->CreateTexture(size.Width,size.Height,1,usage,size.Format,pool,&picture,nullptr))||
        FAILED(copy->LockRect(&from,nullptr,D3DLOCK_READONLY)))return false;
     if(FAILED(picture->LockRect(0,&to,nullptr,0))){copy->UnlockRect();return false;}
     for(UINT y=0;y<size.Height;++y)

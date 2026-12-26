@@ -25,6 +25,7 @@ namespace Gdiplus {using std::min;using std::max;}
 #include "../../decomp/src/common3d.h"
 #ifdef PC_EDITION
 #include "../pc/display.hpp"
+#include "../pc/flip.hpp"
 #endif
 using Microsoft::WRL::ComPtr;
 using library::Block;
@@ -309,7 +310,14 @@ bool openScreen(bool headless,bool fullscreen){
         present.SwapEffect=D3DSWAPEFFECT_DISCARD;present.BackBufferFormat=D3DFMT_X8R8G8B8;
     }
     HRESULT made=D3DERR_NOTAVAILABLE;
+#ifdef PC_EDITION
+    device=pc::makeFlipDevice(window,present);
+    if(device)made=D3D_OK;
+#endif
     for(DWORD mode:{D3DCREATE_HARDWARE_VERTEXPROCESSING,D3DCREATE_SOFTWARE_VERTEXPROCESSING}){
+#ifdef PC_EDITION
+        if(device)break;
+#endif
         made=d3d->CreateDevice(D3DADAPTER_DEFAULT,headless?D3DDEVTYPE_NULLREF:D3DDEVTYPE_HAL,window,
                                mode,&present,&device);
         if(SUCCEEDED(made))break;

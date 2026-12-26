@@ -31,6 +31,14 @@ What the PC edition adds
     times the pixels. "Smooth motion" shows as many pictures a second as your
     monitor can, such as 120 or 144, while a song is played. The game and its judging stay at 60 frames a
     second. Both are off at first. Measure the timing again after you change them.
+  - Faster display and Variable refresh, in the same place: pictures go to the
+    monitor without the detour over Windows' desktop, from the next start of the
+    game on. Variable refresh is for G-Sync and FreeSync monitors. Both are off at
+    first.
+  - Sound output, in the options: "Modern" has less delay and shares the speakers
+    with other programs. "Exclusive" has the least delay, but Discord, music and
+    all other programs fall silent until you switch to another window. "Standard"
+    is as before. Measure the timing again after a change.
   - Beside the picture: in full screen (F11) or a wide window, the sides show the
     song with its art and levels, your best result, and the course you play or
     today's missions. They stand still during a song. Options, Picture, "Beside
