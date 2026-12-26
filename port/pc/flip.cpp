@@ -67,7 +67,7 @@ bool open(){
     }
     if(FAILED(h))return fail("device",h);
     ComPtr<IDXGIDevice1> queue;
-    if(SUCCEEDED(device.As(&queue)))queue->SetMaximumFrameLatency(1);
+    if(SUCCEEDED(device.As(&queue)))queue->SetMaximumFrameLatency(2);
     BOOL allowed=FALSE;
     tearing=SUCCEEDED(factory->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING,&allowed,sizeof allowed))&&allowed;
     WNDCLASSW c{};
@@ -95,9 +95,11 @@ bool fit(){
     ComPtr<IDXGIDevice> d;
     ComPtr<IDXGIAdapter> adapter;
     ComPtr<IDXGIFactory2> factory;
+    // One is on the monitor, one waits for it, one is drawn. With two, showing a picture can wait for the monitor. A newer
+    // picture replaces one that still waits, so the third adds no delay.
     DXGI_SWAP_CHAIN_DESC1 s{};
     s.Width=UINT(size.cx);s.Height=UINT(size.cy);s.Format=DXGI_FORMAT_B8G8R8A8_UNORM;s.SampleDesc.Count=1;
-    s.BufferUsage=DXGI_USAGE_RENDER_TARGET_OUTPUT;s.BufferCount=2;s.SwapEffect=DXGI_SWAP_EFFECT_FLIP_DISCARD;s.Flags=flags();
+    s.BufferUsage=DXGI_USAGE_RENDER_TARGET_OUTPUT;s.BufferCount=3;s.SwapEffect=DXGI_SWAP_EFFECT_FLIP_DISCARD;s.Flags=flags();
     HRESULT h=device.As(&d);
     if(SUCCEEDED(h))h=d->GetAdapter(&adapter);
     if(SUCCEEDED(h))h=adapter->GetParent(IID_PPV_ARGS(&factory));
