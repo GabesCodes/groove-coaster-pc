@@ -633,6 +633,8 @@ public:
     IDirect3DDevice9* real;        ///< The device behind it. Owned.
     /** Takes over a device. `silent` for one that notes nothing. */
     explicit Recorder(IDirect3DDevice9* d,bool silent=false):quiet(silent),real(d){}
+    DrawInstead instead=nullptr;   ///< See quietDevice().
+    IDirect3DBaseTexture9* picture=nullptr; ///< The first picture. Only for #instead, and only compared.
     /** Virtual, because objects are deleted here only. */
     virtual ~Recorder()=default;
     /** Asks the real device. Only gives this one as itself. */
@@ -679,6 +681,7 @@ public:
             c.data.assign(from,from+size_t(cornersOf(type,shapes))*stride);
             note(real,std::move(c));
         }
+        if(instead&&instead(real,picture,type,shapes,data,stride))return D3D_OK;
         return real->DrawPrimitiveUP(type,shapes,data,stride);
     }
     /** Passed on. Nobody uses it, and it is not noted. */
@@ -818,7 +821,7 @@ public:
     /** Passed on. */
     HRESULT STDMETHODCALLTYPE GetTexture(DWORD Stage, IDirect3DBaseTexture9** ppTexture)override{return real->GetTexture(Stage,ppTexture);}
     /** Passed on. */
-    HRESULT STDMETHODCALLTYPE SetTexture(DWORD Stage, IDirect3DBaseTexture9* pTexture)override{return real->SetTexture(Stage,pTexture);}
+    HRESULT STDMETHODCALLTYPE SetTexture(DWORD Stage, IDirect3DBaseTexture9* pTexture)override{if(!Stage)picture=pTexture;return real->SetTexture(Stage,pTexture);}
     /** Passed on. */
     HRESULT STDMETHODCALLTYPE GetTextureStageState(DWORD Stage, D3DTEXTURESTAGESTATETYPE Type, DWORD* pValue)override{return real->GetTextureStageState(Stage,Type,pValue);}
     /** Passed on. */
@@ -1061,9 +1064,14 @@ void moveOn(float* to,const Placed& p,const Camera& c,double part){
 
 IDirect3DDevice9* recordOn(IDirect3DDevice9* real){return recorder=new Recorder(real);}
 IDirect3DDevice9* realDevice(){return recorder?recorder->real:nullptr;}
-ComPtr<IDirect3DDevice9> quietDevice(){
+ComPtr<IDirect3DDevice9> quietDevice(DrawInstead instead){
     ComPtr<IDirect3DDevice9> d;
-    if(auto* real=realDevice()){real->AddRef();d.Attach(new Recorder(real,true));}
+    if(auto* real=realDevice()){
+        real->AddRef();
+        auto* quiet=new Recorder(real,true);
+        quiet->instead=instead;
+        d.Attach(quiet);
+    }
     return d;
 }
 void record(bool yes){
@@ -1587,7 +1595,7 @@ static bool playBetter(int index,const Call& c,std::vector<char>& data,float gro
             memcpy(&data[i*c.stride+v.picture],in,8);
         }
         d->SetTexture(0,b.texture?b.texture:l.textures[0].Get());
-        if(b.texture)setHdSampling(b.nearest);
+        if(b.texture)setHdSampling(b.nearest,b.levels);
         else for(size_t i=0;i<std::size(kSampling);++i)d->SetSamplerState(0,kSampling[i],larger&&i<2&&l.sampling[0][i]==D3DTEXF_POINT?DWORD(D3DTEXF_LINEAR):l.sampling[0][i]);
         d->DrawPrimitiveUP(c.type,2,&data[n*each*c.stride],c.stride);
     }

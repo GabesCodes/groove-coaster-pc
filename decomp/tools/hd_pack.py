@@ -4,9 +4,9 @@
     python decomp/tools/hd_pack.py <artwork> <pack> --only jackets navigators
     python decomp/tools/hd_pack.py <artwork> <pack> --report coverage.csv
 
-`<artwork>` has the four prepared collections: `remaster/pack` (jackets), `typography/pack`, `navigators/pack` and
-`avatars/pack`. `<pack>` becomes the folder `HD` that is put beside `Play.exe`. The artwork is only read, and its files
-are copied as they are. Needs the folders of the game, like the tests: every picture is compared with the file of the
+`<artwork>` has the five prepared collections: `remaster/pack` (jackets), `typography/pack`, `navigators/pack`,
+`avatars/pack`, and those that `menu-graphics-combined.json` names (menus). `<pack>` becomes the folder `HD` that is put beside
+`Play.exe`. The artwork is only read, and its files are copied as they are. Needs the folders of the game, like the tests: every picture is compared with the file of the
 game that it replaces, and one that does not belong to it is left out and named.
 
 A pack has a folder for each category, each with an `index.tsv`. Its first line is `gc-hd`, the version, and the name
@@ -18,8 +18,13 @@ the game:
 
 The mark tells the picture of the game by its content, `512x256-06f6742f`: width, height, and the CRC-32 of every fourth
 row, from the second one on, blue first. No two different pictures in the folders of the originals may have the same one,
-and this tool looks after that. A few files are the same picture under two names. The name is empty, or tells which one it is of several for the same rectangle, such as `e0m1` for a navigator's eyes and
-mouth. See `docs/guide/port.md`.
+and this tool looks after that. A few files are the same picture under two names. The name is empty, or tells which one it
+is of several for the same rectangle, such as `e0m1` for a navigator's eyes and mouth.
+
+The category `menus` is also about pictures inside the movies of the menus. There the file is `data/2d_boost/common_eng.mtx#7`
+with the number of the picture, from 0 on, the rectangle is all of it, and the mark counts every row and not each fourth. In
+this category the name is that of a group: its pictures are shown together or not at all, like the frames of a small animation.
+See `docs/guide/port.md`.
 """
 import argparse
 import collections
@@ -40,7 +45,9 @@ from build_tests import game_data  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 VERSION = 1
-SOURCES = {"jackets": "remaster/pack", "typography": "typography/pack", "navigators": "navigators/pack", "avatars": "avatars/pack"}
+SOURCES = {"jackets": "remaster/pack", "typography": "typography/pack", "navigators": "navigators/pack", "avatars": "avatars/pack",
+           "menus": "."}
+MENUS = "menu-graphics-combined.json"   # names every selected picture of the menus
 JACKET = (1, 1, 196, 196)               # PART_JACKET of selectmusic.h
 
 
@@ -94,6 +101,27 @@ def mark(pixels):
     """How the game's program knows a picture, see above."""
     height, width = pixels.shape[:2]
     return f"{width}x{height}-{zlib.crc32(pixels[1::4, :, [2, 1, 0, 3]].tobytes()):08x}"
+
+
+def whole_mark(pixels):
+    """The mark of a picture inside a movie: of every row."""
+    height, width = pixels.shape[:2]
+    return f"{width}x{height}-{zlib.crc32(pixels[:, :, [2, 1, 0, 3]].tobytes()):08x}"
+
+
+def movie_pictures(data):
+    """The pictures of an `.mtx` file as RGBA, in their order. The same as readImages() in `port/anim_movie.cpp`."""
+    if data[:4] != b"MTX\0":
+        raise ValueError("no MTX file")
+    count, = struct.unpack_from("<I", data, 16)
+    at, out = 32 + 16 * count, []
+    for size, in (struct.unpack_from("<I", data, 32 + 16 * k) for k in range(count)):
+        height, width = struct.unpack_from("<II", data, at + 12)
+        if struct.unpack_from("<5I", data, at + 88) != (32, 0xFF0000, 0xFF00, 0xFF, 0xFF000000) or size < 128 + width * height * 4:
+            raise ValueError("another kind of picture")
+        out.append(np.frombuffer(data, np.uint8, width * height * 4, at + 128).reshape(height, width, 4)[:, :, [2, 1, 0, 3]])
+        at += size
+    return out
 
 
 def rows(path):
@@ -164,11 +192,11 @@ class Maker:
     def unique(self):
         """Names two different files of the game with the same mark, or None. Looks at every file that a pack could be about."""
         seen = {}
-        for folder in ("stage/2d", "stage/2d/eng", "2d_boost/avatar", "2d_boost/avater", "2d_boost/navigator"):
+        for folder in ("stage/2d", "stage/2d/eng", "2d_boost"):
             for root in filter(None, (self.game.installed, self.game.update)):
                 for path in (root / folder).rglob("*.dds"):
                     data = path.read_bytes()
-                    if struct.unpack_from("<I", data, 88)[0] != 32:
+                    if len(data) < 128 or struct.unpack_from("<I", data, 88)[0] != 32:
                         continue
                     height, width = struct.unpack_from("<II", data, 12)
                     pixels = np.frombuffer(data, np.uint8, width * height * 4, 128).reshape(height, width, 4)
@@ -265,6 +293,59 @@ def avatars(make):
                      lambda p, f=field, r=(x, y, w, h): digest(p[r[1]:r[1] + r[3], r[0]:r[0] + r[2]]) == f["sourceRGBASha256"])
 
 
+def menus(make):
+    """Graphics of the menus: pictures inside five movies, and whole sheets. Everything that the artwork says about them is checked."""
+    images = json.loads((make.artwork / MENUS).read_text(encoding="utf-8"))["images"]
+    more = {}                                                          # details that the common list does not have
+    for folder in ("menus/pack", "menus2/pack"):
+        path = make.artwork / folder / "manifest.json"
+        listed = json.loads(path.read_text(encoding="utf-8"))
+        for one in listed["images"] if isinstance(listed, dict) else listed:
+            more[f"{folder}/{one['path']}"] = one
+    archives, first, names = {}, {}, {}
+    for one in images:
+        source, index, size = one["source"], one["index"], (one["w"], one["h"])
+        png, why, pixels = make.artwork / one["path"], "", None
+        if source not in archives:
+            found = make.game.path(source)
+            data = found.read_bytes() if found else b""
+            archives[source] = (hashlib.sha256(data).hexdigest(), movie_pictures(data) if source.endswith(".mtx") and data else
+                                [make.game.picture(source)[1]] if data else [])
+        whole, pictures = archives[source]
+        if not pictures:
+            why = "the game has no such file"
+        elif whole != one["sourceSHA256"]:
+            why = "made for another version of that file"
+        elif (index is None) == source.endswith(".mtx") or not 0 <= (index or 0) < len(pictures):
+            why = "no such picture in that file"
+        else:
+            pixels = pictures[index or 0]
+            if (pixels.shape[1], pixels.shape[0]) != size or digest(pixels[:, :, [2, 1, 0, 3]]) != one["sourceBGRA"]:
+                why = "made for another picture"
+            elif not png.is_file():
+                why = "no picture"
+            elif hashlib.sha256(png.read_bytes()).hexdigest() != one["sha256"]:
+                why = "the picture is not the selected one"
+            elif size_of(png) != (4 * size[0], 4 * size[1]) or png.read_bytes()[24:26] != b"\x08\x06":
+                why = "not RGBA in four times the size"
+        # The same picture for several places is there once.
+        file = first.setdefault(one["sha256"], one["path"].split("/pack/", 1)[-1])
+        if not why and names.setdefault(file, one["sha256"]) != one["sha256"]:
+            raise SystemExit(f"Two pictures want to be {file}")
+        if not why:
+            detail = more.get(one["path"], {})
+            group = f"s{detail['sequence']}" if detail.get("sequence") else ""
+            # The small jackets are never pixel by pixel, also those that are pixel art: they are seen smaller than they are.
+            how = "nearest" if one["pick"] == "nearest" and not detail.get("artKey") else "smooth"
+            name = f"data/{source}" + ("" if index is None else f"#{index}")
+            make.lines["menus"].append((name, mark(pixels) if index is None else whole_mark(pixels), 0, 0, *size, file, 4 * size[0], 4 * size[1], how, group))
+            make.files["menus", file] = png
+        make.report.append(("menus", one["key"], source + ("" if index is None else f"#{index}"), one["path"], one["pick"], why))
+    seen = collections.Counter(pathlib.PurePosixPath(r[2].split("#")[0]).parent.name if ".dds" in r[2] else r[2].split("#")[0].split("/")[-1]
+                               for r in make.report if r[0] == "menus" and not r[5])
+    print("menus: " + ", ".join(f"{n} of {k}" for k, n in sorted(seen.items())))
+
+
 def main():
     """Makes the pack. Exit code 1 when a picture had to be left out."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -282,6 +363,8 @@ def main():
         navigators(make)
     if "avatars" in a.only:
         avatars(make)
+    if "menus" in a.only:
+        menus(make)
     if twins := make.unique():
         raise SystemExit(f"{twins[0]} and {twins[1]} have the same mark")
     print(f"{make.looked} different pictures of the game, each with a mark of its own")

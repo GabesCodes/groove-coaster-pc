@@ -4,6 +4,7 @@
  */
 #include "menus.hpp"
 #include "display.hpp"
+#include "hd_movies.hpp"
 #include "layout.hpp"
 #include "store.hpp"
 #include "wide.hpp"
@@ -136,6 +137,7 @@ void paint(Shown& s,const Layout& layout,SIZE window,bool above){
         std::swap(part,s.movie->arrangement());
         part.clear();
     };
+    movieBegins(*renderer,*s.movie.get(),s.name);
     size_t hook=0;
     for(size_t n=0;n<s.items.size();++n){
         const auto& item=s.items[n];
@@ -185,6 +187,7 @@ void paint(Shown& s,const Layout& layout,SIZE window,bool above){
         }
     }
     flush();
+    movieEnds();
 }
 /** For the design: writes to the log what the frame consists of. */
 void tell(){
@@ -260,7 +263,7 @@ bool paintMenus(SIZE window){
     ++painted;
     auto* d=realDevice();
     try{
-        if(!renderer)renderer=std::make_unique<anim::Renderer>(quietDevice().Get());
+        if(!renderer)renderer=std::make_unique<anim::Renderer>(movieDevice().Get());
         Layout layout(window);
         for(auto& s:now)for(size_t n=0;n<s.items.size();++n)if(s.items[n].kind!=anim::DrawItem::ClearMask)layout.learn(s.name,s.parts[n].path);
         for(int i=0;i<tapeCalls();++i)layout.learn(i,tapeCall(i));
@@ -285,6 +288,7 @@ bool paintMenus(SIZE window){
         }
         rest(tapeCalls());
         for(auto& s:now)if(std::any_of(s.parts.begin(),s.parts.end(),[&](auto& p){return layout.above(s.name,p.path);}))paint(s,layout,window,true);
+        for(auto& s:now)movieParade(*renderer,*s.movie.get(),s.name,window);
     }catch(const std::exception& e){
         flow::note("The menus cannot be arranged: %s",e.what());
         return false;
@@ -296,5 +300,5 @@ void menuTotals(){
     flow::note("Menus arranged for the window: %d frames, %d parts are not shown in it",painted,int(lost.size()));
     for(auto& [path,count]:lost)flow::note("  not shown in %d frames: %s",count,path.c_str());
 }
-void dropMenus(){dropLayout();renderer.reset();texts.clear();now.clear();writing.clear();}
+void dropMenus(){dropLayout();dropMovies();renderer.reset();texts.clear();now.clear();writing.clear();}
 }

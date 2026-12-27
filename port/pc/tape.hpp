@@ -17,6 +17,8 @@
 #include <vector>
 #include <wrl/client.h>
 namespace pc {
+/** Draws triangles in another way, see quietDevice(): the device, its first picture, the triangles and the bytes of a corner. */
+using DrawInstead=bool(*)(IDirect3DDevice9* real,IDirect3DBaseTexture9* picture,D3DPRIMITIVETYPE type,UINT shapes,const void* data,UINT stride);
 /**
  * Puts the recorder in front of a device.
  * @param real  The device. The recorder takes over its reference.
@@ -28,8 +30,9 @@ IDirect3DDevice9* realDevice();
 /**
  * Makes a device for code of the game that draws a second time. It notes nothing, but as in the recorder managed memory
  * becomes another kind where Direct3D has none, see flipMemory(). NULL without a recorder.
+ * @param instead  Is asked at each DrawPrimitiveUP(), when there is one, and returns whether it has drawn that itself.
  */
-Microsoft::WRL::ComPtr<IDirect3DDevice9> quietDevice();
+Microsoft::WRL::ComPtr<IDirect3DDevice9> quietDevice(DrawInstead instead=nullptr);
 /** Notes the draw calls from now on, or not. Switching it off forgets the notes. */
 void record(bool on);
 /** The frame is complete: its notes can be played, and the next one begins. */

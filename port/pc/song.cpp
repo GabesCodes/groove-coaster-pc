@@ -112,6 +112,9 @@ void watchSong(){
     if(!now){quick=false;if(there)taken=-1;}
     // For tests: the same sparks and the same trembling of words in every run.
     if(const int seed=setting("test.seed",0);seed&&songRuns()&&Tune()->frame<=1){srand(unsigned(seed));SeedRandom(unsigned(seed));}
+    // For tests: a player without items, to whom the game offers to sell them. Every card has 99 of each.
+    if(const int many=setting("test.goods",99);many!=99&&flow::hasTask("CSelectMusicTask"))
+        if(auto* s=CurrentSession();s->owned.size()>OWN_GOODS)for(auto& row:s->owned[OWN_GOODS])row.entry.count=unsigned(many);
     there=now;
     if(!quick)return;
     if(Tune()->step_==STEP_INTRO)Tune()->step_=STEP_COUNT;             // the player has just read that page

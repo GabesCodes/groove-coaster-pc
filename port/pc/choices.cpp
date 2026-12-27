@@ -77,9 +77,10 @@ void openArtwork(){
     openPage(std::make_unique<Menu>(L"HD artwork",[]{
         static const wchar_t* const modes[]={L"Original",L"Enhanced",L"Custom"};
         static const std::pair<HdCategory,const wchar_t*> kinds[]={{HD_JACKETS,L"Song jackets"},{HD_TYPOGRAPHY,L"Song lettering"},{HD_NAVIGATORS,L"Navigators"},
-            {HD_AVATARS,L"Avatar icons"}};
+            {HD_AVATARS,L"Avatar icons"},{HD_MENUS,L"Menu graphics"}};
         static const wchar_t* const helps[]={L"The pictures of the songs in the menus.",L"Titles and artists in the song list, difficulty and result.",
-            L"The figure in the menus, with all of her faces.",L"Your avatar where you choose it and in the menus."};
+            L"The figure in the menus, with all of her faces.",L"Your avatar where you choose it and in the menus.",
+            L"Buttons, tabs, grades, small jackets and icons of the menus."};
         const auto mode=hdMode();
         bool any=false;
         for(auto& [kind,name]:kinds)any=any||hdInstalled(kind);
@@ -139,7 +140,7 @@ void openOptions(){
             volume(L"Music",L"Songs and the music of the menus.","volume.music"),
             volume(L"Effects and voices",L"Taps, menu sounds and the navigator.","volume.effects"),
             {L"Picture…",pictureScale()>1||smoothMotion()?L"Improved":L"Arcade",L"Sharpness, smooth motion, full screen.",openPicture,{}},
-            {L"HD artwork…",hdOn()?L"On":hdMode()==HD_ORIGINAL?L"Original":L"No pack",L"Better jackets, lettering, navigators and avatars, from a pack.",openArtwork,{}},
+            {L"HD artwork…",hdOn()?L"On":hdMode()==HD_ORIGINAL?L"Original":L"No pack",L"Better jackets, lettering, figures and menu graphics, from a pack.",openArtwork,{}},
             {L"Sound output…",soundWay()==WAY_ARCADE?L"Standard":soundWay()==WAY_SHARED?L"Modern":L"Exclusive",L"Less delay between your press and its sound.",openSpeakers,{}},
             choice(L"Quick start",L"Starts with your card in the song list of Free Play.","start.quick",0),
             choice(L"Go to the last song",L"The song list opens where you left it.","list.open",1),

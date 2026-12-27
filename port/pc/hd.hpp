@@ -19,7 +19,7 @@
 #include <string>
 namespace pc {
 /** What a pack can have, each in a folder of its own. Another one needs a name and the folder of its originals in `hd.cpp`. */
-enum HdCategory {HD_JACKETS,HD_TYPOGRAPHY,HD_NAVIGATORS,HD_AVATARS,HD_CATEGORIES};
+enum HdCategory {HD_JACKETS,HD_TYPOGRAPHY,HD_NAVIGATORS,HD_AVATARS,HD_MENUS,HD_CATEGORIES};
 /** The player's choice, `hd.mode` in `pc.ini`. */
 enum HdMode {HD_ORIGINAL,           ///< The game's pictures.
     HD_ENHANCED,                   ///< Every category that is there.
@@ -71,7 +71,8 @@ void hdRest();
 struct HdPart {
     IDirect3DTexture9* texture=nullptr; ///< The picture. Not owned, and only good for this frame.
     HdRect place;                  ///< The rectangle of the original that all of it stands for, in the original's pixels.
-    bool nearest=false;            ///< Pixel art: its pixels are not to be mixed.
+    bool nearest=false,            ///< Pixel art: its pixels are not to be mixed.
+        levels=false;              ///< But it has smaller levels, for when it is seen smaller than it is.
 };
 /**
  * Finds the better picture for a part of a file of the game.
@@ -105,8 +106,26 @@ struct HdFigure {
  * @param[out] out  The pictures.
  */
 bool findHdFigure(const std::string& source,int eyes,int mouth,float scale,HdFigure& out);
-/** Has a texture drawn as it should be: #HdPart::nearest or smooth with all levels. For the first texture of the device. */
-void setHdSampling(bool nearest);
+/** Has a texture drawn as it should be: #HdPart::nearest, #HdPart::levels or smooth. For the first texture of the device. */
+void setHdSampling(bool nearest,bool levels=false);
+
+// ---- pictures inside the movies of the menus, see `hd_movies.hpp`
+/** Counts how often the pack was read. What hdMovieLine() says is only good for the same one. */
+int hdPack();
+/** Whether the pack has pictures for a movie, such as `common_eng`, and they are used now. */
+bool hdMovie(const std::string& movie);
+/**
+ * Finds the line of the pack for a picture of a movie. It must be the very picture: number, size and every pixel.
+ * @param movie   The movie, such as `common_eng`.
+ * @param number  The picture's number in it.
+ * @param width   Width.
+ * @param height  Height.
+ * @param dots    Its pixels, blue first.
+ * @return The line, or -1.
+ */
+int hdMovieLine(const std::string& movie,int number,unsigned width,unsigned height,const void* dots);
+/** The better picture of a line, see findHd(). Those of a group are there together or not at all. */
+bool findHdLine(int line,float scale,HdPart& out);
 /**
  * The file of a better picture, for those who read it themselves.
  * @param source  The file of the game.

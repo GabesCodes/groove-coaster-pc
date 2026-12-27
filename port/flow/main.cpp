@@ -405,7 +405,7 @@ void flow::note(const char* format,...){
 #ifdef PC_EDITION
 namespace {
 /** Number of the frame for `--shots`. For tests with `test.shots` that of the song, -1 outside of it. */
-int shotFrame(){return !pc::setting("test.shots",0)?frame:pc::songRuns()?Tune()->frame:-1;}
+int shotFrame(){return !pc::setting("test.shots",0)?frame<pc::setting("test.from",0)?-1:frame:pc::songRuns()?Tune()->frame:-1;}
 /** Whether a picture of this frame is saved. */
 bool shotDue(){const int n=shotFrame();return args.shotEvery&&n>=0&&n%args.shotEvery==0;}
 /** Reacts to the keys that open a panel. Once a frame, before the devices are read. */

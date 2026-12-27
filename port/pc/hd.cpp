@@ -8,6 +8,7 @@
 #include "tape.hpp"
 #include "../../decomp/src/catalog.h"
 #include "../../decomp/src/selectgame.h"
+#include <array>
 #include <atomic>
 #include <charconv>
 #include <condition_variable>
@@ -34,7 +35,10 @@ struct Kind {
     const char* originals;         ///< Folder of the game whose files it may replace. Nothing else is taken from its index.
 };
 constexpr Kind kKinds[HD_CATEGORIES]={{"jackets","data/stage/2d/"},{"typography","data/stage/2d/"},{"navigators","data/2d_boost/navigator/"},
-    {"avatars","data/2d_boost/avatar/"}};
+    {"avatars","data/2d_boost/avatar/"},{"menus","data/2d_boost/"}};
+/** What #HD_MENUS may be about, below its folder: whole files in these folders, and pictures of movies in the folder itself. */
+constexpr const char* kMenuFolders[]={"menu/","item/","skin/","se/","navigator/"};
+constexpr size_t kPieces=96;       ///< Rectangles of one sheet that get textures of their own, at most.
 constexpr size_t kMega=1024*1024;
 constexpr int kTile=512,           ///< Width and height of a piece that is uploaded at once.
     kTiles=8,                      ///< Pieces that wait for the graphics card, at most.
@@ -53,7 +57,7 @@ struct Entry {
     unsigned width=0,              ///< Its width.
         height=0;                  ///< Its height.
     bool nearest=false;            ///< Pixel art.
-    std::string name;              ///< A navigator's face, `e0m1`, or empty.
+    std::string name;              ///< A navigator's face, `e0m1`, or empty. In #HD_MENUS a group, whose pictures are seen together.
 };
 /** All indexes. Never changed once it is made, so every thread may read it. */
 struct Table {
@@ -62,6 +66,8 @@ struct Table {
     std::unordered_map<std::string,std::vector<int>> bySource; ///< Places in #entries for each file of the game.
     std::unordered_map<std::string,std::string> byMark; ///< The files of the game by their marks.
     std::set<std::pair<unsigned,unsigned>> sizes; ///< Width and height of them. No other texture has to be compared.
+    std::unordered_map<std::string,std::vector<int>> groups; ///< Lines of #HD_MENUS by file and group.
+    std::set<std::string> movies;  ///< Movies that #HD_MENUS has pictures for, such as `common_eng`.
     int count[HD_CATEGORIES]{};    ///< Pictures of each category.
 };
 /** A picture. */
@@ -79,7 +85,7 @@ struct Image {
         refused=0,                 ///< How often the graphics card had no room for it.
         later=0;                   ///< It is not read before this frame, because there was no room.
     float scale=0;                 ///< The largest scale of that frame.
-    HdRect part;                   ///< For a face: the part of the whole figure that the texture has. Else empty.
+    HdRect part;                   ///< The part of the picture that the texture has, for a face: of the figure. Empty for all.
 };
 /** Something to read. */
 struct Job {
@@ -88,7 +94,7 @@ struct Job {
         body=-1,                   ///< For a face: the line of the figure.
         first=0,                   ///< Levels to leave out.
         urgency=0;                 ///< Its urgency.
-    HdRect part;                   ///< For a face: what to read of the figure.
+    HdRect part;                   ///< What to read of the picture, for a face: of the figure. Empty for all.
     std::shared_ptr<const Table> table; ///< The lines.
 };
 /** Something that was read. */
@@ -189,6 +195,13 @@ std::string plain(std::string name){
     for(char& c:name){if(c=='\\')c='/';if(c>='A'&&c<='Z')c+=32;}
     return name;
 }
+/** The movie that a file of an index is, such as `common_eng` for `data/2d_boost/common_eng.mtx#7`. Empty for others. */
+std::string movieOf(const std::string& source){
+    const size_t from=strlen(kKinds[HD_MENUS].originals),to=source.rfind(".mtx#");
+    return to==source.npos||to<=from||source.find('/',from)!=source.npos?std::string():source.substr(from,to-from);
+}
+/** The key of the group of a line of #HD_MENUS. */
+std::string groupOf(const Entry& e){return movieOf(e.source)+" "+e.name;}
 /**
  * Reads the index of a category. Throws when it is none, or a line of it makes no sense: then the whole category is not used.
  * @param at        The category.
@@ -231,7 +244,15 @@ void readIndex(HdCategory at,Table& out){
         n.place={int(count(f[2],0,4096)),int(count(f[3],0,4096)),int(count(f[4],1,4096)),int(count(f[5],1,4096))};
         n.file=f[6];
         if(n.place.x+n.place.width>int(across)||n.place.y+n.place.height>int(down))bad("the rectangle lies outside of the file");
-        sizes.insert({across,down});
+        if(at==HD_MENUS){
+            const auto rest=n.source.substr(strlen(kKinds[at].originals));
+            if(!movieOf(n.source).empty()){
+                count(n.source.substr(n.source.rfind('#')+1),0,4095);
+                if(!(n.place==HdRect{0,0,int(across),int(down)}))bad("a picture of a movie is replaced as a whole");
+            }else if(!rest.ends_with(".dds")||std::none_of(std::begin(kMenuFolders),std::end(kMenuFolders),[&](const char* f){
+                    return rest.starts_with(f)&&rest.find('/',strlen(f))==rest.npos;}))bad("this category has nothing to do with that file");
+        }
+        if(movieOf(n.source).empty())sizes.insert({across,down});
         if(!harmless(n.file))bad("the path of the picture is not allowed");
         n.width=unsigned(count(f[7],1,int(kHdLargest)));n.height=unsigned(count(f[8],1,int(kHdLargest)));
         if(f[9]!="smooth"&&f[9]!="nearest")bad("neither smooth nor nearest");
@@ -241,7 +262,10 @@ void readIndex(HdCategory at,Table& out){
         if(lines.size()>100000)throw std::runtime_error("the index has too many lines");
     }
     for(auto& n:lines){
-        out.byMark.try_emplace(n.mark,n.source);                       // a few files have the same content: then either will do
+        const auto movie=movieOf(n.source);
+        if(!movie.empty())out.movies.insert(movie);
+        else out.byMark.try_emplace(n.mark,n.source);                  // a few files have the same content: then either will do
+        if(at==HD_MENUS&&!n.name.empty())out.groups[groupOf(n)].push_back(int(out.entries.size()));
         out.bySource[n.source].push_back(int(out.entries.size()));
         out.entries.push_back(std::move(n));
     }
@@ -257,8 +281,8 @@ std::shared_ptr<const Table> tables(){
     for(int i=0;i<HD_CATEGORIES;++i)try{readIndex(HdCategory(i),*t);}
         catch(const std::exception& e){flow::note("HD %s cannot be used: %s",kKinds[i].name,e.what());}
     counts.index=since(begun);
-    if(!t->entries.empty())flow::note("HD pictures: %d jackets, %d letterings, %d of navigators, %d of avatars, read in %.0f ms",
-                                      t->count[0],t->count[1],t->count[2],t->count[3],counts.index);
+    if(!t->entries.empty())flow::note("HD pictures: %d jackets, %d letterings, %d of navigators, %d of avatars, %d of menus, read in %.0f ms",
+                                      t->count[0],t->count[1],t->count[2],t->count[3],t->count[4],counts.index);
     ++packs;
     return table=std::move(t);
 }
@@ -268,13 +292,15 @@ bool chosen(HdCategory c){return hdMode()==HD_ENHANCED||(hdMode()==HD_CUSTOM&&hd
 // ---- reading
 /** The key of a line's picture. */
 std::string keyOf(const Entry& e){return std::string(kKinds[e.category].name)+"/"+e.file;}
+/** Whether a line's picture has smaller levels. Pixel art of menus has them, because much of it is seen smaller or moves. */
+bool hasLevels(const Entry& e){return !e.nearest||e.category==HD_MENUS;}
 /** Path of a line's picture. */
 fs::path fileOf(const Table& t,const Entry& e){return t.folder/kKinds[e.category].name/fs::path(std::u8string(e.file.begin(),e.file.end()));}
 /** Reads what a job asks for. Throws when that is impossible. `last` keeps the piece of the figure around the last face. */
 std::vector<HdPixels> readJob(HdReader& from,const Job& job,std::pair<std::string,HdPixels>& last){
     const auto& e=job.table->entries[size_t(job.entry)];
-    auto picture=from.read(fileOf(*job.table,e),e.width,e.height);
-    if(job.body<0)return levelsOf(std::move(picture),job.first,!e.nearest);
+    auto picture=from.read(fileOf(*job.table,e),e.width,e.height,job.body<0?job.part:HdRect{});
+    if(job.body<0)return levelsOf(std::move(picture),job.first,hasLevels(e));
     // A face: it takes the place of a rectangle of the figure, with its alpha, and brings some of the figure around it.
     const auto& body=job.table->entries[size_t(job.body)];
     if(last.first!=body.file){last={};last.second=from.read(fileOf(*job.table,body),body.width,body.height,job.part);last.first=body.file;}
@@ -397,17 +423,65 @@ bool upload(int& left){
     }
     return true;
 }
+/** How many of the largest levels are not needed at a scale. There is never less detail than in the game's own picture. */
+int spare(const Entry& e,float scale){
+    if(!hasLevels(e)||scale<=0)return 0;
+    int first=0;
+    for(float by=float(e.width)/float(e.place.width);by/2>=std::max(scale,1.f)*.98f&&first<3;by/=2)++first;
+    return first;
+}
+/** What has to be read for a picture that is wanted. */
+Job jobOf(const std::shared_ptr<const Table>& t,const std::string& key,const Image& i){
+    const auto& e=t->entries[size_t(i.entry)];
+    int body=-1;
+    if(!e.name.empty()&&e.category==HD_NAVIGATORS)for(const int n:t->bySource.at(e.source))if(t->entries[size_t(n)].name.empty())body=n;
+    return {key,i.entry,body,spare(body>=0?t->entries[size_t(body)]:e,i.scale),i.urgency+(i.state==Image::READY?5:0),i.part,t};
+}
+/** All of #coming is on the graphics card: from now on it is drawn. */
+void arrived(){
+    auto& i=images[coming->from.job.key];
+    release(i);                    // a smaller one, which was seen until now
+    i.texture=coming->texture;i.bytes=coming->bytes;i.first=coming->from.job.first;
+    i.state=Image::READY;i.refused=0;
+    ++counts.made;
+    counts.early+=i.urgency>=10;
+    coming.reset();
+}
+std::unique_ptr<HdReader> atOnce;  ///< For readNow(). Freed by closeHd(), while the libraries of Windows are still there.
+/** For tests, `hd.now`: reads a picture at once and waits for it, so that every run shows the same in the same frame. */
+void readNow(const std::shared_ptr<const Table>& t,const std::string& key,Image& i){
+    if(coming||i.state==Image::FAILED)return;
+    Result r;
+    r.job=jobOf(t,key,i);
+    if(i.state==Image::READY&&i.first<=r.job.first)return;
+    if(!atOnce)atOnce=std::make_unique<HdReader>();
+    std::pair<std::string,HdPixels> last;
+    try{r.levels=readJob(*atOnce,r.job,last);}catch(const std::exception& e){r.levels.clear();r.why=e.what();}
+    begin(std::move(r));
+    while(coming){
+        int left=1000;
+        if(!upload(left)){used-=coming->bytes;coming.reset();}
+        else if(coming->level>=coming->from.levels.size())arrived();
+    }
+}
 /**
  * Asks for a picture in this frame.
  * @param entry    Its line.
  * @param scale    Pixels of the window for one of the original.
  * @param urgency  See findHd().
  * @param body     For a face: the line of the figure.
+ * @param piece    The part of the original that is needed, as a texture of its own. All when empty.
  * @return The picture if it is there.
  */
-Image* want(const Table& t,int entry,float scale,int urgency,int body=-1){
+Image* want(const Table& t,int entry,float scale,int urgency,int body=-1,HdRect piece={}){
     const auto& e=t.entries[size_t(entry)];
-    auto& i=images[keyOf(e)];
+    auto key=keyOf(e);
+    if(piece.width)key+="@"+std::to_string(piece.x)+","+std::to_string(piece.y)+","+std::to_string(piece.width)+","+std::to_string(piece.height);
+    auto& i=images[key];
+    if(piece.width){
+        const int by=int(e.width)/e.place.width;
+        i.part={(piece.x-e.place.x)*by,(piece.y-e.place.y)*by,piece.width*by,piece.height*by};
+    }
     if(i.wanted!=frame){i.scale=0;i.urgency=urgency;}
     i.entry=entry;i.wanted=frame;
     i.scale=std::max(i.scale,scale);i.urgency=std::min(i.urgency,urgency);
@@ -417,24 +491,47 @@ Image* want(const Table& t,int entry,float scale,int urgency,int body=-1){
         i.part={x0,y0,std::min(int(b.width),(e.place.x*by+int(e.width)+3*kBorder-1)/kBorder*kBorder)-x0,
                 std::min(int(b.height),(e.place.y*by+int(e.height)+3*kBorder-1)/kBorder*kBorder)-y0};
     }
+    if(setting("hd.now",0))readNow(table,key,i);
     return i.state==Image::READY?&i:nullptr;
 }
+/**
+ * The part of a sheet of the menus that gets a texture of its own. So whatever is beside it in the sheet never shows at its
+ * edges, however small it is drawn.
+ * @param entry  The line of the sheet.
+ * @param part   What is drawn of it.
+ * @return The part. Empty for the whole sheet.
+ */
+HdRect pieceOf(int entry,const Entry& e,const HdRect& part){
+    if(e.width%unsigned(e.place.width)||e.height%unsigned(e.place.height)||e.width/unsigned(e.place.width)!=e.height/unsigned(e.place.height))return {};
+    const int x0=std::max(part.x,e.place.x),y0=std::max(part.y,e.place.y),x1=std::min(part.x+part.width,e.place.x+e.place.width),
+        y1=std::min(part.y+part.height,e.place.y+e.place.height);
+    const HdRect out{x0,y0,x1-x0,y1-y0};
+    if(out.width<1||out.height<1||out==e.place)return {};
+    static std::map<std::pair<int,int>,std::set<std::array<int,4>>> known; // something that slides over a sheet would need endless ones
+    auto& mine=known[{packs,entry}];
+    if(mine.contains({out.x,out.y,out.width,out.height}))return out;
+    if(mine.size()>=kPieces)return {};
+    mine.insert({out.x,out.y,out.width,out.height});
+    return out;
+}
 /** For tests: says once for each screen which part of which file was drawn from a better picture. */
-void tellDrawn(const Entry& e){
+void tellDrawn(const Entry& e,float scale=0,HdRect piece={}){
     if(!setting("hd.tell",0))return;
     static std::set<std::string> told_;
+    if(e.category==HD_MENUS){
+        const char* where="another screen";
+        for(auto* task:{"CTitleTask","CStartTask","CCustomTask","CSelectGameTask","CSelectMusicTask","CDifficultyTask","CResultTask","CRewardTask","CGameOverTask"})
+            if(flow::hasTask(task))where=task;
+        char text[300];
+        sprintf_s(text,"HD menu drawn in %s: %s %d %d %d %d",where,e.source.c_str(),piece.x,piece.y,piece.width?piece.width:e.place.width,piece.height?piece.height:e.place.height);
+        if(told_.insert(text).second)flow::note("%s, %.3f times, %s",text,scale,e.nearest?"pixels":"smooth");
+        return;
+    }
     for(auto* task:{"CStartTask","CCustomTask","CSelectGameTask","CSelectMusicTask","CDifficultyTask","CResultTask","CRewardTask","CGameOverTask"})if(flow::hasTask(task)){
         char text[120];
         sprintf_s(text,"HD drawn in %s: %s %d %d",task,kKinds[e.category].name,e.place.x,e.place.y);
         if(told_.insert(text).second)flow::note("%s",text);
     }
-}
-/** How many of the largest levels are not needed at a scale. There is never less detail than in the game's own picture. */
-int spare(const Entry& e,float scale){
-    if(e.nearest||scale<=0)return 0;
-    int first=0;
-    for(float by=float(e.width)/float(e.place.width);by/2>=std::max(scale,1.f)*.98f&&first<3;by/=2)++first;
-    return first;
 }
 }
 
@@ -549,12 +646,7 @@ void hdFrame(){
         auto& i=images[coming->from.job.key];
         if(!good){used-=coming->bytes;if(++i.refused>3&&i.state==Image::NONE)i.state=Image::FAILED;coming.reset();break;}
         if(coming->level<coming->from.levels.size())break;
-        release(i);                // a smaller one, which was seen until now
-        i.texture=coming->texture;i.bytes=coming->bytes;i.first=coming->from.job.first;
-        i.state=Image::READY;i.refused=0;
-        ++counts.made;
-        counts.early+=i.urgency>=10;
-        coming.reset();
+        arrived();
     }
     // What the last picture needed and did not find. Whatever else was in the queue is no longer needed.
     std::vector<Job> next;
@@ -565,17 +657,19 @@ void hdFrame(){
         if(i.wanted!=frame-1||i.state==Image::FAILED||(coming&&coming->from.job.key==key))continue;
         if(frame<i.later)continue;
         const auto& e=t->entries[size_t(i.entry)];
-        int body=-1;
-        if(!e.name.empty())for(const int n:t->bySource.at(e.source))if(t->entries[size_t(n)].name.empty())body=n;
-        const int first=spare(body>=0?t->entries[size_t(body)]:e,i.scale);
+        auto job=jobOf(t,key,i);
+        const int first=job.first;
         if(i.state==Image::READY&&i.first<=first)continue;             // else it is too small for what it is needed now
         // Nothing is read for which there would be no room, see makeRoom().
         const size_t across=size_t(i.part.width?i.part.width:int(e.width))>>first,down=size_t(i.part.height?i.part.height:int(e.height))>>first;
         const bool soon=i.urgency>=10;
-        if(used+across*down*(e.nearest?12:16)/3>(soon?budget()/4*3:budget())&&oldest<=(soon?kRecent:kStale))continue;
-        next.push_back({key,i.entry,body,first,i.urgency+(i.state==Image::READY?5:0),i.part,t});
+        if(used+across*down*(hasLevels(e)?16:12)/3>(soon?budget()/4*3:budget())&&oldest<=(soon?kRecent:kStale))continue;
+        next.push_back(std::move(job));
     }
-    std::sort(next.begin(),next.end(),[](const Job& a,const Job& b){return a.urgency!=b.urgency?a.urgency>b.urgency:a.key>b.key;});
+    // Songs and figures come first, because they change all the time. Then the menus around them, which stay, and at last
+    // what is only expected.
+    const auto turn=[&](const Job& j){return j.urgency>=10?2:t->entries[size_t(j.entry)].category==HD_MENUS?1:0;};
+    std::sort(next.begin(),next.end(),[&](const Job& a,const Job& b){return turn(a)!=turn(b)?turn(a)>turn(b):a.urgency!=b.urgency?a.urgency>b.urgency:a.key>b.key;});
     {
         std::lock_guard l(lock);
         std::erase_if(next,[](const Job& j){return j.key==reading||std::any_of(done.begin(),done.end(),[&](auto& r){return r.job.key==j.key;});});
@@ -606,12 +700,14 @@ bool findHd(const std::string& source,const HdRect& part,float scale,HdPart& out
         const auto& e=t->entries[size_t(n)];
         const auto& p=e.place;
         if(!e.name.empty()||!chosen(e.category)||part.x<p.x-1||part.y<p.y-1||part.x+part.width>p.x+p.width+1||part.y+part.height>p.y+p.height+1)continue;
-        const auto* i=want(*t,n,scale,urgency);
+        const bool menu=e.category==HD_MENUS;
+        const auto piece=menu?pieceOf(n,e,part):HdRect{};
+        const auto* i=want(*t,n,scale,urgency,-1,piece);
         if(!urgency)++(i?counts.hits:counts.misses);
         if(!urgency&&e.category==HD_JACKETS)jacketScale=scale;
         if(!i)return false;
-        if(!urgency)tellDrawn(e);
-        out={i->texture.Get(),p,e.nearest};
+        if(!urgency)tellDrawn(e,scale,piece);
+        out={i->texture.Get(),piece.width?piece:p,e.nearest,menu};
         return true;
     }
     return false;
@@ -669,16 +765,41 @@ bool findHdFigure(const std::string& source,int eyes,int mouth,float scale,HdFig
     }
     return true;
 }
-void setHdSampling(bool nearest){
+int hdPack(){tables();return packs;}
+bool hdMovie(const std::string& movie){return hdOn()&&chosen(HD_MENUS)&&tables()->movies.contains(movie);}
+int hdMovieLine(const std::string& movie,int number,unsigned width,unsigned height,const void* dots){
+    const auto t=tables();
+    const auto lines=t->bySource.find(kKinds[HD_MENUS].originals+movie+".mtx#"+std::to_string(number));
+    if(lines==t->bySource.end())return -1;
+    const auto& e=t->entries[size_t(lines->second[0])];
+    if(e.place.width!=int(width)||e.place.height!=int(height))return -1;
+    char mark[40];
+    sprintf_s(mark,"%ux%u-%08x",width,height,crc32({static_cast<const char*>(dots),size_t(width)*height*4}));
+    if(setting("hd.tell",0)&&e.mark!=mark)flow::note("HD: picture %d of %s is another one here, so it stays",number,movie.c_str()); // for tests
+    return e.mark==mark?lines->second[0]:-1;
+}
+bool findHdLine(int line,float scale,HdPart& out){
+    const auto t=tables();
+    const auto& e=t->entries[size_t(line)];
+    if(!chosen(e.category))return false;
+    const auto* i=want(*t,line,scale,0);
+    if(!e.name.empty())for(const int n:t->groups.at(groupOf(e)))if(n!=line&&!want(*t,n,scale,1))i=nullptr;
+    ++(i?counts.hits:counts.misses);
+    if(!i)return false;
+    tellDrawn(e,scale);
+    out={i->texture.Get(),e.place,e.nearest,true};
+    return true;
+}
+void setHdSampling(bool nearest,bool levels){
     auto* d=realDevice();
-    const DWORD how=nearest?D3DTEXF_POINT:D3DTEXF_LINEAR;
-    d->SetSamplerState(0,D3DSAMP_MAGFILTER,how);d->SetSamplerState(0,D3DSAMP_MINFILTER,how);
-    d->SetSamplerState(0,D3DSAMP_MIPFILTER,nearest?D3DTEXF_NONE:D3DTEXF_LINEAR);
+    const bool sharp=nearest&&!levels;
+    d->SetSamplerState(0,D3DSAMP_MAGFILTER,nearest?D3DTEXF_POINT:D3DTEXF_LINEAR);d->SetSamplerState(0,D3DSAMP_MINFILTER,sharp?D3DTEXF_POINT:D3DTEXF_LINEAR);
+    d->SetSamplerState(0,D3DSAMP_MIPFILTER,sharp?D3DTEXF_NONE:D3DTEXF_LINEAR);
     for(const auto s:{D3DSAMP_ADDRESSU,D3DSAMP_ADDRESSV})d->SetSamplerState(0,s,D3DTADDRESS_CLAMP);
     const float sharper=-.5f;      // a texture is at most twice as large as it is seen, so half a level less blur is still calm
     DWORD bias;
     memcpy(&bias,&sharper,4);
-    d->SetSamplerState(0,D3DSAMP_MIPMAPLODBIAS,nearest?0:bias);
+    d->SetSamplerState(0,D3DSAMP_MIPMAPLODBIAS,sharp?0:bias);
 }
 fs::path hdFile(const std::string& source,const HdRect& part,unsigned& width,unsigned& height,std::string& mark){
     if(!hdOn())return {};
@@ -703,6 +824,7 @@ void closeHd(){
     {std::lock_guard l(lock);ending=true;queue.clear();done.clear();}
     wake.notify_all();
     if(reader.joinable())reader.join();
+    atOnce.reset();
     dropHd();
 }
 void hdTotals(){
