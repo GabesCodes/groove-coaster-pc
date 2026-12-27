@@ -7,6 +7,8 @@
  * result, which counts on the card like any other. Only the song list between them is left out, and the difficulty is
  * the one of the course. A song knows nothing of this.
  *
+ * A match of Link Play (`room.hpp`) uses the same places of the game's screens, so the functions for these screens ask it too.
+ *
  * The courses for days and levels follow from the date and the game's list of songs, so everybody gets the same ones.
  * The player's own and all best results are kept in `pc.ini`.
  */

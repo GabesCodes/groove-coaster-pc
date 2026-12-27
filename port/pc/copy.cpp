@@ -139,7 +139,7 @@ void compare(int frame){
         const bool same=c.points==pointsNow()&&c.chain==unsigned(Tune()->Score(0)->Chain())&&c.sum==judgeSum();
         ++(same?right:wrong);
         if(!same&&wrong==1)flow::note("The play goes another way here: frame %d, %u points instead of %u",frame,pointsNow(),c.points);
-        if(board)InterlockedExchange(&board->wrong,wrong);
+        if(board){InterlockedExchange(&board->wrong,wrong);InterlockedExchange(&board->right,right);}
     }
 }
 }
@@ -202,7 +202,12 @@ void copyInput(){
     if(hidden&&t->step_==STEP_SOUND)t->step_=STEP_SOUND_WAIT;
     if(t->step_==STEP_INTRO||t->step_==STEP_READY){t->step_=STEP_COUNT;t->loadTime=0;}
     if(t->step_==STEP_AVATARS&&demo&&!t->judges.empty())t->judges[0]->SetAuto();
-    if(t->step_!=STEP_PLAY){flow::pressForTest(demo?0:play.down(0));return;}
+    if(t->step_!=STEP_PLAY){
+        // The next frame that is filed is number 0, as the judge will see it, see heldAtZero() in `recorder.cpp`.
+        if(t->step_==STEP_COUNT)Inputs()->SetFrame(-1);
+        flow::pressForTest(demo?0:play.down(0));
+        return;
+    }
     if(!t->frame){
         if(!demo&&chartSum()!=play.head().chart){
             flow::note("The chart of song %d is another one here",Options()->stageId);

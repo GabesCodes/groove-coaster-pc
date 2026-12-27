@@ -9,8 +9,8 @@
  * The player's own song is not touched. His picture stays as large as it is without friends, and nothing is drawn on it. The running
  * game never waits for a copy. Everything here is off at first.
  *
- * Until there are friends over the internet, recorded plays of the same song stand in for them, the newest first, and where there are
- * none, the game's own demo player.
+ * In a match (`room.hpp`) the streams arrive from the others while they play. Without a room, recorded plays of the same song can stand
+ * in for friends, the newest first, and where there are none, the game's own demo player.
  */
 #pragma once
 #include "../flow/flow.hpp"

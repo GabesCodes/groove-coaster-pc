@@ -1,0 +1,519 @@
+"""Link Play over a real network connection: several games on this computer play together in rooms.
+
+    python decomp/tests/test_room.py              # about 6 minutes
+    python decomp/tests/test_room.py --only lag   # one part
+
+Build gc471_pc and soft9 first, and run `test_pc.py` once, whose card is used. Never needs a display, and nothing can come in from outside:
+all connections stay on this computer. Every player is a whole game with a folder of its own. They find each other by the code of the room,
+connect to the relay in the host's game, and play in real time with imperfect presses. In most parts something stands between them that
+does what a bad network does.
+
+1. plain: two players, two matches one after the other, with different difficulties.
+2. four: four players.
+3. lag: 90 ms each way, and up to 60 more that change all the time.
+4. loss: as on a line that loses packets: now and then everything stands still for 0.2 to 0.5 seconds.
+5. cut: the connection is cut in the middle of the song, twice, once for longer than a friend is shown. It comes back by itself.
+6. guest: the guest's game is ended from outside in the song.
+7. host: the same with the host's game, in which the relay is.
+8. leave: the guest leaves the song.
+9. menus: the same by hand, through the menus: one player hosts and chooses the song, the other types the code. Both say that they are ready,
+   meet before the song and see it begin.
+10. strangers: a wrong code, a fifth player, another version, noise and lies from a player who does not follow the rules.
+
+In every match the friend's play, as his hidden copy shows it, has to be his own: a sum over all that judge and score know is compared every
+half a second. What a player pressed himself is recorded as always, and gives the same song in every frame again.
+"""
+import argparse
+import base64
+import concurrent.futures
+import os
+import pathlib
+import random
+import re
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import threading
+import time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import test_link  # noqa: E402
+from test_link import OUT, ROOT, compare, game_data, presses, songs, watch  # noqa: E402
+
+HERE = OUT / f"room-{os.getpid()}"
+EXE = ROOT / "build/Win32/Release/gc471_pc.exe"
+SONGS = "411"                                                          # a short one
+ports = iter(range(47200 + os.getpid() % 90 * 20, 49150))               # below those that Windows gives away by itself
+
+
+def look_up(look, code, wait=60.0):
+    """Asks for a code as the game does. Returns the port of its relay, or None."""
+    end = time.time() + wait
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.settimeout(.3)
+        while time.time() < end:
+            try:
+                s.sendto(f"GC4MAX-LINK? 1 {code}".encode(), ("127.0.0.1", look))
+                answer = s.recv(200).decode().split()
+                if answer[:3] == ["GC4MAX-LINK!", "1", code]:
+                    return int(answer[3])
+            except OSError:
+                time.sleep(.1)
+    return None
+
+
+class BadNetwork:
+    """Stands between a player and the relay. Bytes keep their order, as they do on every connection of this kind."""
+
+    def __init__(self, look, code, delay=0.0, wobble=0.0, stalls=0.0, seed=1):
+        """delay and wobble are seconds each way. stalls is how often in a second everything stands still."""
+        self.look, self.code, self.delay, self.wobble, self.stalls = look, code, delay, wobble, stalls
+        self.dice, self.closed, self.pairs, self.refuses, self.connections, self.waits = random.Random(seed), False, [], False, 0, 0
+        self.door = socket.create_server(("127.0.0.1", 0))
+        self.port = self.door.getsockname()[1]
+        threading.Thread(target=self.accept, daemon=True).start()
+
+    def accept(self):
+        """Takes connections."""
+        while not self.closed:
+            try:
+                a, _ = self.door.accept()
+            except OSError:
+                return
+            if self.refuses:
+                a.close()
+                continue
+            port = look_up(self.look, self.code)
+            if not port:
+                a.close()
+                continue
+            b = socket.create_connection(("127.0.0.1", port))
+            self.connections += 1
+            self.pairs.append((a, b))
+            for x, y in ((a, b), (b, a)):
+                x.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                threading.Thread(target=self.carry, args=(x, y), daemon=True).start()
+
+    def carry(self, x, y):
+        """Carries bytes from one to the other, each piece at its time."""
+        pieces, more, over = [], threading.Condition(), [False]
+
+        def deliver():
+            """Hands the pieces over."""
+            while True:
+                with more:
+                    while not pieces and not over[0]:
+                        more.wait()
+                    if not pieces:
+                        break
+                    due, data = pieces.pop(0)
+                time.sleep(max(0, due - time.time()))
+                try:
+                    y.sendall(data)
+                except OSError:
+                    break
+            for s in (x, y):
+                try:
+                    s.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+        threading.Thread(target=deliver, daemon=True).start()
+        last = stands = 0.0
+        while True:
+            try:
+                data = x.recv(65536)
+            except OSError:
+                data = b""
+            now = time.time()
+            if not data:
+                with more:
+                    over[0] = True
+                    more.notify()
+                return
+            if self.stalls and now > stands and self.dice.random() < self.stalls / 10:   # about ten pieces come in a second
+                stands = now + self.dice.uniform(.2, .5)
+                self.waits += 1
+            last = max(last, stands, now + self.delay + self.dice.random() * self.wobble)
+            with more:
+                pieces.append((last, data))
+                more.notify()
+
+    def cut(self):
+        """Cuts all connections."""
+        pairs, self.pairs = self.pairs, []
+        for pair in pairs:
+            for s in pair:
+                try:
+                    s.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+
+    def close(self):
+        """Ends it."""
+        self.closed = True
+        self.door.close()
+        self.cut()
+
+
+class Player:
+    """A running game with a test player who goes into a room by himself."""
+    all = []                                                           # every one that was started
+
+    def __init__(self, name, look, seed, *sets, code="TESTAA", host=False, rounds=1, options=(), blind=True):
+        """Starts it."""
+        self.folder = HERE / name
+        self.folder.mkdir(parents=True)
+        shutil.copyfile(OUT / "pc/card.sav", self.folder / "arcade.sav")
+        env = dict(game_data(), **{k: str(self.folder) for k in ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP")}, **({"SOFT9_BLIND": "1"} if blind else {}))
+        all_ = ["link.auto=1", "link.here=1", f"link.look={look}", f"link.rounds={rounds}", "picture.wide=1", "wide.width=3440", "wide.height=1440", "wide.always=1",
+                f"link.trace={self.folder / 'trace.bin'}", f"link.code={code}" if host else f"link.join={code}", *([f"link.songs={SONGS}"] if host else []), *sets]
+        self.process = subprocess.Popen([str(HERE / "exe/gc471_pc.exe"), "--profile", str(self.folder), "--quick", "--free", "99", *map(str, options),
+                                         *[x for s in all_ for x in ("--set", s)], *presses(seed)], env=env, cwd=self.folder)
+        Player.all.append(self)
+
+    def log(self):
+        """What it has written so far."""
+        try:
+            return (self.folder / "arcade.log").read_text(errors="replace")
+        except OSError:
+            return ""
+
+    def reach(self, text, wait=150.0):
+        """Waits until this is in the log. False when it does not come."""
+        end = time.time() + wait
+        while time.time() < end:
+            if re.search(text, self.log()):
+                return True
+            if self.process.poll() is not None:
+                return bool(re.search(text, self.log()))
+            time.sleep(.05)
+        return False
+
+    def finish(self, wait=200.0):
+        """Waits for its end. Returns the exit code."""
+        try:
+            return self.process.wait(wait)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            return "timeout"
+
+    def results(self):
+        """Own points in each match."""
+        return {int(n): int(p) for n, p in re.findall(r"Link: match (\d+), own result (\d+) points", self.log())}
+
+    def friends(self):
+        """Points of the others: {(match, seat): points}."""
+        return {(int(n), int(s)): int(p) for n, s, p in re.findall(r"Link: match (\d+), seat (\d) has (\d+) points", self.log())}
+
+    def shown(self):
+        """For each friend: pictures, how many frames he was behind, pictures of the window without him, checks wrong and right."""
+        return [(int(a), float(b), int(c), int(d), int(e), int(f)) for a, b, c, d, e, f in re.findall(
+            r"Friend \d: (\d+) different pictures, ([\d.]+) frames behind, \d+ at most, (\d+) times none; (\d+) checks were wrong, (\d+) right; shown (\d+)", self.log())]
+
+    def begins(self):
+        """Clock at the beginning of each song, in ms."""
+        return [int(t) for t in re.findall(r"Link: the song of match \d+ runs, clock (\d+) ms", self.log())]
+
+    def recorded(self):
+        """Plays the recorded files again. Returns frames, frames that differ, plays that are not complete, and how many files there were."""
+        files = sorted((self.folder / "plays").glob("*.gcplay"))
+        again, code, _ = watch(self.folder.name + "-again", files)
+        made = [s for s in songs(self.folder / "trace.bin") if len(s[1]) > 1000]
+        frames, wrong, short = compare(made, again)
+        return frames, wrong, short + (code != 0), len(files)
+
+
+def text(players):
+    """How the friends were seen, for the report."""
+    return "; ".join(", ".join(f"{p[0]} pictures, {p[1]:.0f} frames behind on average, {p[5]} at most, {p[4]} checks right, {p[3]} wrong" for p in x.shown()) or "no friend shown" for x in players)
+
+
+def agree(players, rounds=1):
+    """Whether all finished every match, and everybody knows the points of everybody."""
+    good = all(len(p.results()) == rounds for p in players)
+    for seat, p in enumerate(players):
+        for other in players:
+            if other is not p:
+                good &= all(other.friends().get((n, seat)) == points for n, points in p.results().items())
+    return good
+
+
+def right(players, least=40):
+    """Whether every friend was shown, and his play was his own."""
+    return all(p.shown() and all(s[3] == 0 and s[4] >= least and s[0] > 500 for s in p.shown()) for p in players)
+
+
+def plain(expect):
+    """Part 1."""
+    look = next(ports)
+    players = [Player("plain-host", look, 1, "link.difficulty=2", host=True, rounds=2), Player("plain-guest", look, 2, "link.difficulty=1", rounds=2)]
+    codes = [p.finish(330) for p in players]
+    apart = [abs(a - b) for a, b in zip(*(p.begins() for p in players))]
+    expect(codes == [0, 0] and agree(players, 2) and right(players, 80) and len(apart) == 2 and max(apart) < 150 and players[0].results() != players[1].results(),
+           f"two players, two matches: exit codes {codes}, points {[list(p.results().values()) for p in players]}, the songs began {apart} ms apart; {text(players)}")
+    for p in players:
+        frames, wrong, short, files = p.recorded()
+        expect(frames > 5000 and not wrong and not short and files == 2, f"{p.folder.name}: {files} own plays give the same judge and score again: {frames} frames, {wrong} differ")
+
+
+def four(expect):
+    """Part 2."""
+    look = next(ports)
+    players = [Player("four-0", look, 11, "link.difficulty=2", "link.players=4", host=True)]
+    for n in (1, 2, 3):
+        players[0].reach("a room is open") if n == 1 else players[0].reach(f"seat {n - 1} is a player")
+        players.append(Player(f"four-{n}", look, 11 + n, f"link.difficulty={n - 1}"))
+    codes = [p.finish() for p in players]
+    starts = [p.begins()[0] if p.begins() else 0 for p in players]
+    expect(codes == [0] * 4 and agree(players) and right(players) and all(len(p.shown()) == 3 for p in players) and max(starts) - min(starts) < 150,
+           f"four players: exit codes {codes}, points {[list(p.results().values()) for p in players]}, the songs began within {max(starts) - min(starts)} ms; {text(players[:1])}")
+
+
+def through(name, expect, **bad):
+    """Parts 3 and 4."""
+    look = next(ports)
+    net = BadNetwork(look, "TESTAA", **bad)
+    host = Player(f"{name}-host", look, 21, "link.difficulty=2", host=True)
+    host.reach("a room is open")
+    guest = Player(f"{name}-guest", look, 22, "link.difficulty=1", f"link.via=ws://127.0.0.1:{net.port}")
+    codes = [p.finish() for p in (host, guest)]
+    net.close()
+    apart = [abs(a - b) for a, b in zip(host.begins(), guest.begins())]
+    expect(codes == [0, 0] and agree([host, guest]) and right([host, guest]) and net.connections == 1 and apart and apart[0] < 150 and (not bad.get("stalls") or net.waits > 5),
+           f"{name}: exit codes {codes}, {net.waits} times it stood still, the songs began {apart} ms apart; {text([host, guest])}")
+
+
+def lag(expect):
+    """Part 3."""
+    through("lag", expect, delay=.09, wobble=.06)
+
+
+def loss(expect):
+    """Part 4."""
+    through("loss", expect, delay=.04, wobble=.02, stalls=.4)
+
+
+def cut(expect):
+    """Part 5."""
+    look = next(ports)
+    net = BadNetwork(look, "TESTAA", delay=.03)
+    host = Player("cut-host", look, 31, "link.difficulty=2", host=True)
+    host.reach("a room is open")
+    guest = Player("cut-guest", look, 32, "link.difficulty=1", f"link.via=ws://127.0.0.1:{net.port}")
+    ran = guest.reach("the song of match 1 runs")
+    time.sleep(15)
+    net.cut()
+    time.sleep(15)
+    net.refuses = True
+    net.cut()
+    time.sleep(5)
+    net.refuses = False
+    codes = [p.finish() for p in (host, guest)]
+    net.close()
+    lost = guest.log().count("Link: the connection is lost") + guest.log().count("the relay has closed")
+    expect(ran and codes == [0, 0] and agree([host, guest]) and right([host, guest]) and net.connections == 3 and lost >= 2,
+           f"cut: exit codes {codes}, {net.connections} connections, both have all results; {text([host, guest])}")
+
+
+def ended(name, expect, who):
+    """Parts 6 to 8."""
+    look = next(ports)
+    host = Player(f"{name}-host", look, 41, "link.difficulty=2", host=True)
+    host.reach("a room is open")
+    guest = Player(f"{name}-guest", look, 42, "link.difficulty=1", *(["link.leave=900"] if name == "leave" else []))
+    players = [host, guest]
+    if name == "leave":
+        codes = [p.finish() for p in players]
+        stays, leaves = host, guest
+        fine = codes == [0, 0] and "The player leaves song" in guest.log() and not guest.results()
+    else:
+        leaves, stays = players[who], players[1 - who]
+        ran = leaves.reach("the song of match 1 runs")
+        time.sleep(15)
+        leaves.process.kill()
+        leaves.process.wait()
+        codes = [stays.finish()]
+        fine = ran and codes == [0]
+    frames, wrong, short, files = stays.recorded()
+    expect(fine and len(stays.results()) == 1 and frames > 2500 and not wrong and not short and all(s[3] == 0 and s[4] > 15 for s in stays.shown()) and stays.shown(),
+           f"{name}: exit code {codes}, the other one finishes with {list(stays.results().values())} points, {frames} frames of his play, {wrong} differ; {text([stays])}")
+
+
+def guest_ends(expect):
+    """Part 6."""
+    ended("guest", expect, 1)
+
+
+def host_ends(expect):
+    """Part 7."""
+    ended("host", expect, 0)
+
+
+def leave(expect):
+    """Part 8."""
+    ended("leave", expect, 1)
+
+
+def menus(expect):
+    """Part 9."""
+    look = next(ports)
+    # The menu opens in the song list. Its sixth line is Link Play. A dot is a pause of eight frames.
+    opens = ("--list", "U" * 400, "--repeat", "CSelectMusicTask+1400-1403:100000:1024", "--shots", 40)
+
+    def one(name, letters, *sets, host=False):
+        """A player who uses the menus."""
+        folder = HERE / f"{name}-pictures"
+        folder.mkdir()
+        return Player(name, look, 61 + host, "link.auto=0", "link.menu=1", "picture.wide=0", "wide.width=0", "wide.always=0", "test.from=3900", *sets, host=host, blind=False,
+                      options=(*opens, folder, "--panel", "DDDDDB" + letters))
+    host = one("menus-host", "B" + "." * 90 + "DBBBB" + "." * 12 + "UB", "link.name=HOST", host=True)
+    guest = one("menus-guest", "DB" + "testaa" + "." * 40 + "B" + "." * 75 + "B", "link.name=GUEST", "link.avatar=3")
+    ran = [p.reach("the song of match 1 runs") for p in (host, guest)]
+    for p in (host, guest):
+        p.process.kill()
+        p.process.wait()
+    log = host.log()
+    expect(all(ran) and "Link: the song is" in log and "match 1 begins" in log and "seat 1 is a player" in log and "Pause in song" not in log,
+           f"menus: a room is hosted, joined with its code typed in, a song chosen, both are ready, and the song runs: {ran}")
+
+
+class Stranger:
+    """A player that is not the game. Speaks the language of `relay.hpp`, or something else."""
+
+    def __init__(self, port, code, key=None, host=False, raw=None):
+        """Connects. `status` is the relay's number."""
+        self.s = socket.create_connection(("127.0.0.1", port))
+        self.s.settimeout(5)
+        self.key = key or os.urandom(16).hex()
+        self.s.sendall((raw or f"GET /v1/{code}?key={self.key}{'&host=1' if host else ''} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                               f"Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: {base64.b64encode(os.urandom(16)).decode()}\r\n\r\n").encode())
+        self.got = b""
+        try:
+            while b"\r\n\r\n" not in self.got:
+                more = self.s.recv(4096)
+                if not more:
+                    break
+                self.got += more
+        except OSError:
+            pass
+        head, _, self.got = self.got.partition(b"\r\n\r\n")
+        self.status = int(head.split()[1]) if head else 0
+
+    def send(self, data, kind=2, last=True):
+        """Sends a message."""
+        size = bytes([128 | len(data)]) if len(data) < 126 else bytes([254]) + struct.pack(">H", len(data))
+        try:
+            self.s.sendall(bytes([(128 if last else 0) | kind]) + size + bytes(4) + data)
+            return True
+        except OSError:
+            return False
+
+    def close(self):
+        """Hangs up."""
+        self.s.close()
+
+
+def number(value):
+    """A number in a message."""
+    out = bytearray()
+    while value > 127:
+        out.append(value & 127 | 128)
+        value >>= 7
+    return bytes(out + bytes([value]))
+
+
+def strangers(expect):
+    """Part 10."""
+    look = next(ports)
+    host = Player("strangers-host", look, 51, "link.difficulty=2", "link.players=2", host=True)
+    port = look_up(look, "TESTAA")
+    lost = Player("strangers-lost", look, 52, code="WRONGG")
+    status = [Stranger(port, "WRONGG").status, Stranger(port, "TESTAA", host=True).status, Stranger(port, "TESTAA", raw="GET / HTTP/1.1\r\n\r\n").status,
+              Stranger(port, "TESTAA", key="short").status]
+    seats = [Stranger(port, "TESTAA") for _ in range(4)]
+    expect(status == [404, 409, 400, 400] and [s.status for s in seats] == [101, 101, 101, 423] and look_up(look, "WRONGG", 1) is None,
+           f"refused: {status} for a wrong code, a second host and nonsense, {[s.status for s in seats]} for four more players; nobody answers to a wrong code")
+    old = seats[0]
+    old.send(b"Ac" + number(99) + number(1) + b"what this means in version 99")
+    dice = random.Random(9)
+    # Lies in the form of messages: strange numbers, places far away, a play that is none.
+    huge = 0xffffffff
+    lies = [b"As" + b"".join(map(number, n)) for n in ((3, 99, 1, 1, 1), (3, 1, huge, 1, 1), (3, 1, 1, 77, 1), (1,), (3, 0, 0, 2, 5))]
+    lies += [b"Ap" + number(n) + number(at) + bytes(dice.randrange(256) for _ in range(300)) for n in (0, 1, huge) for at in (0, 5, 300000, huge)]
+    lies += [b"Ag" + number(5) + number(1), b"Ab" + number(7) + number(411) + number(15), b"Ao" + number(1) + number(0), b"Ar" + number(1) + number(7) + number(huge) * 6, b"A!" + number(huge), b"A?", b"A", b"T", b"T\x09x"]
+    seats[1].send(b"Ac" + number(1) + number(1) + number(8) + b"\xff\x81ABCDEF" + number(huge) * 3)
+    for lie in lies:
+        seats[1].send(lie)
+    for _ in range(150):
+        seats[1].send(b"A" + bytes(dice.randrange(256) for _ in range(dice.randrange(60))))
+        time.sleep(.002)
+    seats[2].s.sendall(bytes(dice.randrange(256) for _ in range(3000)))
+    flood = Stranger(port, "TESTAA", key=seats[1].key)                 # the same player once more: his first connection ends
+    sent = 0
+    while sent < 3000 and flood.send(b"Aq" + bytes(1000)):
+        sent += 1
+    time.sleep(1)
+    again = Stranger(port, "TESTAA", key=old.key)
+    code = lost.finish(90)
+    expect(host.process.poll() is None and again.status == 101 and sent < 3000 and code == 0 and "no connection, reason 1" in lost.log(),
+           f"lies, noise and a flood, which ends after {sent} messages: the host's game goes on, and somebody with a wrong code is told so")
+    for s in (*seats, flood, again):
+        s.close()
+    # After all that a real friend comes. The seats of the strangers are only free after a minute, but one is.
+    friend = Player("strangers-friend", look, 53, "link.difficulty=1")
+    joined = friend.reach(r"Link: (connected, seat|no connection)", 60)
+    ran = host.log()
+    host.process.kill()
+    friend.process.kill()
+    expect(joined and "Failed" not in ran and "Stopped" not in ran and "with another version" in ran, "a real player is answered after that, and the other version was noticed")
+
+
+def main():
+    """Runs the test. Exit code 1 with a fault."""
+    parts = {"plain": plain, "four": four, "lag": lag, "loss": loss, "cut": cut, "guest": guest_ends, "host": host_ends, "leave": leave, "menus": menus, "strangers": strangers}
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--only", nargs="*", choices=parts, default=list(parts))
+    parser.add_argument("--exe", default=str(EXE))
+    parser.add_argument("--keep", action="store_true", help="keep the folders of the players")
+    a = parser.parse_args()
+    clock, faults, lock = time.time(), 0, threading.Lock()
+    test_link.EXE = pathlib.Path(a.exe)
+    test_link.HERE = HERE
+    (HERE / "exe").mkdir(parents=True)
+    shutil.copy2(a.exe, HERE / "exe/gc471_pc.exe")
+    shutil.copy2(ROOT / "build/Win32/soft9/Release/d3d9.dll", HERE / "exe")
+
+    def expect(true, what):
+        """Notes a fault unless `true`."""
+        nonlocal faults
+        with lock:
+            print(f"{'ok  ' if true else 'FAIL'} {what}", flush=True)
+            faults += not true
+
+    def part(name):
+        """Runs one. An error in the test is a fault too."""
+        try:
+            parts[name](expect)
+        except Exception as e:                                         # noqa: BLE001
+            expect(False, f"{name}: {type(e).__name__}: {e}")
+    # In real time, so not too many at once: each player is two programs, and those of the part "four" are four.
+    if "four" in a.only:
+        part("four")
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+        list(pool.map(part, [n for n in a.only if n != "four"]))
+    left = subprocess.run(["powershell", "-NoProfile", "-c", f"@(Get-CimInstance Win32_Process -Filter \"Name='gc471_pc.exe'\" | ? {{ $_.CommandLine -match '{HERE.name}[^0-9]' }}).Count"],
+                          capture_output=True, text=True, timeout=120).stdout.strip()
+    expect(left == "0", f"{left} games are left over")
+    for p in Player.all:                                               # after an error in the test itself
+        if p.process.poll() is None:
+            p.process.kill()
+    print(f"{faults} faults; {time.time() - clock:.0f}s")
+    if not faults and not a.keep:
+        shutil.rmtree(HERE)
+    return int(bool(faults))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

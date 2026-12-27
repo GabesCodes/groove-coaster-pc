@@ -108,7 +108,7 @@ All of this category has smaller levels, also what is drawn pixel by pixel. Thos
 
 ## Link Play: friends beside a song
 
-Friends play the same song on their own computers and see each other. Only the first stage is there: recorded plays stand in for friends, and nothing goes over a network. Everything is off at first, and `link.menu=1` in `pc.ini` puts "Link Play" into the menu.
+Friends play the same song on their own computers and see each other. They meet in a room on the local network. Without a room, recorded plays can stand in for them, for practice. Everything is off at first, and `link.menu=1` in `pc.ini` puts "Link Play" into the menu.
 
 **The own song is not touched.** It is judged, timed and drawn as without friends. Its picture keeps its size, nothing is drawn on it, and the running game never waits for anybody.
 
@@ -123,6 +123,24 @@ Friends play the same song on their own computers and see each other. Only the f
 `gc471_pc --watch <file>` plays one recorded play in the window, or all that a `.txt` file names.
 
 `test_link.py` proves that a play gives the same judge and score in every frame, that wrong plays are noticed, that the own picture stays the same in every pixel, and what happens when a copy or the game ends. For tests: `link.files` names plays, divided by `|`, `link.wait` has the game wait for its copies so that pictures can be compared, `link.pixels` goes through memory in any case, `link.keep` keeps songs that were left, `link.trace` writes judge and score of every frame, `link.stall` stands still for 120 ms every so many frames, `link.blind` runs copies without pictures, `link.plays` is another folder for the plays, and `pace.hertz` stands in for a monitor.
+
+### Rooms and the network
+
+**Everybody connects to a relay, nobody to another player.** `relay.hpp` has its language, a few letters over a WebSocket, and the relay for a local network. That one runs on a thread inside the host's game, so there is no server to start, no account, and nothing to pay. The relay passes messages on and understands none of them. A relay on the internet has to speak the same language; `link.relay=wss://...` in `pc.ini` names one. There is none yet.
+
+**A code of six letters names the room.** On a local network the guest's game asks all computers for the code, and only the game with that code answers with its port. So nobody types an address. When a game opens a room for the first time, Windows asks whether it may be reached from the network.
+
+**The game never waits for the network.** `wire.hpp` has two threads that connect, listen, send and connect again. The main loop only takes what has arrived (`roomFrame()`). A lost player keeps his seat for a minute, and gets everything that he has missed when he is back.
+
+**A match goes like a course with one song** (`room.hpp`). The host chooses the song, and all say that they are ready. Then the game's own screens follow, so everybody has his own difficulty, item and sounds. In the second before the song, in which the arcade game draws nothing, each game is held until all are there. Meanwhile the others measure how far the host's clock is from theirs. He then names a moment three seconds ahead by his clock, so all songs begin together, within some hundredths of a second, also when that message is late. After that nothing is held any more. In a match there is no pause and no restart; the key for the menu pressed twice leaves the song.
+
+**During the song** the stream of the own play goes out ten times a second, 100 to 200 bytes each time at most. The recorder writes it a second time for this, with marks that say up to which frame everything is known (`livePlay()`). `feed()` in `link.cpp` hands it to the friend's copy and decides how far behind he is shown: 10 frames at least. When something is missing, his picture stands still and he is shown a little later from then on, up to 2.5 seconds. After some seconds with time to spare he comes closer again.
+
+**What others send is not trusted.** Lengths, numbers and places are checked in one place (`Taker` in `numbers.hpp`, `hear()` in `room.cpp`), messages from another version are not read, and a play that makes no sense only ends the copy that plays it. Before a match the sums of the chart files are compared, and the play carries a sum of its chart too.
+
+**The pages** are in `lobby.cpp`. "Call a test friend" starts a second game without a window, whose test player joins the room over the same connection as anybody else.
+
+`test_room.py` plays whole matches between several games on one computer, with lag, lost packets, cut connections, games that are ended from outside, and a player who sends lies. For tests: `link.auto` has the test player go into a room by himself, `link.join`, `link.code` and `link.songs` say which one and what to play, `link.rounds` and `link.players` how many matches and players, `link.difficulty` his difficulty, `link.leave` the frame in which he leaves, `link.here` keeps all connections on this computer, `link.look` is another port to look for codes, `link.via` leads through a stand-in for a bad network, and `link.name` and `link.avatar` are what the others see.
 
 ## How port and game meet
 

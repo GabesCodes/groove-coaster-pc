@@ -106,6 +106,7 @@ void restartSong(){
     Tune()->Free();
     Tune()->Start();
 }
+void leaveSong(){leave();}
 void watchSong(){
     const bool now=flow::hasTask("CGameMainTask");
     if(now&&!there){memcpy(hits,CurrentSession()->extra.hits,sizeof hits);left=false;}

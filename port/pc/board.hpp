@@ -47,7 +47,8 @@ struct Board {
         madeHeight,                ///< See #madeWidth.
         shared,                    ///< Not 0: they lie on the graphics card, see #handles. 0: in the memory with `-pictures` in its name.
         handles[kPictures],        ///< Direct3D's names for them.
-        wrong;                     ///< Checks of the play that did not agree.
+        wrong,                     ///< Checks of the play that did not agree.
+        right;                     ///< And those that did.
     volatile BYTE stream[kStreamRoom]; ///< The play, see `plays.hpp`.
 };
 constexpr unsigned kBoardMark=0x4c504347; ///< The first number of a Board.

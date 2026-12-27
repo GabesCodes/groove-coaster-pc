@@ -15,6 +15,7 @@
 #include "missions.hpp"
 #include "pages.hpp"
 #include "records.hpp"
+#include "room.hpp"
 #include "store.hpp"
 #include <iterator>
 #include <utility>
@@ -233,7 +234,7 @@ bool earned=false,                 ///< It has earned a trophy.
 /** Points so far. */
 unsigned total(){unsigned n=0;for(auto& d:done)n+=d.score;return n;}
 /** Whether a course can begin: in the song list of Free Play. */
-bool canBegin(){return state==STATE_NONE&&freePlay()&&!freePlayStopped()&&canFind();}
+bool canBegin(){return state==STATE_NONE&&!matchOn()&&freePlay()&&!freePlayStopped()&&canFind();}
 /** Begins a course. False when that is not possible now. */
 bool begin(const Course& c){
     if(!canBegin()||c.songs.size()<kLeast)return false;
@@ -601,6 +602,7 @@ void showCourseStrip(){
 
 void courseListReady(){
     listThere=true;
+    matchListReady();
     if(setting("courses.always",0)&&canMark()&&canBegin())begin(readOwn(1)); // for tests: the random player hardly finds the page
 }
 CourseView courseView(){
@@ -613,8 +615,9 @@ CourseView courseView(){
     for(size_t i=0;i<running.songs.size();++i)v.songs.push_back({titleOf(running.songs[i]),chartName(running.songs[i]),i<done.size()?done[i].score:0});
     return v;
 }
-bool courseBegins(){return state==STATE_CHOSEN;}
+bool courseBegins(){return state==STATE_CHOSEN||matchBegins();}
 bool nextCourseSong(){
+    if(nextMatchSong())return true;
     if(state==STATE_STOPPED)dropCourse();
     if(state!=STATE_CHOSEN&&state!=STATE_RUNNING)return false;
     if(std::exchange(again,false)){done.clear();flow::note("Course: %s begins again",running.key.c_str());}
@@ -642,6 +645,7 @@ bool courseCount(int* song,int* all){
     return true;
 }
 void courseResult(const PlayResult& r){
+    matchResult(r);
     if(state!=STATE_RUNNING)return;
     const bool good=setting("courses.pretend",0)!=0;                    // for tests: their player is not that good
     done.push_back({r.base+r.chainBonus+r.clearBonus,r.clear||good,r.fullChain||good});
@@ -663,10 +667,10 @@ void leaveCourse(bool restart){
         flow::note("Course: %s is stopped in song %d",running.key.c_str(),int(done.size())+1);
     }
 }
-bool courseStopped(){return state==STATE_STOPPED;}
+bool courseStopped(){return state==STATE_STOPPED||matchStopped();}
 bool courseSkipsSong(){
     decided=true;
-    if(state!=STATE_STOPPED)return false;
+    if(!courseStopped())return false;
     Options()->keysEarned-=CurrentSession()->KeysFor(unsigned(Options()->stageId));
     return true;
 }

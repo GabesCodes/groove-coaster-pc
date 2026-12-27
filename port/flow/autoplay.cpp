@@ -121,13 +121,16 @@ unsigned autoplay(bool guest){
     if(!now){
         // In a song: both buttons in turn, four times a second.
 #ifdef PC_EDITION
-        // For tests: the same presses in the same frames of a song, or none.
+        // For tests: the left button is down from the loading to the third frame of the song.
+        if(pc::setting("test.play",0)==3&&hasTask("CGameMainTask"))return Tune()->Step()!=STEP_PLAY||Tune()->frame<3?BUTTON:0;
+        // The same presses in the same frames of a song, or none.
         if(const int kind=pc::setting("test.play",0);kind&&hasTask("CGameMainTask")&&Tune()->Step()==STEP_PLAY){if(kind==2)return 0;beat=unsigned(Tune()->frame);}
 #endif
         if(hasTask("CGameMainTask"))return beat%30<3?BUTTON:beat%30>=15&&beat%30<18?BUTTON<<5:0;
         return 0;
     }
 #ifdef PC_EDITION
+    if(!strcmp(now->task,"CSelectMusicTask")&&pc::setting("link.auto",0))return 0; // he waits for a match, see `room.cpp`
     if(unsigned bits=0;!strcmp(now->task,"CSelectMusicTask")&&pc::followListOrders(bits))return bits;
     if(unsigned bits=0;playFree(now->task,age,bits))return bits;
     // "No" to the card, then a press on the screen that waits for one.

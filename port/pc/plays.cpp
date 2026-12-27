@@ -4,73 +4,43 @@
  */
 #include "plays.hpp"
 #include "hd_image.hpp"
+#include "numbers.hpp"
 #include <algorithm>
 
 namespace pc {
 namespace {
 constexpr std::uint8_t kMark[4]={'G','C','P','L'}; ///< The first four bytes.
 constexpr int kLongest=60*60*20;   ///< No song has more frames, 20 minutes.
-/** Adds a number. */
-void put(std::vector<std::uint8_t>& out,unsigned v){
-    for(;v>127;v>>=7)out.push_back(std::uint8_t(v|128));
-    out.push_back(std::uint8_t(v));
-}
-/** Adds a number that may be negative. */
-void putSigned(std::vector<std::uint8_t>& out,int v){put(out,unsigned(v)<<1^unsigned(v>>31));}
-/** Takes numbers from a part of a stream. */
-struct Taker {
-    const std::uint8_t* from;      ///< The next byte.
-    const std::uint8_t* to;        ///< The one behind the last.
-    bool enough=true,              ///< There were enough bytes.
-        good=true;                 ///< They made sense.
-    /** A byte. */
-    unsigned byte(){if(from==to){enough=false;return 0;}return *from++;}
-    /** A number. */
-    unsigned number(){
-        unsigned v=0;
-        for(int shift=0;shift<35;shift+=7){
-            const unsigned b=byte();
-            if(!enough)return 0;
-            if(shift==28&&b>15)break;
-            v|=(b&127)<<shift;
-            if(b<128)return v;
-        }
-        good=false;
-        return 0;
-    }
-    /** A number that may be negative. */
-    int either(){const unsigned v=number();return int(v>>1^(0u-(v&1)));}
-};
 }
 unsigned playSum(const void* data,size_t size,unsigned before){return crc32({static_cast<const char*>(data),size},before);}
 
 PlayWriter::PlayWriter(const PlayHead& h):bytes(std::begin(kMark),std::end(kMark)){
     std::vector<std::uint8_t> in;
     for(int v:{h.song,h.difficulty,h.item,h.skin,h.sound,h.avatar,h.title,h.navigator,h.tune,h.tunes,h.judge})putSigned(in,v);
-    put(in,h.chart);put(in,h.when);
+    putNumber(in,h.chart);putNumber(in,h.when);
     const auto size=std::min<size_t>(h.name.size(),32);
-    put(in,unsigned(size));
+    putNumber(in,unsigned(size));
     in.insert(in.end(),h.name.begin(),h.name.begin()+ptrdiff_t(size));
     bytes.push_back('H');
-    put(bytes,unsigned(kPlayVersion));put(bytes,unsigned(in.size()));
+    putNumber(bytes,unsigned(kPlayVersion));putNumber(bytes,unsigned(in.size()));
     bytes.insert(bytes.end(),in.begin(),in.end());
 }
 void PlayWriter::input(int frame,unsigned down){
     if(down==bits)return;
     bytes.push_back('I');
-    put(bytes,unsigned(frame-last));put(bytes,down);
+    putNumber(bytes,unsigned(frame-last));putNumber(bytes,down);
     last=frame;bits=down;
 }
 void PlayWriter::check(const PlayCheck& c){
     bytes.push_back('C');
-    put(bytes,unsigned(c.frame));put(bytes,c.points);put(bytes,c.chain);
+    putNumber(bytes,unsigned(c.frame));putNumber(bytes,c.points);putNumber(bytes,c.chain);
     for(int i=0;i<4;++i)bytes.push_back(std::uint8_t(c.sum>>8*i));
 }
-void PlayWriter::known(int frame){bytes.push_back('N');put(bytes,unsigned(frame));}
+void PlayWriter::known(int frame){bytes.push_back('N');putNumber(bytes,unsigned(frame));}
 void PlayWriter::end(const PlayEnd& e){
     bytes.push_back('E');
-    put(bytes,unsigned(e.frames));put(bytes,e.points);put(bytes,e.chain);
-    for(const unsigned n:e.hits)put(bytes,n);
+    putNumber(bytes,unsigned(e.frames));putNumber(bytes,e.points);putNumber(bytes,e.chain);
+    for(const unsigned n:e.hits)putNumber(bytes,n);
     bytes.push_back(e.cleared);
     const unsigned sum=playSum(bytes.data(),bytes.size());
     for(int i=0;i<4;++i)bytes.push_back(std::uint8_t(sum>>8*i));

@@ -41,11 +41,12 @@ void slow(){
 }
 void prepareQuickStart(bool always){
     std::error_code e;
-    if((always||setting("start.quick",0))&&std::filesystem::exists(flow::savePath(),e))wanted=true;
+    // A test player for Link Play also gets through the name entry by himself.
+    if((always||setting("start.quick",0))&&(std::filesystem::exists(flow::savePath(),e)||setting("link.auto",0)))wanted=true;
 }
 bool rushing(){
     if(!wanted)return false;
-    if(flow::naming()||frames>kMost){endQuickStart();return false;}
+    if((flow::naming()&&!setting("link.auto",0))||frames>kMost){endQuickStart();return false;}
     for(auto* task:{"CTrophyRewardTask","CEventRewardTask","CStampTask"})if(flow::hasTask(task)){slow();return false;}
     if(!now){now=true;runFrames(true);}
     return true;

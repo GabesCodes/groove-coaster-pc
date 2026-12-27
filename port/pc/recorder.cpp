@@ -22,12 +22,15 @@
 #include "../../decomp/tests/judge_state.hpp"
 #include "copy.hpp"
 #include "recorder.hpp"
+#include "room.hpp"
 #include "store.hpp"
 
 namespace fs=std::filesystem;
 namespace pc {
 namespace {
-std::unique_ptr<PlayWriter> play;  ///< The one that is being recorded.
+std::unique_ptr<PlayWriter> play,  ///< The one that is being recorded.
+    live;                          ///< See livePlay().
+size_t liveReady=0;                ///< Bytes of #live that can be sent.
 int number=0,                      ///< Counts them.
     last=0;                        ///< The song's frame that was seen last.
 PlayHead head;                     ///< Its head.
@@ -35,8 +38,16 @@ PlayEnd end;                       ///< How it would end now.
 fs::path home;                     ///< See playFolder().
 FILE* trace_=nullptr;              ///< For traceFrame().
 constexpr size_t kKept=500;        ///< Files that stay.
+constexpr int kMarkEvery=6;        ///< Frames from one mark in #live to the next, a tenth of a second.
 /** What the ten switches of the boosters are now. */
 unsigned heldNow(){unsigned bits=0;for(int n=0;n<10;++n)bits|=unsigned(SwitchDown(SWITCH_LEFT+n))<<n;return bits;}
+/**
+ * What the judge takes for the switches of frame 0, when it asks whether one goes down in the first frame.
+ *
+ * The game's history of the switches is a ring that is made anew for every song, about as long as that. So this is nothing, unless the
+ * number of the game's frame has passed a multiple of its size while the song was loading. Then it is what was held at that moment.
+ */
+unsigned heldAtZero(){unsigned bits=0;for(int n=0;n<10;++n)bits|=unsigned(Inputs()->IsAnyDown(n,0))<<n;return bits;}
 /** The bytes of judge and score. */
 const std::vector<char>& state(){
     static std::vector<char> out;
@@ -79,11 +90,13 @@ void begin(){
     head.when=unsigned(time(nullptr));
     if(const char* name=CurrentSession()->SignedIn()?CurrentSession()->Name():"")head.name=std::string(name).substr(0,8);
     play=std::make_unique<PlayWriter>(head);
+    live=matchOn()?std::make_unique<PlayWriter>(head):nullptr;
+    liveReady=0;
     ++number;
     end={};last=0;
 }
 }
-bool recordsPlays(){return !copying()&&(setting("link.record",0)||setting("link.play",0));}
+bool recordsPlays(){return !copying()&&(setting("link.record",0)||setting("link.play",0)||matchOn());}
 unsigned chartSum(){
     // Only what the judge looks at. The rest of a note has pointers in it, and places that are never set.
     unsigned sum=0;
@@ -103,7 +116,9 @@ void recordFrame(){
     auto* t=Tune();
     const bool song=flow::hasTask("CGameMainTask")&&Options()->controllers<MODE_TUTORIAL&&t->judges.size()==1;
     const int step=song?t->step_:STEP_IDLE;
+    if(step==STEP_COUNT&&setting("test.ring",0))Inputs()->SetFrame(-1);  // for tests: as if that happened now, see heldAtZero()
     if(play&&(step!=STEP_PLAY||t->frame<last)){                         // over, left, or begun again
+        if(live&&step==STEP_DONE){live->end(end);liveReady=live->stream().size();}
         if(step==STEP_DONE||setting("link.keep",0)){
             play->end(end);
             keep(*play);
@@ -119,24 +134,32 @@ void recordFrame(){
     if(!play){
         if(t->frame)return;                                            // switched on in the middle of a song
         begin();
-        play->input(0,0);
+        play->input(0,heldAtZero());
+        if(live)live->input(0,heldAtZero());
     }else if(t->frame!=last){
         auto* s=t->Score(0);
         last=end.frames=t->frame;
         end.points=pointsNow();end.chain=unsigned(s->MaxChain());end.cleared=s->IsClear();
         for(int i=0;i<4;++i)end.hits[i]=unsigned(s->CountOf(i));
-        if(t->frame%kCheckEvery==0)play->check({t->frame,end.points,unsigned(s->Chain()),judgeSum()});
+        if(t->frame%kCheckEvery==0){
+            const PlayCheck c{t->frame,end.points,unsigned(s->Chain()),judgeSum()};
+            play->check(c);
+            if(live)live->check(c);
+        }
         traceFrame(heldNow());
     }else return;                                                      // the player leaves, and the song does not go on
     if(const int every=setting("link.stall",0);every&&t->frame%every==0)Sleep(120); // for tests: a computer that stands still now and then
     // What is held now is filed for the next frame of the song, and judged there.
     play->input(t->frame+1,heldNow());
+    if(!live)return;
+    live->input(t->frame+1,heldNow());
+    if(t->frame%kMarkEvery==0){live->known(t->frame+1);liveReady=live->stream().size();}
 }
 void endPlays(){
     if(play&&setting("link.keep",0)){play->end(end);keep(*play);}
     play.reset();
 }
-const PlayWriter* playNow(int& n){n=number;return play.get();}
+const PlayWriter* livePlay(int& n,size_t& ready){n=number;ready=liveReady;return live.get();}
 void keepPlays(const wchar_t* profile){home=profile;}
 fs::path playFolder(){
     if(const auto other=settingText("link.plays","");!other.empty())return fs::path(std::u8string(other.begin(),other.end()));

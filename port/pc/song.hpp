@@ -12,6 +12,8 @@ bool songRuns();
 void openSongMenu();
 /** Begins the running song again, at once. Nothing happens unless a song runs. */
 void restartSong();
+/** Goes back to the song list at once. The song counts for nothing. Nothing happens unless a song runs. */
+void leaveSong();
 /** Watches the songs: once a frame, after the game's tasks. */
 void watchSong();
 /** Whether the player has left the song that has just ended. True once. For `credit.cpp`. */

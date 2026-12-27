@@ -17,8 +17,14 @@ bool recordsPlays();
 void recordFrame();
 /** The program ends. For tests, `link.keep`: a play that is not over is kept too, here and when a song is left. */
 void endPlays();
-/** The play that is being recorded, as a stream that grows. NULL outside of a song. Its number changes with every song. */
-const PlayWriter* playNow(int& number);
+/**
+ * The own play for the friends of a match: the same with marks that say up to which frame everything is known. It stays after the end
+ * of the song, until the next one begins.
+ * @param[out] number  Changes with every song.
+ * @param[out] ready   So many of its bytes can be sent. It grows ten times a second.
+ * @return NULL when there is none.
+ */
+const PlayWriter* livePlay(int& number,size_t& ready);
 /** Folder of the recorded plays, `plays` in that of the profile. */
 std::filesystem::path playFolder();
 /** Names that folder's place. At the start. */

@@ -15,7 +15,7 @@ Build gc471_pc and soft9 first and run `test_whole.py` once, whose plays are use
    with another chart have to be noticed.
 4. Files that were cut off, changed or are none do no harm, and what is left of a play is still right.
 5. A play that was made in real time, 60 frames a second, while the computer now and then stands still, plays the same way again. A song
-   that is played to its end is kept, one that is begun again is not.
+   that is played to its end is kept, one that is begun again is not. A button may be down already when the song begins.
 6. Friends beside the song: the own picture has the same pixels as without them, in several windows and with both views. The pictures of the
    friends, with the same chance for the sparks of hits, are the same whether they go through memory or over the graphics card, and with a graphics card that is late. The planned places
    never overlap, and the own one is as large as without friends.
@@ -236,6 +236,21 @@ def in_real_time(expect):
            f"of songs that were begun again and one that was finished {len(files)} is kept, {frames} frames, {wrong} differ")
 
 
+def held_button(expect):
+    """Part 5: a button that is down already when the song begins, and the rare moment in which the game takes it for one that was down before."""
+    for ring in (0, 1):
+        start, sets = song("411:1", 900)
+        folder, code, _ = run(f"held-{ring}", *start, *presses(6), sets=(*sets, "test.play=3", f"test.ring={ring}", "link.record=1", "link.keep=1"))
+        files = kept(folder)
+        first = [Play(f.read_bytes()).inputs[0] for f in files]
+        again, code_, _ = watch(f"held-{ring}-again", files)
+        made = [s for s in songs(folder / "trace.bin") if len(s[1]) > 1]
+        frames, wrong, short = compare(made, again)
+        taps = struct.unpack_from("<i", made[0][1][0], 16 + 42 * 4)[0] if made else None  # free taps of the left booster in the first frame
+        expect(code == code_ == 0 and len(first) == 1 and first[0][0] == 1 - ring and first[0][1] & 16 and frames > 800 and not wrong and not short and taps == 1 - ring,
+               f"a button that is down when the song begins, which counts as {'held' if ring else 'pressed'}: {frames} frames, {wrong} differ, {taps} free taps in the first")
+
+
 def views(expect):
     """Parts 6 and 7."""
     exe = HERE / "exe/gc471_pc.exe"
@@ -390,6 +405,7 @@ def main():
         return int(bool(faults))
     if not a.plays:
         in_real_time(expect)
+        held_button(expect)
         views(expect)
     if a.view:
         return finish()

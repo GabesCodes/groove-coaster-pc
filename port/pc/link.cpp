@@ -7,8 +7,10 @@
 #include "copy.hpp"
 #include "flip.hpp"
 #include "handover.hpp"
+#include "lobby.hpp"
 #include "pages.hpp"
 #include "recorder.hpp"
+#include "room.hpp"
 #include "store.hpp"
 #include "tape.hpp"
 #include "wide.hpp"
@@ -28,6 +30,7 @@ using Microsoft::WRL::ComPtr;
 
 namespace pc {
 namespace {
+constexpr int kBehindMost=150;      ///< Frames that a friend is shown behind the own song at most, 2.5 seconds.
 constexpr unsigned kTint[kFriendsMost+1]={0xff39d5e8,0xffff7fb4,0xffffc93c,0xff8fe36b}; ///< Colors of the players 1 to 4.
 /** A friend, or whoever stands in for him. */
 struct Friend {
@@ -41,10 +44,19 @@ struct Friend {
     std::vector<char> stream;      ///< The bytes.
     PlayReader play;               ///< The same, understood. For the rival view.
     bool demo=false;               ///< There is no play, the demo player stands in.
+    int seat=-1;                   ///< His seat in the room, see `room.hpp`. -1 when a recorded play stands in.
+    size_t given=0;                ///< Bytes of his stream that #play and #board have.
+    int behind=0,                  ///< So many frames he is shown behind the own song.
+        calm=0,                    ///< Frames since that was too little.
+        spare=0;                   ///< The least that it was too much meanwhile, in frames.
     // ---- how it went
     long long late=0,              ///< Sum of the frames that his picture was behind the own one.
         looks=0;                   ///< How often that was looked at.
-    int most=0,                    ///< The most frames.
+    int taken=0,                   ///< Pictures of copies that have ended, see FriendPictures::taken().
+        wrong=0,                   ///< Their Board::wrong.
+        right=0,                   ///< Their Board::right.
+        furthest=0,                ///< The most that #behind was.
+        most=0,                    ///< The most frames.
         without=0;                 ///< Pictures of the window without one of him.
 };
 std::array<Friend,kFriendsMost> friends; ///< The first #count are there.
@@ -66,6 +78,16 @@ std::wstring boardName(int n){return L"Local\\gc471-link-"+std::to_wstring(n)+L"
 bool overCard(){return deviceShares()&&!setting("link.pixels",0);}
 /** Picture scale of the copies: 1 is the game's own 720 x 1280 pixels, 2 is drawn finer and then made smaller. */
 int copyScale(){return setting("link.sharp",0)&&overCard()?2:1;}
+/** Makes #job, once. Whatever belongs to it ends with this program. */
+bool holdTogether(){
+    if(!job){
+        job=CreateJobObjectW(nullptr,nullptr);
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limit{};
+        limit.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        if(job)SetInformationJobObject(job,JobObjectExtendedLimitInformation,&limit,sizeof limit);
+    }
+    return job!=nullptr;
+}
 /** Starts a copy. */
 bool startCopy(int n){
     auto& f=friends[size_t(n)];
@@ -76,12 +98,7 @@ bool startCopy(int n){
         if(!f.board){flow::note("No memory for a copy: %lu",GetLastError());return false;}
         f.pictures=std::make_unique<FriendPictures>(name);
     }
-    if(!job){
-        job=CreateJobObjectW(nullptr,nullptr);
-        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limit{};
-        limit.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-        if(job)SetInformationJobObject(job,JobObjectExtendedLimitInformation,&limit,sizeof limit);
-    }
+    holdTogether();
     auto& b=*f.board;
     f.pictures->drop(b);
     memset(&b,0,sizeof b);
@@ -115,6 +132,8 @@ bool startCopy(int n){
 bool alive(const Friend& f){return f.process&&WaitForSingleObject(f.process,0)==WAIT_TIMEOUT;}
 /** Ends a copy. */
 void endCopy(Friend& f){
+    if(f.pictures)f.taken+=f.pictures->taken();
+    if(f.board){f.wrong+=int(f.board->wrong);f.right+=int(f.board->right);}
     f.pictures.reset();
     if(f.process){TerminateProcess(f.process,0);CloseHandle(f.process);}   // it has nothing to save
     if(f.board)UnmapViewOfFile(f.board);
@@ -124,7 +143,7 @@ void endCopy(Friend& f){
 /** Has as many copies run as are wanted, and with the picture scale that is wanted. Not during a song. */
 void keepCopies(){
     static ULONGLONG next=0;
-    const int want=linkOn()&&linkView()==LINK_SPLIT&&(!flow::noPicture||setting("link.blind",0))?count:0;
+    const int want=linkView()==LINK_SPLIT&&(!flow::noPicture||setting("link.blind",0))?count:0;
     for(int n=0;n<kFriendsMost;++n){
         auto& f=friends[size_t(n)];
         if(n>=want){if(f.board)endCopy(f);continue;}
@@ -152,9 +171,13 @@ void choose(){
             from=to+1;
         }
     }
+    const auto live=matchFriends();
     for(int n=0;n<count;++n){
         auto& f=friends[size_t(n)];
         f.stream.clear();f.play=PlayReader();
+        f.seat=n<int(live.size())?live[size_t(n)]:-1;
+        f.given=0;f.behind=std::clamp(setting("link.behind",10),0,120);f.calm=0;f.spare=0;
+        if(f.seat>=0){f.demo=false;continue;}                          // his play is still to come
         f.demo=all.empty()||!readPlay(all[size_t(n)%all.size()].file,f.play);
         if(f.demo)continue;
         std::ifstream in(all[size_t(n)%all.size()].file,std::ios::binary);
@@ -168,14 +191,14 @@ void order(Friend& f){
     auto& b=*f.board;
     f.pictures->drop(b);
     InterlockedExchange(&b.frame,-1);
-    InterlockedExchange(&b.behind,std::clamp(setting("link.behind",10),0,120));
+    InterlockedExchange(&b.behind,f.behind);
     InterlockedExchange(&b.pixels,!overCard());
     InterlockedExchange(&b.complete,0);InterlockedExchange(&b.written,0);
     b.demo=f.demo;b.song=Options()->stageId;b.difficulty=Options()->difficulty;
     if(!f.demo)memcpy(const_cast<BYTE*>(b.stream),f.stream.data(),f.stream.size());
     MemoryBarrier();
     InterlockedExchange(&b.written,f.demo?0:LONG(f.stream.size()));
-    InterlockedExchange(&b.complete,1);
+    InterlockedExchange(&b.complete,f.seat<0);
     InterlockedExchange(&b.order,orders);
 }
 /** The size that a friend's picture shall have. */
@@ -247,36 +270,20 @@ void sign(Gdiplus::Graphics& g,int player,float x,float y,float w,float h){
 std::wstring nameOf(const Friend& f){
     if(f.demo)return L"Demo player";
     wchar_t out[40]{};
-    const auto& name=f.play.head().name;
+    const auto& name=f.seat>=0?roomPlayer(f.seat).name:f.play.head().name;
     MultiByteToWideChar(932,0,name.data(),int(name.size()),out,39);
     return *out?out:L"Guest";
 }
 /** His chart. */
 std::wstring chartOf(const Friend& f){
     static const wchar_t* const names[]={L"SIMPLE",L"NORMAL",L"HARD",L"EXTRA"};
-    return names[std::clamp(f.demo?Options()->difficulty:f.play.head().difficulty,0,3)];
+    return names[std::clamp(f.demo?Options()->difficulty:f.seat>=0?roomPlayer(f.seat).state.difficulty:f.play.head().difficulty,0,3)];
 }
 constexpr float kCardWide=430,     ///< Size of a card of the rival view, in units.
     kCardHigh=170;                 ///< See #kCardWide.
 constexpr int kLost=90;            ///< Frames after which a friend's last picture is no longer shown.
-/** The icon of an avatar, 60 pixels wide and high. Empty when it cannot be read. */
-std::unique_ptr<Gdiplus::Bitmap> avatarOf(const Friend& f){
-    const auto* a=f.demo?nullptr:Avatars()->Find(f.play.head().avatar);
-    std::vector<char> file;
-    unsigned head[32]{};
-    if(!a||!a->key||!flow::readFile((std::string("data/2d_boost/avatar/")+a->key+".dds").c_str(),file)||file.size()<sizeof head)return {};
-    memcpy(head,file.data(),sizeof head);
-    const unsigned h=head[3],w=head[4];
-    if(memcmp(file.data(),"DDS ",4)||head[22]!=32||w<188||h<92||w>4096||h>4096||file.size()<sizeof head+size_t(w)*h*4)return {};
-    auto out=std::make_unique<Gdiplus::Bitmap>(60,60,PixelFormat32bppARGB);
-    for(unsigned y=0;y<60;++y)for(unsigned x=0;x<60;++x){             // the small picture of the menus is at 128, 32
-        unsigned dot;
-        memcpy(&dot,file.data()+sizeof head+(size_t(y+32)*w+x+128)*4,4);
-        if(head[23]!=0xff0000)dot=(dot&0xff00ff00)|(dot>>16&255)|(dot&255)<<16;
-        out->SetPixel(INT(x),INT(y),Gdiplus::Color(dot));
-    }
-    return out;
-}
+/** The icon of a friend's avatar, see avatarIcon(). */
+std::unique_ptr<Gdiplus::Bitmap> avatarOf(const Friend& f);
 /** Makes the pictures for this song and this window. */
 void makePlates(float unit){
     if(tagUnit==unit&&tagView==linkView()&&tagOrder==orders&&tags[0].texture)return;
@@ -348,8 +355,67 @@ void flatStates(IDirect3DSurface9* to,SIZE size){
 }
 /** The clock in milliseconds. */
 double now(){LARGE_INTEGER f,t;QueryPerformanceFrequency(&f);QueryPerformanceCounter(&t);return double(t.QuadPart)*1000/double(f.QuadPart);}
-/** How many friends the player wants beside him. */
+/** How many recorded plays the player wants beside him. */
 int wantedFriends(){return std::clamp(setting("link.friends",1),1,kFriendsMost);}
+/** How many friends there will be in the next song. The copies start as soon as somebody is in the room. */
+int friendsNow(){
+    if(matchOn())return int(matchFriends().size());
+    if(inRoom())return std::clamp(roomPlayers()-1,0,kFriendsMost);
+    return linkOn()?wantedFriends():0;
+}
+/**
+ * Gives a friend's play to his copy as it arrives, and decides how far behind the own song he is shown.
+ *
+ * He has to be so far behind that what he presses is always there in time. So his picture stands still for a moment when it is not, and
+ * comes closer again, little by little, after five seconds with something to spare.
+ */
+void feed(Friend& f,int frame){
+    const auto& p=roomPlayer(f.seat);
+    if(p.playRound!=matchRound())return;
+    if(const size_t size=p.stream.size();size>f.given){
+        f.play.feed(p.stream.data()+f.given,size-f.given);
+        if(f.board){
+            memcpy(const_cast<BYTE*>(f.board->stream)+f.given,p.stream.data()+f.given,size-f.given);
+            MemoryBarrier();
+            InterlockedExchange(&f.board->written,LONG(size));
+        }
+        f.given=size;
+    }
+    if(f.play.state()==PlayReader::WAITING)return;
+    const int least=std::clamp(setting("link.behind",10),0,120),ahead=f.play.known()==0x7fffffff?1000:f.play.known()-(frame-f.behind+kAhead+1);
+    if(ahead<0){
+        f.calm=0;f.spare=1000;
+        if(f.behind<kBehindMost)++f.behind;                            // the own song goes on by one frame, he does not
+    }else{
+        f.spare=std::min(f.spare,ahead);
+        if(++f.calm>=300){
+            if(f.spare>3)f.behind=std::max(least,f.behind-std::max(1,(f.spare-3)/6)); // after a long gap faster
+            f.calm=270;f.spare=1000;
+        }
+    }
+    f.furthest=std::max(f.furthest,f.behind);
+    if(f.board)InterlockedExchange(&f.board->behind,f.behind);
+}
+}
+std::unique_ptr<Gdiplus::Bitmap> avatarIcon(int avatar){
+    const auto* a=Avatars()->Find(avatar);
+    std::vector<char> file;
+    unsigned head[32]{};
+    if(!a||!a->key||!flow::readFile((std::string("data/2d_boost/avatar/")+a->key+".dds").c_str(),file)||file.size()<sizeof head)return {};
+    memcpy(head,file.data(),sizeof head);
+    const unsigned h=head[3],w=head[4];
+    if(memcmp(file.data(),"DDS ",4)||head[22]!=32||w<188||h<92||w>4096||h>4096||file.size()<sizeof head+size_t(w)*h*4)return {};
+    auto out=std::make_unique<Gdiplus::Bitmap>(60,60,PixelFormat32bppARGB);
+    for(unsigned y=0;y<60;++y)for(unsigned x=0;x<60;++x){             // the small picture of the menus is at 128, 32
+        unsigned dot;
+        memcpy(&dot,file.data()+sizeof head+(size_t(y+32)*w+x+128)*4,4);
+        if(head[23]!=0xff0000)dot=(dot&0xff00ff00)|(dot>>16&255)|(dot&255)<<16;
+        out->SetPixel(INT(x),INT(y),Gdiplus::Color(dot));
+    }
+    return out;
+}
+namespace {
+std::unique_ptr<Gdiplus::Bitmap> avatarOf(const Friend& f){return f.demo?nullptr:avatarIcon(f.seat>=0?roomPlayer(f.seat).avatar:f.play.head().avatar);}
 }
 /** The same for the cards of the rival view: one below the other at the right of the own picture, which stays in the middle. */
 static LinkLayout rivalLayout(SIZE window,int friends){
@@ -404,10 +470,11 @@ bool linkOn(){return setting("link.play",0)!=0&&!copying();}
 void setLink(bool on){set("link.play",on);}
 LinkView linkView(){return setting("link.view",0)==LINK_RIVAL?LINK_RIVAL:LINK_SPLIT;}
 void linkFrame(){
-    if(!song)count=linkOn()?wantedFriends():0;
+    if(!song)count=friendsNow();
     if(!song&&!count&&!friends[0].board)return;
     auto* t=Tune();
-    const bool there=count&&flow::hasTask("CGameMainTask")&&Options()->controllers<5;
+    // Whoever is in a room and plays a song by himself meanwhile has nobody beside it.
+    const bool there=count&&(matchOn()||!inRoom()||song)&&flow::hasTask("CGameMainTask")&&Options()->controllers<5;
     if(!there){
         if(song)for(auto& f:friends)if(f.board)InterlockedExchange(&f.board->stop,orders);
         song=begun=false;
@@ -421,11 +488,12 @@ void linkFrame(){
         choose();
         for(int n=0;n<count;++n)order(friends[size_t(n)]);
         std::string who;
-        for(int n=0;n<count;++n)who+=(n?", ":"")+(friends[size_t(n)].demo?std::string("the demo player"):"a play with "+std::to_string(friends[size_t(n)].play.end().points)+" points");
+        for(int n=0;n<count;++n)who+=(n?", ":"")+(friends[size_t(n)].demo?std::string("the demo player"):friends[size_t(n)].seat>=0?"seat "+std::to_string(friends[size_t(n)].seat):"a play with "+std::to_string(friends[size_t(n)].play.end().points)+" points");
         flow::note("Link: song %d with %s",Options()->stageId,who.c_str());
     }
     if(!playing)return;
     begun=true;last=t->frame;
+    for(int n=0;n<count;++n)if(auto& f=friends[size_t(n)];f.seat>=0)feed(f,last);
     for(int n=0;n<count;++n)if(auto* b=friends[size_t(n)].board){
         InterlockedExchange(&b->frame,t->frame);
         if(setting("link.wait",0))                                     // for tests: the same picture in every run, however slow a copy is
@@ -480,7 +548,7 @@ void drawFriends(IDirect3DSurface9* to,SIZE size){
         // His card, in the middle of his place. The numbers are those of the last check that he has sent.
         const float left=std::floor(x+(w-tag.width)/2),top=std::floor(y+(h-tag.height)/2);
         quad(tag.texture.Get(),left,top,tag.width,tag.height);
-        const auto* c=f.demo?nullptr:f.play.checkAt(last-setting("link.behind",10));
+        const auto* c=f.demo?nullptr:f.play.checkAt(last-f.behind);
         digits(c?c->points:0,left+(kCardWide-16)*unit,top+68*unit);
         digits(c?c->chain:0,left+(kCardWide-16)*unit,top+116*unit,.85f);
     }
@@ -504,8 +572,8 @@ void linkTotals(){
     if(!drawn)return;
     flow::note("Friends were drawn %d times, %.2f ms each, %.1f at most",drawn,took/drawn,longest);
     for(int n=0;n<kFriendsMost;++n)if(const auto& f=friends[size_t(n)];f.looks)
-        flow::note("Friend %d: %d different pictures, %.1f frames behind, %d at most, %d times none; %ld checks were wrong",n+1,f.pictures?f.pictures->taken():0,
-                   double(f.late)/double(f.looks),f.most,f.without,f.board?f.board->wrong:0);
+        flow::note("Friend %d: %d different pictures, %.1f frames behind, %d at most, %d times none; %ld checks were wrong, %ld right; shown %d frames behind at most",n+1,f.taken+(f.pictures?f.pictures->taken():0),
+                   double(f.late)/double(f.looks),f.most,f.without,long(f.wrong)+(f.board?f.board->wrong:0),long(f.right)+(f.board?f.board->right:0),f.furthest);
 }
 /** Plays the newest recorded play in a window of its own. The running game goes on behind it, and falls silent as always then. */
 static void watchLast(){
@@ -532,19 +600,53 @@ static void watchLast(){
     before=p.hProcess;
     flow::note("Shows %s",all.front().file.filename().string().c_str());
 }
+bool callTestFriend(){
+    static HANDLE guests[kFriendsMost]{};
+    int n=0;
+    while(n<kFriendsMost&&guests[n]&&WaitForSingleObject(guests[n],0)==WAIT_TIMEOUT)++n;
+    if(n==kFriendsMost||!roomOpen())return false;
+    if(guests[n])CloseHandle(guests[n]);
+    guests[n]=nullptr;
+    wchar_t exe[MAX_PATH]{};
+    GetModuleFileNameW(nullptr,exe,MAX_PATH);
+    const auto name=roomCode();
+    std::wstring line=L"\""+std::wstring(exe)+L"\" --headless --quick --free 99 --profile \""+(playFolder().parent_path()/L"link"/(L"friend-"+std::to_wstring(n+1))).wstring()+
+        L"\" --set link.auto=1 --set volume.music=0 --set volume.effects=0 --set link.join="+std::wstring(name.begin(),name.end())+
+        L" --set link.difficulty="+std::to_wstring(n%3)+L" --set link.look="+std::to_wstring(setting("link.look",kLookPort))+L" --set link.here="+std::to_wstring(setting("link.here",0));
+    if(const auto to=settingText("link.relay","");!to.empty())line+=L" --set link.relay="+std::wstring(to.begin(),to.end());
+    STARTUPINFOW s{};
+    s.cb=sizeof s;
+    PROCESS_INFORMATION p{};
+    if(!holdTogether()||!CreateProcessW(nullptr,line.data(),nullptr,nullptr,FALSE,BELOW_NORMAL_PRIORITY_CLASS|CREATE_SUSPENDED,nullptr,nullptr,&s,&p)){
+        flow::note("A test friend does not start: %lu",GetLastError());
+        return false;
+    }
+    AssignProcessToJobObject(job,p.hProcess);
+    ResumeThread(p.hThread);
+    CloseHandle(p.hThread);
+    guests[n]=p.hProcess;
+    flow::note("Link: test friend %d comes",n+1);
+    return true;
+}
 void openLink(){
     openPage(std::make_unique<Menu>(L"Link Play",[]{
         const bool split=linkView()==LINK_SPLIT;
         const auto turn=[](const char* name,int usual){return [name,usual](int=0){set(name,!setting(name,usual));};};
-        std::vector<Row> rows{
-            {L"Link Play",linkOn()?L"On":L"Off",L"Test: your recorded plays of a song beside you.",[]{setLink(!linkOn());},[](int){setLink(!linkOn());}},
+        std::vector<Row> rows;
+        if(inRoom())rows.push_back({L"Your room…",std::wstring(roomCode().begin(),roomCode().end()),L"Players, song, and ready.",openRoom,{}});
+        else{
+            rows.push_back({L"Host a room…",L"",L"Friends join with a short code. Nobody has to pay or set anything up.",[]{hostRoom();openRoom();},{}});
+            rows.push_back({L"Join a room…",L"",L"Type the code of the host.",openJoin,{}});
+        }
+        rows.insert(rows.end(),{
             {L"Friends' view",split?L"Split view":L"Rival view",split?L"Their whole picture. Needs a good graphics card.":L"Their name, score and chain only.",
                 turn("link.view",0),turn("link.view",0)},
-            {L"Friends",std::to_wstring(wantedFriends()),L"How many stand in, until there are real ones.",{},[](int to){set("link.friends",(wantedFriends()-1+to+kFriendsMost)%kFriendsMost+1);}},
+            {L"Practice",linkOn()?L"On":L"Off",L"Without a room: your recorded plays of a song beside you.",[]{setLink(!linkOn());},[](int){setLink(!linkOn());}},
+            {L"Recorded friends",std::to_wstring(wantedFriends()),L"How many of them, for practice.",{},[](int to){set("link.friends",(wantedFriends()-1+to+kFriendsMost)%kFriendsMost+1);}},
             {L"Friends' sharpness",setting("link.sharp",0)?overCard()?L"Full":L"Needs Faster display":L"Lower",L"Lower: 720 x 1280 pixels, as in the arcade.",turn("link.sharp",0),turn("link.sharp",0)},
             {L"Record my plays",recordsPlays()?L"On":L"Off",linkOn()?L"Always on with Link Play.":L"5 KB a song, in the folder plays.",turn("link.record",0),turn("link.record",0)},
             {L"Watch my last play",keptPlays().empty()?L"None yet":L"",L"Plays it again in a window of its own. Esc closes that.",watchLast,{}},
-            {L"Back",L"",L"Nobody's picture is ever drawn on yours.",[]{closePage();},{}}};
+            {L"Back",L"",L"Nobody's picture is ever drawn on yours.",[]{closePage();},{}}});
         return rows;
     }));
 }

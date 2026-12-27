@@ -9,7 +9,7 @@
  * | Record | Content |
  * |---|---|
  * | `H` | Version, length, then what PlayHead has |
- * | `I` | Frames since the last `I`, and the switches that are down from then on |
+ * | `I` | Frames since the last `I`, and the switches that are down from then on. Frame 0 is what the judge compares the first one with |
  * | `C` | A check: frame, points, chain, and a sum of everything that judge and score know. Every #kCheckEvery frames |
  * | `N` | Everything up to this frame is known. For a play that is still going on |
  * | `E` | The end: number of frames, points, longest chain, hits by grade, and a sum of all bytes before it |

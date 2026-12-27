@@ -26,6 +26,7 @@
 #include <utility>
 #ifdef PC_EDITION
 #include "../pc/copy.hpp"
+#include "../pc/courses.hpp"
 #include "../pc/display.hpp"
 #include "../pc/finder.hpp"
 #include "../pc/flip.hpp"
@@ -42,6 +43,7 @@
 #include "../pc/sides.hpp"
 #include "../pc/speakers.hpp"
 #include "../pc/quick.hpp"
+#include "../pc/room.hpp"
 #include "../pc/song.hpp"
 #include "../pc/store.hpp"
 #include "../pc/wide.hpp"
@@ -376,6 +378,7 @@ void stop(){
     if(boot<7)flow::note("Ended while starting, step %d, %d %d",boot,flat?flat->State():0,scene?scene->State():0);
 #ifdef PC_EDITION
     pc::dropPanel();
+    pc::closeRoom();
     pc::closeLink();
     pc::closeSpeakers();
     pc::closeSides();
@@ -428,16 +431,24 @@ void openPanels(){
     const int key=pc::shortKey();
     if(pc::panelOpen())return;     // it reads the key for the menu itself
     const bool song=flow::hasTask("CGameMainTask");
+    if(song&&pc::matchOn()){       // a song with friends has no pause
+        if(pc::menuKey())pc::matchEscape();
+        pc::optionsAsked();
+        return;
+    }
     if(song&&args.holds&&pc::songRuns()&&Tune()->frame%args.holds==args.holds-1){
         static int last=-1;
         if(last!=Tune()->frame){last=Tune()->frame;pc::setPanelOrders("B");pc::openSongMenu();}
     }
     // --restart applies once per play, even if the test player selects the same chart twice.
     // Restart keeps CGameMainTask alive, returning to the menus ends it.
-    static bool restarted=false;
-    if(!song)restarted=false;
+    // In a course it begins the course again, with a new CGameMainTask. That one counts as the same play.
+    static bool restarted=false,follows=false,between=false;
+    if(!song){if(follows)between=true;else restarted=false;}
+    else if(between)follows=between=false;
     if(song&&args.restart&&!restarted&&pc::songRuns()&&Tune()->frame==args.restart){
         restarted=true;
+        follows=pc::courseRuns();
         pc::setPanelOrders("DB");
         pc::openSongMenu();
     }
@@ -551,6 +562,7 @@ int run(){
 #ifdef PC_EDITION
         testClock=main;
         pc::watchSpeakers();
+        if(boot==7&&!pc::copying())pc::roomFrame();
         const auto turn=pc::copying()&&boot==7?pc::copyTurn():pc::COPY_FRAME;
         if(pc::copying()){
             if(pc::copyOver()||(!pc::hiddenCopy()&&pc::menuKey()))break;
@@ -631,6 +643,7 @@ int run(){
         pc::watchSong();
         pc::watchMissions();
         pc::watchCourses();
+        pc::watchMatch();
         pc::watchSides();
         pc::linkFrame();
         // The icons for the online service and the other cabinets mean nothing here. In a song they stay, like everything.
