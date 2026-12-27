@@ -429,8 +429,8 @@ void linkFrame(){
     for(int n=0;n<count;++n)if(auto* b=friends[size_t(n)].board){
         InterlockedExchange(&b->frame,t->frame);
         if(setting("link.wait",0))                                     // for tests: the same picture in every run, however slow a copy is
-            for(int i=0;i<3000&&alive(friends[size_t(n)])&&b->about==orders&&b->state<COPY_DONE&&
-                (b->reached<t->frame-b->behind||(b->made&&std::none_of(std::begin(b->shows),std::end(b->shows),[&](LONG s){return s==t->frame-b->behind;})&&t->frame>=b->behind));++i)Sleep(1);
+            for(int i=0;i<3000&&alive(friends[size_t(n)])&&(b->about!=orders||b->state<COPY_DONE)&&
+                (b->about!=orders||b->state<COPY_PLAYING||b->reached<t->frame-b->behind||(b->made&&std::none_of(std::begin(b->shows),std::end(b->shows),[&](LONG s){return s==t->frame-b->behind;})&&t->frame>=b->behind));++i)Sleep(1);
     }
 }
 bool linkShows(){return song&&begun&&count&&!linkLayout(wideWindow(),count).friends.empty();}

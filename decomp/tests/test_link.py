@@ -344,10 +344,13 @@ def views(expect):
         wrong = re.findall(r"Friend 1: (\d+) different pictures.*; (\d+) checks were wrong", log_)
         ends = log_.rstrip().endswith("Ended")
         orders = log_.count("Link: song")
-        good = {"pause": lambda: ends and code == 0 and "Pause in song" in log_ and wrong[0][1] == "0", "restart": lambda: ends and code == 0 and orders > 1 and wrong[0][1] == "0",
+        # So few pictures of the window had no friend: the first ones of each song, because he is shown ten frames later.
+        none = [int(n) for n in re.findall(r"Friend 1: .* (\d+) times none", log_)]
+        shown = int(wrong[0][0]) if wrong else 0
+        good = {"pause": lambda: ends and code == 0 and "Pause in song" in log_ and wrong[0][1] == "0" and shown > 4, "restart": lambda: ends and code == 0 and orders > 1 and wrong[0][1] == "0" and shown > 6 and none[0] <= orders,
                 "nobody": lambda: ends and code == 0 and "the demo player" in log_ and wrong[0][1] == "0", "spoiled": lambda: ends and code == 0,
                 "ended-copy": lambda: ends and code == 0 and len(found) == 1, "ended-host": lambda: not ends and code != 0 and len(found) == 1}[name]()
-        expect(good, f"{name}: exit code {code}, {orders} songs with friends" + (f", {wrong[0][0]} pictures, {wrong[0][1]} checks wrong" if wrong else "") + (f", ended {len(found)}" if found is not None else ""))
+        expect(good, f"{name}: exit code {code}, {orders} songs with friends" + (f", {shown} pictures of the friend, {none[0]} times none, {wrong[0][1]} checks wrong" if wrong else "") + (f", ended {len(found)}" if found is not None else ""))
     time.sleep(2)
     left = left_over()
     expect(not left, f"{len(left)} copies are left over")

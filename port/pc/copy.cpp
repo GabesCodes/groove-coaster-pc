@@ -174,8 +174,12 @@ CopyTurn copyTurn(){
         if(!busy){++waits;return flow::hasTask("CGameMainTask")?COPY_BLIND:COPY_WAIT;}
     }
     if(!board||board->order==order)listen();
-    if(board&&(board->stop>=order||board->order!=order)&&flow::hasTask("CGameMainTask")&&t->step_<STEP_DONE)
-        static_cast<CGameMainTask*>(flow::findTask("CGameMainTask"))->Close();
+    if(board&&(board->stop>=order||board->order!=order)){              // another song, or none: this one ends, wherever the running game is
+        static LONG closed=0;
+        if(t->step_!=STEP_PLAY)Sleep(1);                               // the game cannot end a song that is being loaded
+        else if(closed!=order&&flow::hasTask("CGameMainTask")){static_cast<CGameMainTask*>(flow::findTask("CGameMainTask"))->Close();closed=order;}
+        return COPY_BLIND;
+    }
     if(t->step_!=STEP_PLAY){Sleep(1);return COPY_BLIND;}               // files are being read
     // The next frame needs its switches, and must not be ahead of the running game.
     const int next=t->frame+1,known=demo?0x7fffffff:play.known(),due=board?board->frame-board->behind+kAhead:known;
