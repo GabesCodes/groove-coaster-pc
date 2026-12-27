@@ -1046,7 +1046,7 @@ void Movie::step(Clip& clip, const State& state, int& mask, MoviePlayer& player)
 }
 
 #ifdef PC_EDITION
-std::vector<const Instance*> recorded;
+void (*recorder)(const Instance* i) = nullptr;
 #endif
 void Movie::visit(Instance& i, const State& parentState, int& parentMask, MoviePlayer& player) {
     if (!i.visible) return;
@@ -1059,7 +1059,7 @@ void Movie::visit(Instance& i, const State& parentState, int& parentMask, MovieP
     if (mask >= 0 && i.clipDepth > 0) {
         list_.push_back({.kind = DrawItem::ClearMask});
 #ifdef PC_EDITION
-        recorded.push_back(nullptr);
+        if (recorder) recorder(nullptr);
 #endif
         mask = -1;
         parentMask = i.clipDepth;
@@ -1075,7 +1075,7 @@ void Movie::visit(Instance& i, const State& parentState, int& parentMask, MovieP
     auto add = [&](DrawItem::Kind kind) -> DrawItem& {
         auto& d = list_.emplace_back();
 #ifdef PC_EDITION
-        recorded.push_back(&i);
+        if (recorder) recorder(&i);
 #endif
         d.kind = kind;
         d.mode = mode;
@@ -1121,9 +1121,6 @@ void Movie::visit(Instance& i, const State& parentState, int& parentMask, MovieP
 
 void Movie::Advance(MoviePlayer& player) {
     list_.clear();
-#ifdef PC_EDITION
-    recorded.clear();
-#endif
     int mask = 0;
     nesting_ = 0;
     visit(*this, {}, mask, player);

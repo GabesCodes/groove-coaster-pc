@@ -742,8 +742,11 @@ private:
 /** Counted reference to a movie. */
 using MoviePtr = Ref<Movie>;
 #ifdef PC_EDITION
-/** What each entry of the last recording belongs to, whatever movie it was. Null where a mask begins. Not counted. */
-extern std::vector<const Instance*> recorded;
+/**
+ * Is told for each new entry of a recording what it belongs to, at that very moment. Null where a mask begins. Later the instance
+ * may be gone: a script further down can remove it in the same step. Null for nobody.
+ */
+extern void (*recorder)(const Instance* i);
 #endif
 
 /** Loads movies on worker threads and keeps one instance per file name. */

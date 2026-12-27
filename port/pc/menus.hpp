@@ -13,7 +13,7 @@
 namespace pc {
 /** Tells the name of a movie, the path of its `.rvb` file. */
 void menuMovieNamed(const anim::Movie* movie,const char* name);
-/** A movie is about to be drawn. Gives the number that menuMovieDrawn() wants. */
+/** A movie is about to take its step and to be drawn. Gives the number that menuMovieDrawn() wants. */
 int menuMovieBegins();
 /**
  * Notes a movie that the game has just drawn.

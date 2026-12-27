@@ -338,6 +338,9 @@ void drawMovie(const void* command){
     auto* s=shim(static_cast<const void*>(c.movie.movie));
     if(!s)return;
     if(s->moved==frame&&trace)note("a movie is drawn twice in frame %u",frame);            // it moves twice then, as in the original
+#ifdef PC_EDITION
+    const int first=pc::menuMovieBegins();
+#endif
     s->movie()->Advance(player);
     s->moved=frame;
     if(noPicture){s->Release();return;}
@@ -349,7 +352,6 @@ void drawMovie(const void* command){
     fit.tx=float(view.X);fit.ty=float(view.Y);
     // Drawing into a texture is not used by any screen the port runs.
 #ifdef PC_EDITION
-    const int first=pc::menuMovieBegins();
     if(!c.target)renderer->Draw(*s->movie(),fit);
     if(!c.target)pc::menuMovieDrawn(*s->movie(),first);
 #else

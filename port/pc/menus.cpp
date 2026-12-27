@@ -17,15 +17,20 @@ using Microsoft::WRL::ComPtr;
 
 namespace pc {
 namespace {
+/** What an entry of a recording belongs to. */
+struct Part {
+    std::string path;              ///< The clip around it, such as `imc_focus/imc_diff`.
+    const anim::EditDef* field=nullptr; ///< For a text: its field. It belongs to the movie's file.
+    std::string text;              ///< What the field says.
+    float row=-1,                  ///< Where the line of the list begins that it belongs to, or a number below 0.
+        shift=0;                   ///< Where that line is from side to side. 8 when it is at its place.
+};
 /** A movie as the game drew it. */
 struct Shown {
     anim::Ref<anim::Movie> movie;  ///< The movie.
     std::string name;              ///< Its name, such as `selectmusic2_eng`.
     std::vector<anim::DrawItem> items; ///< Its recording.
-    std::vector<std::string> paths; ///< What each entry belongs to, such as `imc_focus/imc_diff`.
-    std::vector<const anim::EditField*> fields; ///< The text field of each entry, or NULL.
-    std::vector<float> rows;       ///< Where the line of the list begins that each entry belongs to, or a number below 0.
-    std::vector<float> shifts;     ///< Where that line is from side to side. 8 when it is at its place.
+    std::vector<Part> parts;       ///< The same for each entry of #items.
     std::vector<std::pair<int,int>> hooks; ///< Calls that the game drew into its clips, by HookEnd entries.
     int from=0,                    ///< First of its draw calls.
         to=0;                      ///< The one after its last.
@@ -33,6 +38,7 @@ struct Shown {
 std::vector<Shown> writing,        ///< Movies of the frame that is being drawn.
     now;                           ///< Those of the last complete one.
 std::vector<std::pair<int,int>> hooks; ///< Those of the movie that is being drawn.
+std::vector<Part> noted;           ///< Entries of the recording that is being made.
 std::unordered_map<const anim::Movie*,std::string> names; ///< The names of all movies.
 std::unique_ptr<anim::Renderer> renderer; ///< Draws movies here. Not the game's, whose mask has another size.
 /** A text in the size in which it is seen. */
@@ -52,11 +58,30 @@ std::string pathOf(const anim::Instance* i){
     for(;i&&i->parent;i=i->parent)path=path.empty()?std::string(i->Name()):std::string(i->Name())+"/"+path;
     return path;
 }
-/** A text field made larger by a factor, so that its letters are drawn in the size of the window's pixels. */
-std::shared_ptr<anim::TextRun> sized(const anim::EditField& field,float scale){
-    const auto& def=field.symbol->edit;
+/** Notes an entry of a recording, for `anim::recorder`. */
+void note(const anim::Instance* i){
+    auto& part=noted.emplace_back();
+    if(!i)return;
+    const bool inner=i->symbol&&i->symbol->kind!=anim::Symbol::ClipKind; // a shape or a text, else a clip with a hook
+    part.path=pathOf(inner?static_cast<const anim::Instance*>(i->parent):i);
+    if(inner&&i->symbol->kind==anim::Symbol::EditKind){
+        const auto* field=static_cast<const anim::EditField*>(i);
+        part.field=&field->symbol->edit;part.text=field->Text();
+    }
+    if(!part.path.starts_with("imc_scroll_dds/"))return;
+    const auto& exports=i->Root()->data().exports;
+    for(auto* row=i;row->parent;row=row->parent)if(!strcmp(row->parent->Name(),"imc_scroll_dds")){
+        const auto index_=exports.find("mc_index_link");               // a folder, which the game puts 14 pixels lower
+        const auto place=row->WorldMatrix();
+        part.row=place.ty-(index_!=exports.end()&&row->symbol&&row->symbol->id==index_->second?14:0);
+        part.shift=place.tx-(place.tx>40&&part.row!=place.ty?80:0);
+    }
+}
+/** A text made larger by a factor, so that its letters are drawn in the size of the window's pixels. */
+std::shared_ptr<anim::TextRun> sized(const Part& part,float scale){
+    const auto& def=*part.field;
     const int step=int(std::lround(scale*16));
-    auto& t=texts[{&def,field.Text(),step}];
+    auto& t=texts[{&def,part.text,step}];
     t.used=frames;
     if(!t.run){
         const float by=float(step)/16;
@@ -71,7 +96,7 @@ std::shared_ptr<anim::TextRun> sized(const anim::EditField& field,float scale){
         else{d.left-=room;d.right+=room;}
         d.size=whole(def.size);d.spacing=whole(def.spacing);d.leading=whole(def.leading);
         for(auto& l:d.layers){l.width=l.width?std::max(1,whole(l.width)):0;l.blur=l.blur?std::max(1,whole(l.blur)):0;l.x=whole(l.x);l.y=whole(l.y);}
-        t.run=anim::makeRun(d,field.Text());
+        t.run=anim::makeRun(d,part.text);
     }
     return t.run;
 }
@@ -116,15 +141,15 @@ void paint(Shown& s,const Layout& layout,SIZE window,bool above){
         const auto& item=s.items[n];
         if(item.kind==anim::DrawItem::HookBegin)continue;
         if(item.kind==anim::DrawItem::ClearMask){part.push_back(item);continue;}
-        if(layout.above(s.name,s.paths[n])!=above)continue;
+        if(layout.above(s.name,s.parts[n].path)!=above)continue;
         Area area=areaOf(item);
-        area.row=s.rows[n];area.shift=s.shifts[n];
+        area.row=s.parts[n].row;area.shift=s.parts[n].shift;
         if(item.kind==anim::DrawItem::Text){area.left=item.matrix.tx;area.top=item.matrix.ty;}
-        const auto places=layout.clip(s.name,s.paths[n],area);
+        const auto places=layout.clip(s.name,s.parts[n].path,area);
         if(item.kind==anim::DrawItem::Shape&&area.right>0&&area.left<720&&area.bottom>0&&area.top<1280&&((item.mul|item.add)>>24)>8&&
            std::none_of(places.begin(),places.end(),[&](const Placement& p){
                return !p.hidden&&area.right*p.scaleX+p.x>0&&area.left*p.scaleX+p.x<float(window.cx)&&area.bottom*p.scaleY+p.y>0&&area.top*p.scaleY+p.y<float(window.cy);}))
-            ++lost[s.name+" "+s.paths[n]];
+            ++lost[s.name+" "+s.parts[n].path];
         for(const Placement& p:places){
         if(item.kind==anim::DrawItem::HookEnd){
             const auto calls=hook<s.hooks.size()?s.hooks[hook++]:std::pair{0,0};
@@ -135,11 +160,11 @@ void paint(Shown& s,const Layout& layout,SIZE window,bool above){
         }
         if(p.hidden)continue;
         auto i=item;
-        if(i.kind==anim::DrawItem::Text&&s.fields[n]){
+        if(i.kind==anim::DrawItem::Text&&s.parts[n].field){
             const float grown=std::max(std::hypot(i.matrix.a,i.matrix.b),std::hypot(i.matrix.c,i.matrix.d))*std::max(p.scaleX,p.scaleY),
                 // Always anew, because letters belong to a renderer. In the arcade's arrangement the game's size is the smallest.
                 size=std::clamp(std::round(grown*16)/16,layout.arcade()?1.f:.25f,4.f);
-            i.text=sized(*s.fields[n],size);
+            i.text=sized(s.parts[n],size);
             anim::Matrix less;
             less.a=less.d=1/size;
             i.matrix=less*i.matrix;
@@ -171,12 +196,12 @@ void tell(){
         const auto line=[&]{if(!last.empty())flow::note("  %-70s %.0f %.0f to %.0f %.0f",last.c_str(),all.left,all.top,all.right,all.bottom);};
         for(size_t n=0;n<s.items.size();++n){
             const auto& i=s.items[n];
-            auto path=s.paths[n];
+            auto path=s.parts[n].path;
             if(i.mode!=anim::DrawItem::Normal)path+=i.mode==anim::DrawItem::IntoMask?" [mask]":" [masked]";
             if(i.kind==anim::DrawItem::ClearMask)path="-- mask";
             if(i.kind==anim::DrawItem::HookBegin)continue;
             if(i.kind==anim::DrawItem::HookEnd)path+=" [hook]";
-            if(i.kind==anim::DrawItem::Text)path+=" \""+(s.fields[n]?s.fields[n]->Text():std::string())+"\"";
+            if(i.kind==anim::DrawItem::Text)path+=" \""+s.parts[n].text+"\"";
             if(path!=last){line();last=path;all=Area();}
             const Area a=areaOf(i);
             if(i.kind==anim::DrawItem::Text||i.kind==anim::DrawItem::HookEnd){all.left=i.matrix.tx;all.top=i.matrix.ty;all.right=i.matrix.a;all.bottom=i.matrix.d;}
@@ -197,33 +222,23 @@ void menuMovieNamed(const anim::Movie* movie,const char* name){
     n=n.substr(n.find_last_of('/')+1);
     names[movie]=n.substr(0,n.find('.'));
 }
-int menuMovieBegins(){hooks.clear();return (wideNow()||menusNow())&&setting("wide.menus",1)?tapeLength():-1;}
+int menuMovieBegins(){
+    hooks.clear();
+    noted.clear();
+    const bool wanted=(wideNow()||menusNow())&&setting("wide.menus",1)&&!flow::hasTask("CGameMainTask")&&!flow::hasTask("CDemoPlayTask");
+    anim::recorder=wanted?note:nullptr;
+    return wanted?tapeLength():-1;
+}
 void menuMovieDrawn(anim::Movie& movie,int first){
-    if(first<0||flow::hasTask("CGameMainTask")||flow::hasTask("CDemoPlayTask"))return;
+    if(first<0)return;
     Shown s;
     s.movie=anim::Ref<anim::Movie>(&movie);
     s.name=names[&movie];
     s.items=movie.drawList();
     s.from=first;s.to=tapeLength();
     s.hooks=std::move(hooks);
-    s.paths.resize(s.items.size());s.fields.resize(s.items.size());s.rows.resize(s.items.size(),-1);s.shifts.resize(s.items.size());
-    const anim::Instance* last=nullptr;
-    std::string path;
-    for(size_t n=0;n<s.items.size()&&n<anim::recorded.size();++n){
-        const auto* i=anim::recorded[n];
-        if(!i)continue;
-        const auto* holder=s.items[n].kind==anim::DrawItem::Shape||s.items[n].kind==anim::DrawItem::Text?static_cast<const anim::Instance*>(i->parent):i;
-        if(holder!=last){last=holder;path=pathOf(holder);}
-        s.paths[n]=path;
-        if(s.items[n].kind==anim::DrawItem::Text)s.fields[n]=static_cast<const anim::EditField*>(i);
-        if(path.starts_with("imc_scroll_dds/"))for(auto* row=i;row->parent;row=row->parent)
-            if(!strcmp(row->parent->Name(),"imc_scroll_dds")){
-                const auto index_=movie.data().exports.find("mc_index_link");  // a folder, which the game puts 14 pixels lower
-                const auto place=row->WorldMatrix();
-                s.rows[n]=place.ty-(index_!=movie.data().exports.end()&&row->symbol&&row->symbol->id==index_->second?14:0);
-                s.shifts[n]=place.tx-(place.tx>40&&s.rows[n]!=place.ty?80:0);
-            }
-    }
+    s.parts=std::move(noted);
+    s.parts.resize(s.items.size());
     writing.push_back(std::move(s));
 }
 void menuHook(bool begins){
@@ -247,7 +262,7 @@ bool paintMenus(SIZE window){
     try{
         if(!renderer)renderer=std::make_unique<anim::Renderer>(quietDevice().Get());
         Layout layout(window);
-        for(auto& s:now)for(size_t n=0;n<s.items.size();++n)if(s.items[n].kind!=anim::DrawItem::ClearMask)layout.learn(s.name,s.paths[n]);
+        for(auto& s:now)for(size_t n=0;n<s.items.size();++n)if(s.items[n].kind!=anim::DrawItem::ClearMask)layout.learn(s.name,s.parts[n].path);
         for(int i=0;i<tapeCalls();++i)layout.learn(i,tapeCall(i));
         int at=0;
         bool begun=false;          // what lies beneath the menus is drawn
@@ -269,7 +284,7 @@ bool paintMenus(SIZE window){
             at=std::max(at,s.to);
         }
         rest(tapeCalls());
-        for(auto& s:now)if(std::any_of(s.paths.begin(),s.paths.end(),[&](auto& p){return layout.above(s.name,p);}))paint(s,layout,window,true);
+        for(auto& s:now)if(std::any_of(s.parts.begin(),s.parts.end(),[&](auto& p){return layout.above(s.name,p.path);}))paint(s,layout,window,true);
     }catch(const std::exception& e){
         flow::note("The menus cannot be arranged: %s",e.what());
         return false;
