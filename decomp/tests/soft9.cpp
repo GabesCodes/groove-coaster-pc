@@ -8,8 +8,10 @@
  *
  * - `SOFT9_LOG=<file>`: every unsupported or invalid call once, and the speed.
  * - `SOFT9_DUMP=<folder>;<n>`: the back buffer as BMP at every n-th Present.
- * - `SOFT9_EX=1`: there is also Direct3D 9Ex. As in Windows, its devices refuse the managed pool. It shares nothing with
- *   DXGI.
+ * - `SOFT9_EX=1`: there is also Direct3D 9Ex. As in Windows, its devices refuse the managed pool, and another program can open
+ *   its render targets by their handle. Only StretchRect() reads and writes such a picture. It shares nothing with DXGI.
+ * - `SOFT9_BLIND=1`: fills no pixels, to measure what a program needs besides the graphics card.
+ * - `SOFT9_LATE=<n>`: a query says so many times that it is not finished, like a graphics card with much to do.
  *
  * CMake builds it as the target `soft9`. By hand: `cl /LD /std:c++20 /O2 /arch:AVX2 /EHsc /MT soft9.cpp /Fe:d3d9.dll
  * user32.lib gdi32.lib`.
@@ -191,6 +193,25 @@ struct Image {
     std::vector<std::uint32_t> decoded; ///< ARGB, for the formats that are not.
     std::vector<std::uint8_t> stencil; ///< Stencil values, for a depth buffer that has been used with them.
     unsigned queued=0;             ///< Number of the queue that uses it, see Queue::number.
+    std::uint32_t* common=nullptr; ///< For a picture that several programs have: the memory of all. #raw is a copy.
+    HANDLE map=nullptr;            ///< Belongs to #common.
+    /** Frees #common. */
+    ~Image(){if(common)UnmapViewOfFile(common);if(map)CloseHandle(map);}
+    /** There is only one owner of the memory. */
+    Image(const Image&)=delete;
+    /** The same. */
+    Image& operator=(const Image&)=delete;
+    /** Makes that memory, or opens the one that belongs to a handle. False when there is none. */
+    bool share(HANDLE& handle){
+        static std::atomic<unsigned> count=0;
+        const bool fresh=!handle;
+        if(fresh)handle=HANDLE(size_t((GetCurrentProcessId()<<9|(++count&511))&0x7fffffff));
+        wchar_t name[40];
+        swprintf_s(name,L"Local\\soft9-%u",unsigned(size_t(handle)));
+        map=fresh?CreateFileMappingW(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE,0,DWORD(raw.size()*4),name):OpenFileMappingW(FILE_MAP_ALL_ACCESS,FALSE,name);
+        if(map)common=static_cast<std::uint32_t*>(MapViewOfFile(map,FILE_MAP_ALL_ACCESS,0,0,raw.size()*4));
+        return common!=nullptr;
+    }
     /** Makes a picture filled with 0. */
     Image(UINT w,UINT h,D3DFORMAT f):width(w),height(h),pitch((w*(isDepth(f)?4:sizeOf(f))+3)&~3u),format(f){
         raw.assign(size_t(pitch/4)*h,0);
@@ -1214,6 +1235,8 @@ void Queue::stop(){
     threads.clear();ending=false;round=0;
 }
 void Queue::flush(){
+    static const bool blind=!variable(L"SOFT9_BLIND").empty();
+    if(blind){for(auto& b:bands)b.clear();prims.clear();work=0;}
     if(prims.empty()){draws.clear();planes.clear();++number;return;}
     const auto from=std::chrono::steady_clock::now();
     next=0;
@@ -1551,6 +1574,7 @@ using PixelShader=Shader<IDirect3DPixelShader9>; ///< A pixel shader.
 /** A question whether all is drawn. The answer is always yes. */
 class Query final:public Child<IDirect3DQuery9> {
     D3DQUERYTYPE type;             ///< Its kind.
+    int late=0;                    ///< So many times it still answers no.
 public:
     /** Makes a query. */
     Query(Device* d,D3DQUERYTYPE t):Child(d),type(t){}
@@ -1558,10 +1582,14 @@ public:
     D3DQUERYTYPE STDMETHODCALLTYPE GetType()override{return type;}
     /** Size of the answer. */
     DWORD STDMETHODCALLTYPE GetDataSize()override{return sizeof(BOOL);}
-    /** Does nothing. */
-    HRESULT STDMETHODCALLTYPE Issue(DWORD)override{return D3D_OK;}
-    /** Always answers yes. */
+    /** Only counts for `SOFT9_LATE`. */
+    HRESULT STDMETHODCALLTYPE Issue(DWORD)override{
+        static const int times=_wtoi(variable(L"SOFT9_LATE").c_str());
+        late=times;return D3D_OK;
+    }
+    /** Answers yes, but for `SOFT9_LATE`. */
     HRESULT STDMETHODCALLTYPE GetData(void* out,DWORD size,DWORD)override{
+        if(late>0){--late;return S_FALSE;}
         if(out&&size>=sizeof(BOOL))*static_cast<BOOL*>(out)=TRUE;
         return S_OK;
     }
@@ -2454,7 +2482,7 @@ public:
 
     // ---- making things
     /** Makes a texture, up to 4096 pixels wide and high. */
-    HRESULT STDMETHODCALLTYPE CreateTexture(UINT w,UINT h,UINT levels,DWORD usage,D3DFORMAT f,D3DPOOL pool,IDirect3DTexture9** out,HANDLE*)override{
+    HRESULT STDMETHODCALLTYPE CreateTexture(UINT w,UINT h,UINT levels,DWORD usage,D3DFORMAT f,D3DPOOL pool,IDirect3DTexture9** out,HANDLE* handle)override{
         if(!out)return D3DERR_INVALIDCALL;
         *out=nullptr;
         if(!w||!h||w>4096||h>4096)return refuse("CreateTexture size");
@@ -2466,7 +2494,10 @@ public:
         UINT most=1;
         while(std::max(w,h)>>most)++most;
         if(levels>most)return refuse("CreateTexture levels");
-        *out=new Texture(this,w,h,levels?levels:most,usage,f,pool);
+        if(handle&&(!newer||pool!=D3DPOOL_DEFAULT||!(usage&D3DUSAGE_RENDERTARGET)||levels!=1))return refuse("CreateTexture: cannot be shared");
+        auto* made_=new Texture(this,w,h,levels?levels:most,usage,f,pool);
+        if(handle&&!made_->level(0)->image->share(*handle)){made_->Release();return refuse("CreateTexture: no such shared picture");}
+        *out=made_;
         return D3D_OK;
     }
     /** Not supported. */
@@ -2550,6 +2581,9 @@ public:
         const RECT a=a_?*a_:RECT{0,0,LONG(f.width),LONG(f.height)},b=b_?*b_:RECT{0,0,LONG(t.width),LONG(t.height)};
         if(from.pool!=D3DPOOL_DEFAULT||to.pool!=D3DPOOL_DEFAULT||!f.wide()||!t.wide()||!within(a,f)||!within(b,t)||&f==&t)return refuse("StretchRect");
         flush();
+        static const bool blind=!variable(L"SOFT9_BLIND").empty();
+        if(blind)return D3D_OK;
+        if(f.common)std::copy_n(f.common,f.raw.size(),f.raw.data());
         FloatMode mode;
         View v;
         v.count=1;v.u=v.v=D3DTADDRESS_CLAMP;v.mag=v.min=filter>=D3DTEXF_LINEAR?2:1;v.opaque=f.opaque();
@@ -2563,6 +2597,7 @@ public:
             v.sample(at,n,0,out);
             for(int i=0;i<n;++i)t.raw[size_t(t.pitch/4)*y+x+i]=pack(out[i])|force;
         }
+        if(t.common)std::copy_n(t.raw.data(),t.raw.size(),t.common);
         return D3D_OK;
     }
     /** Fills a part of a picture with a value. */
@@ -2581,6 +2616,8 @@ public:
     HRESULT STDMETHODCALLTYPE Clear(DWORD count,const D3DRECT* rects,DWORD flags,D3DCOLOR c,float z,DWORD mark)override{
         if((flags&(D3DCLEAR_ZBUFFER|D3DCLEAR_STENCIL))&&!depth)return refuse("Clear of a depth buffer that is not there");
         flush();
+        static const bool blind=!variable(L"SOFT9_BLIND").empty();
+        if(blind)return D3D_OK;
         for(DWORD i=0;i<std::max(count,1ul);++i){
             RECT a=area();
             if(count&&rects)a=meet(a,{rects[i].x1,rects[i].y1,rects[i].x2,rects[i].y2});
