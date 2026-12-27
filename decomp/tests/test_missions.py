@@ -108,7 +108,8 @@ def main():
         return {n: r[3] for n, r in done.items()}
 
     # ---- A new card: a day is chosen, and one song is counted.
-    text = run([("missions-new", exe, 15500, ["--free", "1", "--set", f"missions.test={DAY}"], None)])["missions-new"]
+    # He begins at a place of the list where he clears the next two songs. The test needs one that is cleared.
+    text = run([("missions-new", exe, 15500, ["--free", "1", "--set", f"missions.test={DAY}", "--set", "list.place=0 65 0"], None)])["missions-new"]
     first, card, weaker, empty = (OUT / f"pc/missions-{n}.sav" for n in ("before", "one", "weaker", "empty"))
     shutil.copyfile(OUT / "pc/missions-new/arcade.sav", first)
     gone = left_out(text)
@@ -171,8 +172,9 @@ def main():
     done = ((FINISH, 1, 0, 0, 0), (GREAT, 1, 0, 0, 0), (FINISH, 2, 0, 0, 1))
     other = max((k for k in after if after[k]["there"] and k[1] == 2), key=lambda k: k[0])
     walk = ["--quick", "--auto", "--list", "U" * 60, *menu]
-    jobs = [("missions-done", exe, 12500, ["--quick", "--free", "1", "--list", "DB"], card, ini(*done, trophies=7, more=row)),
-            ("missions-quiet", exe, 12500, ["--quick", "--free", "1", "--list", "DB"], card, ini(*done, trophies=7, more=row + "missions.notices=0\n")),
+    # He waits in the song list, so that all messages have the time to come.
+    jobs = [("missions-done", exe, 13500, ["--quick", "--free", "1", "--list", "DB", "--idle", "400"], card, ini(*done, trophies=7, more=row)),
+            ("missions-quiet", exe, 13500, ["--quick", "--free", "1", "--list", "DB", "--idle", "400"], card, ini(*done, trophies=7, more=row + "missions.notices=0\n")),
             ("missions-page", exe, 10800, [*walk, "--panel", "DDDBRLDDDB"], full, ini(*done[:2], (SONG, 1, *other, 0), trophies=30)),
             ("missions-other-day", exe, 7000, walk, full, ini(*done, trophies=30, day=DAY - 1)),
             ("missions-damaged", exe, 7000, walk, card, ini("99 1 0 0 0", "x", "11 1 99999 7 0", trophies=5)),
