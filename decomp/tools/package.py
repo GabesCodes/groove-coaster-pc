@@ -44,8 +44,8 @@ What the PC edition adds
     goes on to its edges. The game's own picture stays where it is, in the same
     size. Track, notes and display are never shown beside it.
   - HD artwork (Options; Original at first): shows sharper jackets, song titles,
-    navigators, avatars and menu graphics in the menus, if you have a pack of them. A pack is a
-    folder named HD. Put it beside Play.exe, choose "Enhanced", or "Custom" to
+    navigators, avatars, menu graphics and player titles in the menus, if you have
+    a pack of them. A pack is a folder named HD. Put it beside Play.exe, choose "Enhanced", or "Custom" to
     switch each kind on or off. To remove it, choose "Original" or delete the
     folder. This build has no pack. Nothing of your game files is changed, and
     songs always look like in the arcade.

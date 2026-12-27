@@ -77,10 +77,11 @@ void openArtwork(){
     openPage(std::make_unique<Menu>(L"HD artwork",[]{
         static const wchar_t* const modes[]={L"Original",L"Enhanced",L"Custom"};
         static const std::pair<HdCategory,const wchar_t*> kinds[]={{HD_JACKETS,L"Song jackets"},{HD_TYPOGRAPHY,L"Song lettering"},{HD_NAVIGATORS,L"Navigators"},
-            {HD_AVATARS,L"Avatar icons"},{HD_MENUS,L"Menu graphics"}};
+            {HD_AVATARS,L"Avatar icons"},{HD_MENUS,L"Menu graphics"},{HD_TITLES,L"Player titles"}};
         static const wchar_t* const helps[]={L"The pictures of the songs in the menus.",L"Titles and artists in the song list, difficulty and result.",
             L"The figure in the menus, with all of her faces.",L"Your avatar where you choose it and in the menus.",
-            L"Buttons, tabs, grades, small jackets and icons of the menus."};
+            L"Buttons, tabs, grades, small jackets and icons of the menus.",
+            L"The badges with a title where you choose them and in the menus."};
         const auto mode=hdMode();
         bool any=false;
         for(auto& [kind,name]:kinds)any=any||hdInstalled(kind);

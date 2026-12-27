@@ -35,7 +35,7 @@ struct Kind {
     const char* originals;         ///< Folder of the game whose files it may replace. Nothing else is taken from its index.
 };
 constexpr Kind kKinds[HD_CATEGORIES]={{"jackets","data/stage/2d/"},{"typography","data/stage/2d/"},{"navigators","data/2d_boost/navigator/"},
-    {"avatars","data/2d_boost/avatar/"},{"menus","data/2d_boost/"}};
+    {"avatars","data/2d_boost/avatar/"},{"menus","data/2d_boost/"},{"titles","data/2d_boost/title/"}};
 /** What #HD_MENUS may be about, below its folder: whole files in these folders, and pictures of movies in the folder itself. */
 constexpr const char* kMenuFolders[]={"menu/","item/","skin/","se/","navigator/"};
 constexpr size_t kPieces=96;       ///< Rectangles of one sheet that get textures of their own, at most.
@@ -259,6 +259,8 @@ void readIndex(HdCategory at,Table& out){
             }else if(!rest.ends_with(".dds")||std::none_of(std::begin(kMenuFolders),std::end(kMenuFolders),[&](const char* f){
                     return rest.starts_with(f)&&rest.find('/',strlen(f))==rest.npos;}))bad("this category has nothing to do with that file");
         }
+        if(at==HD_TITLES&&(!n.source.ends_with(".dds")||n.source.find('/',strlen(kKinds[at].originals))!=n.source.npos||!(n.place==HdRect{0,0,int(across),int(down)})))
+            bad("a title is a sheet of its own, which is replaced as a whole");
         if(movieOf(n.source).empty())sizes.insert({across,down});
         if(!harmless(n.file))bad("the path of the picture is not allowed");
         n.width=unsigned(count(f[7],1,int(kHdLargest)));n.height=unsigned(count(f[8],1,int(kHdLargest)));
@@ -288,8 +290,8 @@ std::shared_ptr<const Table> tables(){
     for(int i=0;i<HD_CATEGORIES;++i)try{readIndex(HdCategory(i),*t);}
         catch(const std::exception& e){flow::note("HD %s cannot be used: %s",kKinds[i].name,e.what());}
     counts.index=since(begun);
-    if(!t->entries.empty())flow::note("HD pictures: %d jackets, %d letterings, %d of navigators, %d of avatars, %d of menus, read in %.0f ms",
-                                      t->count[0],t->count[1],t->count[2],t->count[3],t->count[4],counts.index);
+    if(!t->entries.empty())flow::note("HD pictures: %d jackets, %d letterings, %d of navigators, %d of avatars, %d of menus, %d titles, read in %.0f ms",
+                                      t->count[0],t->count[1],t->count[2],t->count[3],t->count[4],t->count[5],counts.index);
     t->pack=++packs;
     return table=std::move(t);
 }
@@ -299,8 +301,10 @@ bool chosen(HdCategory c){return hdMode()==HD_ENHANCED||(hdMode()==HD_CUSTOM&&hd
 // ---- reading
 /** The key of a line's picture. */
 std::string keyOf(const Entry& e){return std::string(kKinds[e.category].name)+"/"+e.file;}
-/** Whether a line's picture has smaller levels. Pixel art of menus has them, because much of it is seen smaller or moves. */
-bool hasLevels(const Entry& e){return !e.nearest||e.category==HD_MENUS;}
+/** Whether a category has smaller levels for pixel art too, because much of it is seen smaller than it is, or moves. */
+bool shrinks(HdCategory c){return c==HD_MENUS||c==HD_TITLES;}
+/** Whether a line's picture has smaller levels. */
+bool hasLevels(const Entry& e){return !e.nearest||shrinks(e.category);}
 /** Path of a line's picture. */
 fs::path fileOf(const Table& t,const Entry& e){return t.folder/kKinds[e.category].name/fs::path(std::u8string(e.file.begin(),e.file.end()));}
 /** A piece of a figure, kept for the next face of the same one. */
@@ -539,12 +543,12 @@ HdRect pieceOf(int entry,const Entry& e,const HdRect& part){
 void tellDrawn(const Entry& e,float scale=0,HdRect piece={}){
     if(!setting("hd.tell",0))return;
     static std::set<std::string> told_;
-    if(e.category==HD_MENUS){
+    if(shrinks(e.category)){
         const char* where="another screen";
-        for(auto* task:{"CTitleTask","CStartTask","CCustomTask","CSelectGameTask","CSelectMusicTask","CDifficultyTask","CResultTask","CRewardTask","CGameOverTask"})
+        for(auto* task:{"CDemoLoopTask","CTitleTask","CTrophyRewardTask","CStartTask","CCustomTask","CSelectGameTask","CSelectMusicTask","CDifficultyTask","CResultTask","CRewardTask","CGameOverTask"})
             if(flow::hasTask(task))where=task;
         char text[300];
-        sprintf_s(text,"HD menu drawn in %s: %s %d %d %d %d",where,e.source.c_str(),piece.x,piece.y,piece.width?piece.width:e.place.width,piece.height?piece.height:e.place.height);
+        sprintf_s(text,"HD %s drawn in %s: %s %d %d %d %d",e.category==HD_TITLES?"title":"menu",where,e.source.c_str(),piece.x,piece.y,piece.width?piece.width:e.place.width,piece.height?piece.height:e.place.height);
         if(told_.insert(text).second)flow::note("%s, %.3f times, %s",text,scale,e.nearest?"pixels":"smooth");
         return;
     }
@@ -730,7 +734,7 @@ bool findHd(const std::string& source,const HdRect& part,float scale,HdPart& out
         if(!urgency&&e.category==HD_JACKETS)jacketScale=scale;
         if(!i)return false;
         if(!urgency)tellDrawn(e,scale,piece);
-        out={i->texture.Get(),piece.width?piece:p,e.nearest,menu};
+        out={i->texture.Get(),piece.width?piece:p,e.nearest,shrinks(e.category)};
         return true;
     }
     return false;

@@ -19,7 +19,7 @@
 #include <string>
 namespace pc {
 /** What a pack can have, each in a folder of its own. Another one needs a name and the folder of its originals in `hd.cpp`. */
-enum HdCategory {HD_JACKETS,HD_TYPOGRAPHY,HD_NAVIGATORS,HD_AVATARS,HD_MENUS,HD_CATEGORIES};
+enum HdCategory {HD_JACKETS,HD_TYPOGRAPHY,HD_NAVIGATORS,HD_AVATARS,HD_MENUS,HD_TITLES,HD_CATEGORIES};
 /** The player's choice, `hd.mode` in `pc.ini`. */
 enum HdMode {HD_ORIGINAL,           ///< The game's pictures.
     HD_ENHANCED,                   ///< Every category that is there.

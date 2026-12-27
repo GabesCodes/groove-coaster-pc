@@ -44,6 +44,8 @@ void icon(Sheet& s,const std::wstring& name,float x,float y,float size){
         round(0,-7,8);path.StartFigure();path.AddArc(-15,5,30,26,180,180);
     }else if(name==L"Menu graphics"){
         path.AddRectangle(Rect(-17,-15,34,8));path.AddRectangle(Rect(-17,-2,14,17));line({{4,0},{17,0}});line({{4,7},{17,7}});line({{4,14},{13,14}});
+    }else if(name==L"Player titles"){
+        path.AddRectangle(Rect(-18,-10,36,20));line({{-11,-3},{11,-3}});line({{-11,4},{5,4}});
     }else if(name==L"Texture memory"){
         path.AddRectangle(Rect(-12,-12,24,24));
         for(float a:{-6.f,0.f,6.f}){line({{a,-12},{a,-18}});line({{a,12},{a,18}});line({{-12,a},{-18,a}});line({{12,a},{18,a}});}

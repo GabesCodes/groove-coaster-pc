@@ -4,9 +4,10 @@
     python decomp/tools/hd_pack.py <artwork> <pack> --only jackets navigators
     python decomp/tools/hd_pack.py <artwork> <pack> --report coverage.csv
 
-`<artwork>` has the five prepared collections: `remaster/pack` (jackets), `typography/pack`, `navigators/pack`,
-`avatars/pack`, and those that `menu-graphics-combined.json` names (menus). `<pack>` becomes the folder `HD` that is put beside
-`Play.exe`. The artwork is only read, and its files are copied as they are. Needs the folders of the game, like the tests: every picture is compared with the file of the
+`<artwork>` has the six prepared collections: `remaster/pack` (jackets), `typography/pack`, `navigators/pack`,
+`avatars/pack`, those that `menu-graphics-pc19.json` names (menus), and `titles/pack` (titles of the player). Artwork from before
+there were titles, and with the shorter list `menu-graphics-combined.json`, makes a pack without what it does not have, and says so.
+`<pack>` becomes the folder `HD` that is put beside `Play.exe`. The artwork is only read, and its files are copied as they are. Needs the folders of the game, like the tests: every picture is compared with the file of the
 game that it replaces, and one that does not belong to it is left out and named.
 
 A pack has a folder for each category, each with an `index.tsv`. Its first line is `gc-hd`, the version, and the name
@@ -24,7 +25,7 @@ is of several for the same rectangle, such as `e0m1` for a navigator's eyes and 
 The category `menus` is also about pictures inside the movies of the menus. There the file is `data/2d_boost/common_eng.mtx#7`
 with the number of the picture, from 0 on, the rectangle is all of it, and the mark counts every row and not each fourth. In
 this category the name is that of a group: its pictures are shown together or not at all, like the frames of a small animation.
-See `docs/guide/port.md`.
+The category `titles` replaces whole files of `data/2d_boost/title`. See `docs/guide/port.md`.
 """
 import argparse
 import collections
@@ -46,8 +47,9 @@ from build_tests import game_data  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 VERSION = 1
 SOURCES = {"jackets": "remaster/pack", "typography": "typography/pack", "navigators": "navigators/pack", "avatars": "avatars/pack",
-           "menus": "."}
-MENUS = "menu-graphics-combined.json"   # names every selected picture of the menus
+           "menus": ".", "titles": "titles"}
+MENUS = ("menu-graphics-pc19.json", "menu-graphics-combined.json")     # name every selected picture of the menus. The first one that is there counts
+TITLES = "pack/manifest.json"
 JACKET = (1, 1, 196, 196)               # PART_JACKET of selectmusic.h
 
 
@@ -84,17 +86,20 @@ class Game:
         """Mark of a DDS file and its pixels as RGBA, or None."""
         if name not in self.kept:
             found = self.path(name)
-            if not found:
+            pixels = found and sheet(found.read_bytes())
+            if pixels is None:
                 return None
-            data = found.read_bytes()
-            height, width = struct.unpack_from("<II", data, 12)
-            if data[:4] != b"DDS " or struct.unpack_from("<I", data, 88)[0] != 32:
-                return None
-            pixels = np.frombuffer(data, np.uint8, width * height * 4, 128).reshape(height, width, 4)
-            if struct.unpack_from("<I", data, 92)[0] == 0xFF0000:      # blue first
-                pixels = pixels[:, :, [2, 1, 0, 3]]
             self.kept = {name: (mark(pixels), pixels)}                 # one is enough, they come in order
         return self.kept[name]
+
+
+def sheet(data):
+    """The pixels of a DDS file as RGBA, only its largest level, or None."""
+    if data[:4] != b"DDS " or struct.unpack_from("<I", data, 88)[0] != 32:
+        return None
+    height, width = struct.unpack_from("<II", data, 12)
+    pixels = np.frombuffer(data, np.uint8, width * height * 4, 128).reshape(height, width, 4)
+    return pixels[:, :, [2, 1, 0, 3]] if struct.unpack_from("<I", data, 92)[0] == 0xFF0000 else pixels     # blue first
 
 
 def mark(pixels):
@@ -294,11 +299,16 @@ def avatars(make):
 
 
 def menus(make):
-    """Graphics of the menus: pictures inside five movies, and whole sheets. Everything that the artwork says about them is checked."""
-    images = json.loads((make.artwork / MENUS).read_text(encoding="utf-8"))["images"]
+    """Graphics of the menus: pictures inside movies, and whole sheets. Everything that the artwork says about them is checked."""
+    listed = next(n for n in MENUS if (make.artwork / n).is_file())
+    images = json.loads((make.artwork / listed).read_text(encoding="utf-8"))["images"]
+    if listed != MENUS[0]:
+        print(f"menus: {MENUS[0]} is not there, so only the {len(images)} pictures of {listed}")
     more = {}                                                          # details that the common list does not have
-    for folder in ("menus/pack", "menus2/pack"):
+    for folder in ("menus/pack", "menus2/pack", "menus3/pack"):
         path = make.artwork / folder / "manifest.json"
+        if not path.is_file():
+            continue                                                   # its pictures are missing too, and named below
         listed = json.loads(path.read_text(encoding="utf-8"))
         for one in listed["images"] if isinstance(listed, dict) else listed:
             more[f"{folder}/{one['path']}"] = one
@@ -346,6 +356,43 @@ def menus(make):
     print("menus: " + ", ".join(f"{n} of {k}" for k, n in sorted(seen.items())))
 
 
+def titles(make):
+    """The titles of the player: a sheet for each. Its number in the artwork has nothing to do with that of a menu graphic.
+
+    A few titles look different in the update with the 4.74 songs. The game goes on with those of 4.71, see locate() in
+    `port/flow/files.cpp`. A picture for the other version is in the pack with the mark of that version, so it is never drawn over
+    the wrong one."""
+    first, others = {}, []
+    for one in json.loads((make.artwork / SOURCES["titles"] / TITLES).read_text(encoding="utf-8"))["images"]:
+        source, size, png, why = one["source"], (one["w"], one["h"]), make.artwork / SOURCES["titles"] / one["path"], ""
+        usual = make.game.path(source)
+        versions = [p for p in (usual, make.game.update and make.game.update / source) if p and p.is_file()]
+        data = next((d for d in (p.read_bytes() for p in versions) if hashlib.sha256(d).hexdigest() == one["sourceSHA256"]), None)
+        pixels = data and sheet(data)
+        if not source.startswith("2d_boost/title/") or not versions:
+            why = "the game has no such file"
+        elif pixels is None:
+            why = "made for another version of that file"
+        elif (pixels.shape[1], pixels.shape[0]) != size or digest(pixels[:, :, [2, 1, 0, 3]]) != one["sourceBGRA"]:
+            why = "made for another picture"
+        elif not png.is_file():
+            why = "no picture"
+        elif hashlib.sha256(png.read_bytes()).hexdigest() != one["sha256"]:
+            why = "the picture is not the selected one"
+        elif size_of(png) != (4 * size[0], 4 * size[1]) or png.read_bytes()[24:26] != b"\x08\x06":
+            why = "not RGBA in four times the size"
+        if not why:
+            file = first.setdefault(one["sha256"], png.name)           # a few are the same picture
+            if data != usual.read_bytes():
+                others.append(one["key"])
+            make.lines["titles"].append((f"data/{source}", mark(pixels), 0, 0, *size, file, 4 * size[0], 4 * size[1],
+                                         "nearest" if one["pick"] == "nearest" else "smooth", ""))
+            make.files["titles", file] = png
+        make.report.append(("titles", one["key"], source, one["path"], one["pick"], why))
+    if others:
+        print(f"titles: {len(others)} are for the file of the update, which this game does not show: {' '.join(others)}")
+
+
 def main():
     """Makes the pack. Exit code 1 when a picture had to be left out."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -356,6 +403,9 @@ def main():
     a = parser.parse_args()
     if a.artwork.resolve() == a.pack.resolve() or a.artwork.resolve() in a.pack.resolve().parents:
         raise SystemExit("The pack must be outside of the artwork, which is only read")
+    if "titles" in a.only and not (a.artwork / SOURCES["titles"] / TITLES).is_file():
+        print("titles: the artwork has none, so the pack goes without")
+        a.only = [c for c in a.only if c != "titles"]
     make = Maker(Game(), a.artwork, a.pack)
     if {"jackets", "typography"} & set(a.only):
         songs(make, a.only)
@@ -365,6 +415,8 @@ def main():
         avatars(make)
     if "menus" in a.only:
         menus(make)
+    if "titles" in a.only:
+        titles(make)
     if twins := make.unique():
         raise SystemExit(f"{twins[0]} and {twins[1]} have the same mark")
     print(f"{make.looked} different pictures of the game, each with a mark of its own")

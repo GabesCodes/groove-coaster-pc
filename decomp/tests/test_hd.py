@@ -4,6 +4,7 @@
     python decomp/tests/test_hd.py --pack <HD>  # with a real pack too
     python decomp/tests/test_hd.py --menus      # only parts 8 and 9, and the real pack if one is named
     python decomp/tests/test_hd.py --reload     # only part 9
+    python decomp/tests/test_hd.py --titles     # only part 10. With a real pack each of its titles is shown once
 
 Needs the test renderer in `build/Win32/soft9`, see AGENTS.md. Makes a pack of its own from the files of the game: every picture is
 the game's own, twice or three times as large. So in a window of 720 x 1280 pixels the menus must look exactly as without a pack, and any
@@ -21,13 +22,16 @@ the title lies between two pixels, where the game mixes in the black of invisibl
 5. The budget is kept while the list runs through many songs. Switching, reloading and losing all textures do no harm.
 6. A song looks the same with and without a pack, and nothing is read while it is played.
 7. Without a pack, and with HD pictures off, nothing of it is there. The files of the pack and of the game are the same afterwards.
-8. Menu graphics: every picture of the five movies is the same as the game's own, in all screens and one after the other, also those
+8. Menu graphics: every picture of the eleven movies is the same as the game's own, in all screens and one after the other, also those
    that a game hardly ever shows. What the PC edition has painted anew stays. Small pictures are averaged and not picked from, nothing
    of a sheet shows beside its neighbor, and each category works without the others, also with a pack that knows only four.
 9. The pack is read again while a menu is open, each time another one: all of it, half of it, and one without menu graphics. The menu
    goes on and looks the same, also in the frames in which only some of its pictures were compared with the new pack. And what the
    thread makes of a face and its figure is right to the last pixel, when a new pack has another figure in a file of the same
    name, and when two faces are at different places of the figure.
+10. Titles of the player: in the list, larger beside it, at three quarters of the size in the tab, on the start screen and among the
+   rewards. They are averaged, never picked from, come from files of titles only, and are switched by themselves. Fast scrolling
+   keeps the budget, damaged files do no harm, and a song with a title in the cache looks the same.
 """
 import concurrent.futures
 import hashlib
@@ -47,19 +51,25 @@ from PIL import Image
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tools"))
 from build_tests import OUT, game_data  # noqa: E402
 from hd_pack import JACKET, ROOT, Game, movie_pictures, whole_mark  # noqa: E402
+from test_records import tables  # noqa: E402
 
 HERE = OUT / f"hd-{os.getpid()}"
 BUILD = ROOT / "build/Win32"
 FIELDS = ((0, 197, 374, 34), (198, 0, 314, 34), (0, 232, 374, 24), (198, 180, 314, 16))
 PARTS = ((0, 0, 128, 128), (128, 32, 60, 60), (128, 0, 32, 32))
+SOME_TITLES = 420                                                      # titles in the packs of this test, the first ones of the list
+TROPHIES = ("s2507", "s2508", "s2509")                                 # and those that the game gives for trophies
 FACES = 34                                                             # navigators from here on in part 1: Seine, with a face of her own
 EYES = [(0, 0), (180, 0), (360, 0), (540, 0), (720, 0), (0, 360)]
 MOUTHS = [(0, 180), (180, 180), (360, 180), (540, 180), (720, 180)]
 STATES = {(e, m) for row in ((5, 0, 1, 1, 0), (1, 1, 1, 1, 0), (1, 1, 1, 1, 4), (2, 0, 3, 2, 3), (3, 3, 2, 2, 3), (4, 4, 1, 1, 4))
           for e in row[:2] for m in row[2:]}
-MOVIES = {"selectmusic2_eng": 115, "common_eng": 73, "result_eng": 59, "selectmode2_eng": 210, "custom2_eng": 83}
-START = "start2_eng"                                                   # the PC edition has painted some of its pictures anew
-PAINTED = {31, 36, 40, 43, 59, 60, 61, 62, 63, 64, 65, 73}                 # cleanStart() of cards.cpp
+MOVIES = {"selectmusic2_eng": 115, "common_eng": 73, "result_eng": 59, "selectmode2_eng": 210, "custom2_eng": 83,
+          "demo2_eng": 13, "start2_eng": 82, "selectgame2_eng": 71, "reward2_eng": 37, "trophy_eng": 9, "gameover_eng": 11}
+START = "start2_eng"
+# What the PC edition has painted anew or wiped, see cards.cpp: cleanStart(), cleanReward(), cleanEnd(). That stays as it is.
+PAINTED = {START: {31, 36, 40, 43, 57, 59, 60, 61, 62, 63, 64, 65, 73}, "reward2_eng": {31}, "gameover_eng": {1}}
+LETTERS_OVER = range(2, 9)                                             # GAME OVER, seven letters that come together
 FACE_AT = {33: (493, 805)}                                             # facePlaces of selectgame.cpp, by id
 
 
@@ -82,10 +92,11 @@ def make_menus(folder, change=None, only=None):
         h, w = pixels.shape[:2]
         lines.append((f"data/{source}" + ("" if number is None else f"#{number}"), sign, 0, 0, w, h, f"art/{name}.png", 2 * w, 2 * h, "smooth", group))
         saves.append((folder / "menus/art" / f"{name}.png", change(source, number, pixels) if change else pixels, 2))
-    for movie in (*MOVIES, START):
+    for movie in MOVIES:
         for n, pixels in enumerate(movie_pictures(game.path(f"2d_boost/{movie}.mtx").read_bytes())):
             preview = movie == "selectmode2_eng" and 56 <= n < 136
-            add(f"2d_boost/{movie}.mtx", n, whole_mark(pixels), pixels, f"s{n // 4}" if preview else "")
+            letter = movie == "gameover_eng" and n in LETTERS_OVER
+            add(f"2d_boost/{movie}.mtx", n, whole_mark(pixels), pixels, f"s{n // 4}" if preview else "s1" if letter else "")
     for kind, names in (("menu", "*_eng.dds"), ("item", "*.dds"), ("skin", "*.dds"), ("se", "*.dds"), ("navigator", "nv*.dds")):
         for path in sorted((game.installed / "2d_boost" / kind).glob(names)):
             found = game.picture(f"2d_boost/{kind}/{path.name}")
@@ -98,6 +109,38 @@ def make_menus(folder, change=None, only=None):
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         list(pool.map(save, saves))
     return len(saves)
+
+
+def make_titles(folder, change=None, by=2, how="smooth", names=None):
+    """The category `titles` from the game's own files, `by` times as large. `change(name, pixels)` gives other pixels."""
+    game, lines, saves = Game(), [("gc-hd", 1, "titles")], []
+    (folder / "titles/art").mkdir(parents=True)
+    for name in names or [*(name for name, _ in offered()[:SOME_TITLES]), *TROPHIES]:
+        sign, pixels = game.picture(f"2d_boost/title/{name}.dds")
+        h, w = pixels.shape[:2]
+        lines.append((f"data/2d_boost/title/{name}.dds", sign, 0, 0, w, h, f"art/{name}.png", by * w, by * h, how, ""))
+        made = change(name, pixels) if change else pixels
+        saves.append((folder / "titles/art" / f"{name}.png", made, by if made.shape == pixels.shape else 1))
+    (folder / "titles/index.tsv").write_text("\n".join("\t".join(map(str, line)) for line in lines) + "\n", encoding="utf-8", newline="\n")
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        list(pool.map(save, saves))
+    return len(saves)
+
+
+def reward_card():
+    """A card that has cleared 300 charts, but has no title except the first, and has not been shown any reward."""
+    card = bytearray((OUT / "pc/card.sav").read_bytes())
+    found = tables(bytes(card))
+    for at in [at for (song, d), at in sorted(found[6].items()) if song and d < 3][:300]:
+        struct.pack_into("<4I", card, at + 0x24, 1, 1, 0, 0)
+    struct.pack_into("<I", card, found[1][0, 0] + 0x54, 0)
+    at = max(at for table in found for at in table.values()) + 96 + 4  # behind the records: what the player owns, six kinds
+    for kind in range(6):
+        count, size = struct.unpack_from("<II", card, at)
+        for k in range(1, count if kind == 3 else 0):
+            struct.pack_into("<ii", card, at + 8 + k * size + 0x1C, 0, 0)
+        at += 8 + count * size
+    return bytes(card)
 
 
 def save(job):
@@ -161,13 +204,13 @@ def make_pack(folder, sheets, shift=0, swap=False):
     return {k: len(v) for k, v in lines.items()}
 
 
-def run(name, frames, *options, every=0, settings=(), pack=None, size=(720, 1280), look=None):
+def run(name, frames, *options, every=0, settings=(), pack=None, size=(720, 1280), look=None, card=None):
     """One run. `look(frame, better, game)` gets both pictures of a frame, which are deleted then. Returns the log and the exit code."""
     if shutil.disk_usage(OUT).free < 5 << 30:
         raise SystemExit("There is too little room on the disk")
     folder = HERE / name
     (folder / "p").mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(OUT / "pc/card.sav", folder / "arcade.sav")
+    (folder / "arcade.sav").write_bytes(card or (OUT / "pc/card.sav").read_bytes())
     values = {"wide.width": size[0], "wide.height": size[1], "list.open": 0, "hd.mode": 1, "hd.tell": 1, "hd.folder": (pack or HERE / "none").as_posix()}
     values.update(s.split("=", 1) for s in settings)
     (folder / "pc.ini").write_text("\n".join(f"{k}={v}" for k, v in values.items()) + "\n", encoding="utf-8")
@@ -236,11 +279,14 @@ class Compare:
 PLAIN = "picture.wide=0"
 LETTERS = "BDDTRRLUUDDDDDDDDDDDDB"
 CUSTOM = ("--repeat", "-CCustomTask:60:16", "--repeat", "CCustomTask+40-60000:14:2")
+TITLES = ("--repeat", "-CCustomTask:60:16", "--repeat", "CCustomTask+40-42:5000:8", "--repeat", "CCustomTask+70-72:5000:8")   # to the list of titles
 
 
 AT = {"selectmusic2_eng": (2700, 2780, ("--auto", "--list", "U" + "T" * 9)), "common_eng": (2700, 2780, ("--auto", "--list", "U" + "T" * 9)),
-      "custom2_eng": (1400, 1500, CUSTOM), "selectmode2_eng": (3180, 3340, ("--auto", "--list", "BDDB", "--repeat", "CDifficultyTask+54-56:5000:8")),
-      "result_eng": (11000, 13000, ("--auto", "--free", "1"))}
+      "custom2_eng": (1400, 1500, CUSTOM), "selectmode2_eng": (3180, 3720, ("--auto", "--list", "BDDB", "--repeat", "CDifficultyTask+54-56:5000:8")),
+      "result_eng": (11000, 13000, ("--auto", "--free", "1")), "demo2_eng": (1580, 1660, ()), START: (1700, 1780, ("--auto",)),
+      "selectgame2_eng": (2400, 2480, ("--auto",)), "trophy_eng": (2400, 2480, ("--auto",)), "reward2_eng": (11600, 13300, ("--auto", "--free", "1", "--list", "BDDDDB")),
+      "gameover_eng": (11600, 13300, ("--auto", "--free", "1", "--list", "BDDDDB"))}
 
 
 def parade(name, movie, pack, *settings, size=(720, 1280)):
@@ -252,7 +298,7 @@ def parade(name, movie, pack, *settings, size=(720, 1280)):
         """Keeps the pictures of the window until the log says what they show."""
         with Image.open(a) as i:
             shots[n] = np.asarray(i.convert("RGB")).copy()
-    log, code = run(name, last, *options, every=10 if movie == "result_eng" else 2, pack=pack, size=size, look=look,
+    log, code = run(name, last, *options, every=10 if first > 9000 else 2, pack=pack, size=size, look=look, card=reward_card() if movie == "trophy_eng" else None,
                     settings=(PLAIN, f"test.from={first}", f"hd.parade={times}", f"hd.movie={movie}", "hd.now=1", "menu.limits=0", *settings))
     out, frames = {}, sorted(shots)
     for at, number, *place in re.findall(r"^ *(\d+) Parade: page \d+, picture (\d+) of \w+ at (\d+) (\d+) (\d+) (\d+)", log, re.M):
@@ -291,10 +337,13 @@ def menus(expect, well, pack):
         ran = dict(zip(jobs, pool.map(lambda k: parade(*jobs[k]), jobs)))
     for movie, count in MOVIES.items():
         (own, log, code), (game, other, code_) = ran[movie, "own"], ran[movie, "game"]
-        told = {int(n) for n in re.findall(rf"HD menu drawn in \w+: data/2d_boost/{movie}.mtx#(\d+) ", log)}
-        apart = max((float(np.abs(own[n].astype(int) - game[n]).mean()), n) for n in own if n in game)
-        expect(well(log, code) and well(other, code_) and set(range(count)) <= told and set(range(count)) <= set(own) & set(game) and apart[0] < 1.5
-               and "HD menu drawn" not in other, f"{movie}: all {count} pictures are drawn from the pack and look the same, {apart[0]:.2f} of 255 apart at most, number {apart[1]}")
+        told = {int(n) for n in re.findall(rf"HD menu drawn in [\w ]+: data/2d_boost/{movie}.mtx#(\d+) ", log)}
+        kept = {int(n) for n in re.findall(rf"picture (\d+) of {movie} is another one here", log)}
+        apart = max(((float(np.abs(own[n].astype(int) - game[n]).mean()), n) for n in own if n in game), default=(999, None))
+        painted = PAINTED.get(movie, set())
+        expect(well(log, code) and well(other, code_) and set(range(count)) - told == painted == kept and set(range(count)) <= set(own) & set(game) and apart[0] < 1.5
+               and "HD menu drawn" not in other, f"{movie}: {len(told & set(range(count)))} of {count} pictures are drawn from the pack and look the same, {apart[0]:.2f} of 255 apart at most, "
+               f"number {apart[1]}; {len(kept)} stay, which the PC edition has painted {sorted((set(range(count)) - told) ^ painted) or ''}")
     game, off, small = (ran["selectmusic2_eng", k][0] for k in ("game", "off", "dots"))
     noticed = sum(np.abs(off[n].astype(int) - game[n]).mean() > 1.5 for n in range(115))
     expect(noticed > 90, f"control: four pixels beside its place is noticed for {noticed} of 115 pictures")
@@ -305,7 +354,7 @@ def menus(expect, well, pack):
     log, code = run("painted", 2400, "--auto", every=20, settings=(PLAIN, "hd.now=1", "test.from=1500"), pack=pack)
     kept = {int(n) for n in re.findall(rf"picture (\d+) of {START} is another one here", log)}
     used = {int(n) for n in re.findall(rf"{START}.mtx#(\d+) ", log)}
-    expect(well(log, code) and kept and kept <= PAINTED and not used & PAINTED and len(used) > 3,
+    expect(well(log, code) and kept and kept <= PAINTED[START] and not used & PAINTED[START] and len(used) > 3,
            f"start screen: {len(used)} pictures are drawn, {len(kept)} that the PC edition has painted stay")
 
     # Neighbors in a sheet: what is beside the part that is drawn may have any color, also in a small window
@@ -455,14 +504,176 @@ def reload(expect, well, pack):
                f"faces, {name}: {len(right)} of {len(told)} pieces are right to the last pixel, in {len(rounds)} rounds, exit {code}")
 
 
+def titles(expect, well, pack):
+    """Part 10."""
+    walk = (*TITLES, "--repeat", "CCustomTask+110-60000:14:2")
+    make_titles(HERE / "titles-off", lambda name, pixels: np.roll(pixels, 4, 1))
+
+    def dots(name, pixels):
+        """Black and white in turns, in four times the size. Averaged that is grey."""
+        return np.dstack([np.indices((128, 1024)).sum(0) % 2 * 255] * 3 + [np.full((128, 1024), 255)]).astype(np.uint8)
+    for how in ("smooth", "nearest"):
+        make_titles(HERE / f"titles-{how}", dots, 4, how)
+    broken = HERE / "titles-broken"
+    shutil.copytree(pack / "titles", broken / "titles")
+    for k, path in enumerate(sorted((broken / "titles/art").glob("*.png"))):
+        if k % 4 == 0:
+            path.unlink()
+        elif k % 4 == 1:
+            path.write_bytes(path.read_bytes()[:path.stat().st_size // 2])
+        elif k % 4 == 2:
+            Image.new("RGBA", (64, 64)).save(path)
+    looks, greys = {k: Compare(((7, 6, 16, 8),)) for k in ("titles", "off", "broken", "start", "rewards")}, {"smooth": [], "nearest": []}
+
+    def grey(how):
+        """Collects how even the two places are."""
+        def look(n, a, b):
+            """The pixels of a title in the middle of each place."""
+            with Image.open(a) as i:
+                dots_ = np.asarray(i.convert("L")).astype(int)
+            greys[how].append([dots_[y - 4:y + 4, x - 30:x + 30] for x, y in ((362, 281), (440, 469))])
+        return look
+    fast, card = (PLAIN, "hd.now=1", "menu.limits=0"), reward_card()
+    jobs = {"titles": (2700, walk, pack, (*fast, "test.from=1450"), 5, looks["titles"], None),
+            "off": (2000, walk, HERE / "titles-off", (*fast, "test.from=1450"), 5, looks["off"], None),
+            "broken": (2600, walk, broken, (*fast, "test.from=1450"), 5, looks["broken"], None),
+            "smooth": (2000, walk, HERE / "titles-smooth", (*fast, "test.from=1450"), 10, grey("smooth"), None),
+            "nearest": (2000, walk, HERE / "titles-nearest", (*fast, "test.from=1450"), 10, grey("nearest"), None),
+            "start": (2160, ("--auto",), pack, (*fast, "test.from=1700"), 5, looks["start"], None),
+            "alone": (1700, walk, pack, (*fast[:3], "hd.mode=2", "hd.titles=1", "test.from=1450"), 10, None, None),
+            "without": (1700, walk, pack, (*fast[:3], "hd.mode=2", "hd.menus=1", "test.from=1450"), 10, None, None),
+            "rewards": (14600, ("--auto", "--free", "1", "--list", "BDDDDB"), pack, (*fast, "test.from=2160"), 20, looks["rewards"], card)}
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        ran = dict(zip(jobs, pool.map(lambda k: run(f"titles-{k}", jobs[k][0], *jobs[k][1], every=jobs[k][4], settings=jobs[k][3], pack=jobs[k][2], look=jobs[k][5], card=jobs[k][6]), jobs)))
+    told = {k: re.findall(r"HD title drawn in (\w+): data/2d_boost/title/(\w+).dds 0 0 256 32, ([\d.]+) times", ran[k][0]) for k in jobs}
+    log, code = ran["titles"]
+    expect(well(log, code) and max(looks["titles"].worst)[0] < 14 and np.median(looks["titles"].rest) < 1 and len({t[1] for t in told["titles"]}) > 60 and not total(log, "failed")
+           and {"0.750", "1.000"} <= {t[2] for t in told["titles"]}, f"titles: {len({t[1] for t in told['titles']})} look the same as the game's own, {looks['titles'].text()}")
+    expect(max(looks["off"].worst)[0] > 20 and np.mean([w[0] > 14 for w in looks["off"].worst]) > .5, f"control: titles four pixels beside their place are noticed, {looks['off'].text()}")
+    log, code = ran["broken"]
+    expect(well(log, code) and max(looks["broken"].worst)[0] < 14 and total(log, "failed") > 20 and len({t[1] for t in told["broken"]}) > 10,
+           f"missing, cut and other files of titles: the game's own are shown, {looks['broken'].text()}; {total(log, 'failed'):.0f} failed")
+    for how, found in greys.items():
+        even = [all(np.ptp(a) < 8 and abs(a.mean() - 127) < 8 for a in pair) for pair in found]
+        # In the frame after a step the game has not loaded the chosen title yet and draws none
+        expect(well(*ran[how]) and len(found) > 20 and np.mean(even) > .8, f"titles, {how}: averaged and not picked from, single pixels in turns are grey in {sum(even)} of {len(found)} pictures")
+    expect(well(*ran["start"]) and {t[0] for t in told["start"]} == {"CStartTask"} and max(looks["start"].worst)[0] < 14, f"start screen: the title of the card, {looks['start'].text()}")
+    only = {k: ("HD title drawn" in ran[k][0], "HD menu drawn" in ran[k][0], "HD drawn" in ran[k][0]) for k in ("alone", "without")}
+    expect(well(*ran["alone"]) and well(*ran["without"]) and only == {"alone": (True, False, False), "without": (False, True, False)}, f"titles are switched by themselves {only}")
+    places = {t[0] for t in told["rewards"]}
+    log, code = ran["rewards"]
+    expect(well(log, code) and {"CTrophyRewardTask", "CRewardTask"} <= places and max(looks["rewards"].worst)[0] < 14,
+           f"rewards: titles in {sorted(places)}, {looks['rewards'].text()}")
+
+    # Fast through the list with little memory, and with all textures lost again and again
+    runs = {"scroll": ("hd.cache=16",), "lost": ("hd.drop=7",), "reload": ("hd.reload=11",)}
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+        ran = dict(zip(runs, pool.map(lambda k: run(f"titles-{k}", 2700, *TITLES, "--repeat", "CCustomTask+110-60000:3:2",
+                                                    settings=("menu.limits=0", "wide.always=1300", *runs[k]), pack=pack, size=(760, 1351)), runs)))
+    for name, (log, code) in ran.items():
+        expect(well(log, code) and total(log, "drawn") > 200 and not total(log, "failed") and (name != "scroll" or total(log, "most") <= 16),
+               f"titles, {name}: it goes on, {total(log, 'textures'):.0f} textures, {total(log, 'most'):.1f} MB at most, {total(log, 'freed'):.0f} freed, {total(log, 'vain'):.0f} read in vain")
+
+    # A song after the title was seen, with a pause again and again
+    def song(name, mode):
+        """The pictures of a song as hashes, and the log."""
+        found = {}
+
+        def look(n, a, b):
+            """Both pictures."""
+            found[n] = hashlib.sha1(a.read_bytes() + b.read_bytes()).hexdigest()
+        log, code = run(name, 60000, "--auto", "--free", "9", "--holds", "400", every=97, pack=pack, size=(860, 360), look=look,
+                        settings=("wide.always=1600", "test.seed=471", "test.play=1", "test.shots=1", "test.end=2000", "picture.wide=1", f"hd.mode={mode}"))
+        return found, log, code
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        (without, a, x), (with_, b, y) = pool.map(lambda k: song(*k), (("titles-song-0", 0), ("titles-song-1", 1)))
+    expect(well(a, x) and well(b, y) and len(without) > 20 and without == with_ and "HD title drawn" in b and not total(b, "in song") and b.count("Pause in song") > 4,
+           f"a song after the title was drawn, with {b.count('Pause in song')} pauses: {len(without)} pictures are the same in every pixel")
+
+    # Lines that make no sense
+    def index(name, change):
+        """A pack with one changed line. Whether the run is fine, the category is refused, and a title was drawn."""
+        folder = HERE / f"title-line-{name}"
+        make_titles(folder, names=["s001", "s002"])
+        path = folder / "titles/index.tsv"
+        lines = [line.split("\t") for line in path.read_text(encoding="utf-8").splitlines()]
+        lines[1] = change(lines[1])
+        path.write_text("\n".join("\t".join(line) for line in lines) + "\n", encoding="utf-8")
+        log, code = run(f"title-line-{name}", 2100, "--auto", every=20, settings=(*fast, "test.from=1800"), pack=folder)
+        return well(log, code), "HD titles cannot be used" in log, "HD title drawn" in log
+    lines = {"part": (lambda v: [*v[:4], "184", *v[5:]], (True, True, False)), "skin": (lambda v: ["data/2d_boost/skin/skin01.dds", *v[1:]], (True, True, False)),
+             "deep": (lambda v: ["data/2d_boost/title/x/s001.dds", *v[1:]], (True, True, False)), "movie": (lambda v: ["data/2d_boost/title/s001.mtx#1", *v[1:]], (True, True, False)),
+             "mark": (lambda v: [v[0], v[1][:-1] + "0123456789abcdef"[int(v[1][-1], 16) ^ 1], *v[2:]], (True, False, False)), "right": (lambda v: v, (True, False, True))}
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        ran = dict(zip(lines, pool.map(lambda k: index(k, lines[k][0]), lines)))
+    wrong = {k: v for k, v in ran.items() if v != lines[k][1]}
+    expect(not wrong, f"titles: 4 lines that make no sense switch the category off, another mark only itself {wrong or ''}")
+
+
+def offered():
+    """The titles that the game offers, as (file, id), in the order of its list. The format is that of CTuneGameParamManager::Load()."""
+    data, at, found = (Game().installed / "boot/title.dat").read_bytes(), 2, []
+
+    def take(count):
+        """The next bytes."""
+        nonlocal at
+        at += count
+        return data[at - count:at]
+    for _ in range(struct.unpack(">H", data[:2])[0]):
+        number, name, foreign = struct.unpack(">I", take(4))[0], take(take(1)[0]), take(take(1)[0])
+        for _ in range(2):
+            take(take(1)[0])
+        there = take(1)[0] == 1
+        for _ in range(4):
+            take(take(1)[0])
+        kind = take(1)[0]
+        take(5)
+        if there:
+            found.append((kind, number, (name + foreign).decode().lower()))
+    return [(name, number) for _, number, name in sorted(found)]
+
+
+def every_title(expect, well):
+    """Goes through the whole list of titles with the pack that `--pack` names, in several runs that begin at different ones."""
+    real = pathlib.Path(sys.argv[sys.argv.index("--pack") + 1]).resolve()
+    all_, parts, known = offered(), 12, {}
+    each = len(all_) // parts + 1
+    for line in (real / "titles/index.tsv").read_text(encoding="utf-8").splitlines()[1:]:
+        field, game = line.split("	"), Game()
+        known[field[0].split("/")[-1][:-4]] = field[1]
+    game = Game()
+    marks = {name: game.picture(f"2d_boost/title/{name}.dds")[0] for name, _ in all_}
+    wanted = {name for name, _ in all_ if known.get(name) == marks[name]}
+    twins = {}                                                         # a few are the same picture, and the first name is told for all
+    for name in known:
+        twins.setdefault(known[name], []).append(name)
+    looks = [Compare() for _ in range(parts)]
+
+    def walk(k):
+        """One part of the list."""
+        card = bytearray((OUT / "pc/card.sav").read_bytes())
+        struct.pack_into("<i", card, tables(bytes(card))[0][0, 0] + 0x50, all_[k * each][1])
+        return run(f"every-{k}", 1500 + 3 * each + 60, *TITLES, "--repeat", "CCustomTask+110-60000:3:2", every=60, look=looks[k], card=bytes(card), pack=real,
+                   settings=(PLAIN, "hd.now=1", "hd.mode=2", "hd.titles=1", "menu.limits=0", "wide.always=1400", "test.from=1450"))
+    with concurrent.futures.ThreadPoolExecutor(6) as pool:
+        ran = list(pool.map(walk, range(parts)))
+    told = {t for log, _ in ran for t in re.findall(r"HD title drawn in CCustomTask: data/2d_boost/title/(\w+).dds", log)}
+    told = {name for t in told for name in twins[known[t]]}
+    worst = max((w for look in looks for w in look.worst), default=(999, 0, 0))
+    expect(all(well(*r) and not total(r[0], "failed") for r in ran) and wanted <= told and not (told & {n for n, _ in all_}) - wanted and worst[0] < 60,
+           f"real pack: {len(wanted & told)} of {len(wanted)} titles that the game offers and the pack knows were drawn, {len(all_) - len(wanted)} look different in the game and stay, "
+           f"{len(known) - len({n for n, _ in all_} & set(known))} are not offered; {worst[0]:.1f} of 255 from the game's own at most {sorted(wanted - told)[:5] or ''}")
+
+
 def real_pack(expect, well):
     """Looks at the pack that `--pack` names."""
     real = pathlib.Path(sys.argv[sys.argv.index("--pack") + 1]).resolve()
-    kinds = ("jackets", "typography", "navigators", "avatars", "menus")
+    kinds = ("jackets", "typography", "navigators", "avatars", "menus", "titles")
     faces = ("--quick", "--auto", "--list", "U" * 100)
     older = ("hd.mode=2", *(f"hd.{k}=1" for k in kinds[:4]))
     sets = {"list": (3700, 5, ("--auto", "--list", LETTERS), ()), "custom": (4000, 10, CUSTOM, ("menu.limits=0",)),
-            "faces": (6000, 4, faces, ("hd.faces=108", f"hd.navigator={FACES - 1}"))}
+            "faces": (6000, 4, faces, ("hd.faces=108", f"hd.navigator={FACES - 1}")),
+            "titles": (3400, 10, (*TITLES, "--repeat", "CCustomTask+110-60000:14:2"), ("menu.limits=0", "test.from=1400"))}
     # The graphics of the menus have new letters, which no limit for a difference can judge. They have their own part below.
     runs = {(name, how): (*what[:3], (*what[3], *(older if how == "older" else ()))) for name, what in sets.items() for how in ("older", "all")}
     looks = {k: Compare() for k in runs}
@@ -470,7 +681,7 @@ def real_pack(expect, well):
         ran = dict(zip(runs, pool.map(lambda k: run("real-" + "-".join(k), runs[k][0], *runs[k][2], every=runs[k][1], settings=(PLAIN, *runs[k][3]), pack=real,
                                                     look=looks[k]), runs)))
     for (name, how), (log, code) in ran.items():
-        there = re.search(r"HD pictures: (\d+) jackets, (\d+) letterings, (\d+) of navigators, (\d+) of avatars, (\d+) of menus", log)
+        there = re.search(r"HD pictures: (\d+) jackets, (\d+) letterings, (\d+) of navigators, (\d+) of avatars, (\d+) of menus, (\d+) titles", log)
         lines = [len((real / k / "index.tsv").read_text(encoding="utf-8").splitlines()) - 1 if (real / k).exists() else 0 for k in kinds]
         expect(there and [int(n) for n in there.groups()] == lines and "cannot be used" not in log, f"real pack, {name}, {how}: all of the pack is used, {lines}")
         look = looks[name, how]
@@ -491,7 +702,7 @@ def real_pack(expect, well):
         shown, log, code = ran[movie]
         apart = []
         for (name, n), file in files.items():
-            if name != movie or n not in shown:
+            if name != movie or n not in shown or n in PAINTED.get(movie, set()):
                 continue
             with Image.open(file) as picture:
                 large = np.asarray(picture.convert("RGBA")).astype(float)
@@ -501,8 +712,9 @@ def real_pack(expect, well):
             large[:, :, :3] *= large[:, :, 3:] / 255
             small = large.reshape(h, by, w, by, 4).mean((1, 3))
             apart.append((float(np.abs(small[:, :, :3] + np.array([0x60, 0x70, 0x80]) * (1 - small[:, :, 3:] / 255) - shown[n]).mean()), n))
-        expect(well(log, code) and len(apart) == count and max(apart)[0] < 1.5,
-               f"real pack, {movie}: {len(apart)} of {count} pictures are on the screen as in their files, {max(apart)[0]:.2f} of 255 apart at most, number {max(apart)[1]}")
+        wanted = {n for name, n in files if name == movie} - PAINTED.get(movie, set())
+        expect(well(log, code) and {n for _, n in apart} == wanted and (not apart or max(apart)[0] < 1.5),
+               f"real pack, {movie}: {len(apart)} of {count} pictures are on the screen as in their files, {max(apart, default=(0, None))[0]:.2f} of 255 apart at most, number {max(apart, default=(0, None))[1]}")
 
 
 def fingerprint(folder):
@@ -540,10 +752,17 @@ def main():
     pack = HERE / "HD"
     counts = make_pack(pack, sheets)
     counts["menus"] = make_menus(pack)
+    counts["titles"] = make_titles(pack)
     before = fingerprint(pack)
     print(f"     a pack of {counts}, {sum(p.stat().st_size for p in pack.rglob('*.png')) >> 20} MB", flush=True)
     if "--reload" in sys.argv:
         reload(expect, well, pack)
+        print(f"{faults} faults; {time.time() - clock:.0f}s")
+        return int(bool(faults))
+    if "--titles" in sys.argv:
+        titles(expect, well, pack)
+        if "--pack" in sys.argv:
+            every_title(expect, well)
         print(f"{faults} faults; {time.time() - clock:.0f}s")
         return int(bool(faults))
     if "--menus" in sys.argv:
@@ -674,7 +893,7 @@ def main():
     runs = {"scroll": (6500, ("--quick", "--auto", "--list", walk), ("hd.cache=16", "wide.always=1")),
             "lost": (4600, ("--quick", "--auto", "--list", walk), ("hd.drop=7", "wide.always=1")),
             "switch": (6500, ("--quick", "--auto", "--list", "BDDD" * 9, "--repeat", "CSelectMusicTask+30-33:100:1024",
-                              "--panel", "UUBDDDDB" + "RRRRRR" + "DBDBDBDBDB" + "DRRRR" + "DBBB" + "UUUUUU" + "RLRLRL" + "UB"), ("wide.always=1",))}
+                              "--panel", "UUBDDDDB" + "RRRRRR" + "DB" * 6 + "DRRRR" + "DBBB" + "UUUUUU" + "RLRLRL" + "UB"), ("wide.always=1",))}
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         ran = dict(zip(runs, pool.map(lambda k: run(k, runs[k][0], *runs[k][1], settings=runs[k][2], pack=pack, size=(760, 1351) if k == "scroll" else (720, 1280)), runs)))
     log, code = ran["scroll"]
@@ -706,9 +925,10 @@ def main():
     expect("HD pictures: drawn" not in a, "switched off: no HD picture is read or drawn")
     expect(fingerprint(pack) == before, f"the {len(before)} files of the pack are untouched")
 
-    # ---- 8 and 9
+    # ---- 8 to 10
     menus(expect, well, pack)
     reload(expect, well, pack)
+    titles(expect, well, pack)
 
     if "--pack" in sys.argv:
         real_pack(expect, well)
