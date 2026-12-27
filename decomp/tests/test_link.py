@@ -14,7 +14,8 @@ Build gc471_pc and soft9 first and run `test_whole.py` once, whose plays are use
 3. Controls: a play without one of its presses, one with a press a few frames later, with another item, with another delay of the judge and
    with another chart have to be noticed.
 4. Files that were cut off, changed or are none do no harm, and what is left of a play is still right.
-5. A play that was made in real time, 60 frames a second, while the computer now and then stands still, plays the same way again.
+5. A play that was made in real time, 60 frames a second, while the computer now and then stands still, plays the same way again. A song
+   that is played to its end is kept, one that is begun again is not.
 6. Friends beside the song: the own picture has the same pixels as without them, in several windows and with both views. The pictures of the
    friends, with the same chance for the sparks of hits, are the same whether they go through memory or over the graphics card, and with a graphics card that is late. The planned places
    never overlap, and the own one is as large as without friends.
@@ -224,6 +225,15 @@ def in_real_time(expect):
     frames, wrong, short = (sum(r[1][i] for r in ran) for i in range(3))
     expect(all(r[0] and r[2] and r[3] for r in ran) and frames > 4000 and not wrong and not short,
            f"in real time, with a computer that stands still now and then: {frames} frames, {wrong} differ, {short} plays are not complete")
+    # As a player has it, without the setting for tests that keeps everything.
+    start, sets = song("411:2", 0)
+    folder, code, log = run("kept", *start, "--restart", 400, "--frames", 14000, *presses(4), sets=(*sets, "link.record=1"))
+    files = list((folder / "plays").glob("*.gcplay"))
+    whole = [s for s in songs(folder / "trace.bin") if len(s[1]) > 2000]
+    again, code_, _ = watch("kept-again", files)
+    frames, wrong, short = compare(whole[:1], again)
+    expect(code == code_ == 0 and "The player leaves song" in log and len(files) == 1 and len(whole) >= 1 and frames > 2000 and not wrong and not short,
+           f"of songs that were begun again and one that was finished {len(files)} is kept, {frames} frames, {wrong} differ")
 
 
 def views(expect):
