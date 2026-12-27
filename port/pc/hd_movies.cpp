@@ -55,9 +55,13 @@ bool instead(IDirect3DDevice9* d,IDirect3DBaseTexture9* picture,D3DPRIMITIVETYPE
     if(!current||type!=D3DPT_TRIANGLELIST||stride<16)return false;
     const auto at=current->numbers.find(picture);
     if(at==current->numbers.end())return false;
+    // The textures belong to the movie and stay known when the pack is read again. Its lines do not: until a picture was compared
+    // with the new pack, and when that has nothing about it, the game's own is drawn.
+    const int line=current->pack==hdPack()?current->lines[size_t(at->second)]:int(Pictures::UNKNOWN);
+    if(line<0)return false;
     const float scale=scaleOf(static_cast<const char*>(data),shapes,stride,drawing->images[size_t(at->second)]);
     HdPart better;
-    if(scale<=0||!findHdLine(current->lines[size_t(at->second)],scale,better))return false;
+    if(scale<=0||!findHdLine(line,scale,better))return false;
     static constexpr D3DSAMPLERSTATETYPE changed[]={D3DSAMP_MAGFILTER,D3DSAMP_MINFILTER,D3DSAMP_MIPFILTER,D3DSAMP_ADDRESSU,D3DSAMP_ADDRESSV,D3DSAMP_MIPMAPLODBIAS};
     DWORD before[std::size(changed)];
     for(size_t i=0;i<std::size(changed);++i)d->GetSamplerState(0,changed[i],&before[i]);

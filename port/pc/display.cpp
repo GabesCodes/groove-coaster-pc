@@ -211,7 +211,8 @@ static bool betterFrame(const RECT& to){
     menusDone();
     ++frames;
     if(!hasTape())return false;        // it was only switched on during this frame
-    if(setting("wide.width",0)&&!expected&&!setting("wide.always",0))return true; // the software renderer needs long for a large one
+    const int always=setting("wide.always",0);                         // for tests: from this frame on
+    if(setting("wide.width",0)&&!expected&&!(always&&frames>=always))return true; // the software renderer needs long for a large one
     long long next=0;
     double apart=0;
     if(paced&&smoothMotion()&&!tooSmooth&&monitor(clock(),next,apart))return true; // fillTime() shows it

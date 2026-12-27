@@ -124,7 +124,7 @@ bool hdMovie(const std::string& movie);
  * @return The line, or -1.
  */
 int hdMovieLine(const std::string& movie,int number,unsigned width,unsigned height,const void* dots);
-/** The better picture of a line, see findHd(). Those of a group are there together or not at all. */
+/** The better picture of a line, see findHd(). Those of a group are there together or not at all. False when there is no such line. */
 bool findHdLine(int line,float scale,HdPart& out);
 /**
  * The file of a better picture, for those who read it themselves.

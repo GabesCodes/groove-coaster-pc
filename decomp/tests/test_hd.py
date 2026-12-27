@@ -2,7 +2,8 @@
 
     python decomp/tests/test_hd.py              # five minutes
     python decomp/tests/test_hd.py --pack <HD>  # with a real pack too
-    python decomp/tests/test_hd.py --menus      # only part 8, and the real pack if one is named
+    python decomp/tests/test_hd.py --menus      # only parts 8 and 9, and the real pack if one is named
+    python decomp/tests/test_hd.py --reload     # only part 9
 
 Needs the test renderer in `build/Win32/soft9`, see AGENTS.md. Makes a pack of its own from the files of the game: every picture is
 the game's own, twice or three times as large. So in a window of 720 x 1280 pixels the menus must look exactly as without a pack, and any
@@ -23,6 +24,10 @@ the title lies between two pixels, where the game mixes in the black of invisibl
 8. Menu graphics: every picture of the five movies is the same as the game's own, in all screens and one after the other, also those
    that a game hardly ever shows. What the PC edition has painted anew stays. Small pictures are averaged and not picked from, nothing
    of a sheet shows beside its neighbor, and each category works without the others, also with a pack that knows only four.
+9. The pack is read again while a menu is open, each time another one: all of it, half of it, and one without menu graphics. The menu
+   goes on and looks the same, also in the frames in which only some of its pictures were compared with the new pack. And what the
+   thread makes of a face and its figure is right to the last pixel, when a new pack has another figure in a file of the same
+   name, and when two faces are at different places of the figure.
 """
 import concurrent.futures
 import hashlib
@@ -183,6 +188,11 @@ def run(name, frames, *options, every=0, settings=(), pack=None, size=(720, 1280
     while process.poll() is None:
         pictures(False)
         time.sleep(.05)
+        if any(folder.glob("crash-*")):                                # it says so in a window, and nobody is there to close it
+            time.sleep(2)
+            process.kill()
+            process.wait()
+            return (folder / "arcade.log").read_text(errors="replace"), "crash"
     pictures(True)
     return (folder / "arcade.log").read_text(errors="replace"), process.returncode
 
@@ -381,6 +391,70 @@ def menus(expect, well, pack):
     expect(not wrong, f"{len(faulty)} lines that make no sense switch the category off, a picture that is not there or another one only itself {wrong or ''}")
 
 
+def reload(expect, well, pack):
+    """Part 9."""
+    half = HERE / "half"                                               # every other graphic of the menus
+    make_menus(half, None, lambda s: zlib.crc32(s.encode()) % 2)
+    four = HERE / "no-menus"
+    shutil.copytree(pack / "typography", four / "typography")
+    swap = "hd.swap=" + "|".join(p.as_posix() for p in (half, pack, four, half, four, pack))
+    jobs = {"list": (3000, ("--auto", "--list", "U" + "T" * 9), ("hd.reload=7", "test.from=2650")),
+            "crowd": (3000, ("--auto", "--list", "U" + "T" * 9), ("hd.reload=7", "test.from=2650", "hd.parade=100000", "hd.movie=selectmusic2_eng")),
+            "difficulty": (3400, ("--auto", "--list", "BDDB", "--repeat", "CDifficultyTask+54-56:5000:8"), ("hd.reload=5", "test.from=3000"))}
+    looks = {k: Compare() for k in jobs}
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+        ran = dict(zip(jobs, pool.map(lambda k: run(f"reload-{k}", jobs[k][0], *jobs[k][1], every=3, pack=pack, look=looks[k],
+                                                     settings=(PLAIN, "wide.always=2600", swap, *jobs[k][2])), jobs)))
+    for name, (log, code) in ran.items():
+        times = len(re.findall(r"HD pictures: \d+ jackets", log))
+        same = name == "crowd" or (looks[name].worst and max(looks[name].worst)[0] < 12)    # the crowd covers the menu
+        expect(well(log, code) and times > 20 and total(log, "drawn") > 100 and same,
+               f"the pack is read again {times} times in an open menu, {name}: {looks[name].text() if looks[name].worst else 'it does not go on'}, exit {code}")
+
+    # Faces: figures of noise, so that a wrong place or an old figure cannot look right by chance
+    def figures(folder, seed, apart=0):
+        """A pack with one navigator. The faces are the same for each seed. With `apart` every second one is at another place."""
+        (folder / "navigators/art").mkdir(parents=True)
+        lines, made = [("gc-hd", "1", "navigators")], {}
+        for line in (pack / "navigators/index.tsv").read_text(encoding="utf-8").splitlines()[1:]:
+            field = line.split("\t")
+            if "/034_seine/" not in field[0]:
+                continue
+            x, y, w, h = map(int, field[2:6])
+            if field[10] and apart and len(made) % 2:
+                y += apart
+            noise = np.random.default_rng(seed if not field[10] else zlib.crc32(field[10].encode()))
+            pixels = np.dstack([noise.integers(0, 256, (h * 2, w * 2, 3), np.uint8), np.full((h * 2, w * 2), 255, np.uint8)])
+            Image.fromarray(pixels).save(folder / "navigators" / field[6], compress_level=1)
+            lines.append((*field[:2], str(x), str(y), str(w), str(h), *field[6:]))
+            made[field[6] if field[10] else "body"] = (x * 2, y * 2, pixels)
+        (folder / "navigators/index.tsv").write_text("\n".join("\t".join(v) for v in lines) + "\n", encoding="utf-8", newline="\n")
+        return made
+
+    def expected(made, file, less, x, y, w, h):
+        """The checksum of what the thread should have made."""
+        left, top, face = made[file]
+        out = made["body"][2][y:y + h, x:x + w].copy()
+        out[top - y:top - y + face.shape[0], left - x:left - x + face.shape[1]] = face
+        for _ in range(less):
+            a, b = out.shape[0] // 2, out.shape[1] // 2
+            out = ((out[:2 * a, :2 * b].astype(int).reshape(a, 2, b, 2, 4).sum((1, 3)) + 2) // 4).astype(np.uint8)
+        return f"{zlib.crc32(out[:, :, [2, 1, 0, 3]].tobytes()):08x}"
+    first, second, places = (figures(HERE / f"figure-{k}", *how) for k, how in (("first", (1,)), ("second", (2,)), ("places", (3, 40))))
+    runs = {"swapped": ([first, second, first], ("hd.reload=120", f"hd.swap={(HERE / 'figure-second').as_posix()}|{(HERE / 'figure-first').as_posix()}"), "first"),
+            "places": ([places], (), "places")}
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        ran = dict(zip(runs, pool.map(lambda k: run(f"faces-{k}", 3250, "--auto", "--list", "U" + "T" * 9, pack=HERE / f"figure-{runs[k][2]}", every=100000,
+                                                    settings=(PLAIN, "wide.always=2620", *runs[k][1])), runs)))
+    for name, (log, code) in ran.items():
+        told = re.findall(r"HD face navigators/(\S+) after (\d+) reloads: (\d+) levels less, part (\d+) (\d+) (\d+) (\d+), (\w+)", log)
+        made = runs[name][0]
+        right = [(t[0], int(t[1])) for t in told if expected(made[0 if len(made) == 1 or t[1] == "0" else 2 - int(t[1]) % 2], t[0], *map(int, t[2:7])) == t[7]]
+        rounds = {int(t[1]) for t in told}
+        expect(well(log, code) and len(right) == len(told) > (40 if name == "swapped" else 13) and len(rounds) >= (4 if name == "swapped" else 1),
+               f"faces, {name}: {len(right)} of {len(told)} pieces are right to the last pixel, in {len(rounds)} rounds, exit {code}")
+
+
 def real_pack(expect, well):
     """Looks at the pack that `--pack` names."""
     real = pathlib.Path(sys.argv[sys.argv.index("--pack") + 1]).resolve()
@@ -468,8 +542,13 @@ def main():
     counts["menus"] = make_menus(pack)
     before = fingerprint(pack)
     print(f"     a pack of {counts}, {sum(p.stat().st_size for p in pack.rglob('*.png')) >> 20} MB", flush=True)
+    if "--reload" in sys.argv:
+        reload(expect, well, pack)
+        print(f"{faults} faults; {time.time() - clock:.0f}s")
+        return int(bool(faults))
     if "--menus" in sys.argv:
         menus(expect, well, pack)
+        reload(expect, well, pack)
         if "--pack" in sys.argv:
             real_pack(expect, well)
         print(f"{faults} faults; {time.time() - clock:.0f}s")
@@ -627,8 +706,9 @@ def main():
     expect("HD pictures: drawn" not in a, "switched off: no HD picture is read or drawn")
     expect(fingerprint(pack) == before, f"the {len(before)} files of the pack are untouched")
 
-    # ---- 8
+    # ---- 8 and 9
     menus(expect, well, pack)
+    reload(expect, well, pack)
 
     if "--pack" in sys.argv:
         real_pack(expect, well)

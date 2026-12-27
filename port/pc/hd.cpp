@@ -61,6 +61,7 @@ struct Entry {
 };
 /** All indexes. Never changed once it is made, so every thread may read it. */
 struct Table {
+    int pack=0;                    ///< Which reading of the pack it is, see #packs. No two have the same.
     fs::path folder;               ///< The folder of the pack.
     std::vector<Entry> entries;    ///< The lines.
     std::unordered_map<std::string,std::vector<int>> bySource; ///< Places in #entries for each file of the game.
@@ -166,9 +167,15 @@ double since(const LARGE_INTEGER& from){
 LARGE_INTEGER moment(){LARGE_INTEGER t;QueryPerformanceCounter(&t);return t;}
 
 // ---- the index
+int reloads=0;                     ///< How often rescanHd() was called.
 /** The folder with the pack. */
 fs::path folder(){
-    const auto other=settingText("hd.folder","");                      // for tests, and to share one among several builds
+    auto other=settingText("hd.folder","");                            // for tests, and to share one among several builds
+    if(const auto all=settingText("hd.swap","");reloads&&!all.empty()){ // for tests: another one each time, with | between them
+        std::vector<std::string> each(1);
+        for(const char c:all){if(c=='|')each.emplace_back();else each.back()+=c;}
+        other=each[size_t(reloads-1)%each.size()];
+    }
     if(!other.empty()){
         std::wstring wide(size_t(MultiByteToWideChar(CP_UTF8,0,other.data(),int(other.size()),nullptr,0)),0);
         MultiByteToWideChar(CP_UTF8,0,other.data(),int(other.size()),wide.data(),int(wide.size()));
@@ -283,7 +290,7 @@ std::shared_ptr<const Table> tables(){
     counts.index=since(begun);
     if(!t->entries.empty())flow::note("HD pictures: %d jackets, %d letterings, %d of navigators, %d of avatars, %d of menus, read in %.0f ms",
                                       t->count[0],t->count[1],t->count[2],t->count[3],t->count[4],counts.index);
-    ++packs;
+    t->pack=++packs;
     return table=std::move(t);
 }
 /** Whether a category is switched on, there or not. */
@@ -296,15 +303,26 @@ std::string keyOf(const Entry& e){return std::string(kKinds[e.category].name)+"/
 bool hasLevels(const Entry& e){return !e.nearest||e.category==HD_MENUS;}
 /** Path of a line's picture. */
 fs::path fileOf(const Table& t,const Entry& e){return t.folder/kKinds[e.category].name/fs::path(std::u8string(e.file.begin(),e.file.end()));}
+/** A piece of a figure, kept for the next face of the same one. */
+struct Around {
+    int pack=0,                    ///< Table::pack. A new pack may have another figure in a file of the same name.
+        body=-1;                   ///< The line of the figure. -1 for nothing.
+    HdRect part;                   ///< Which piece it is.
+    HdPixels pixels;               ///< It.
+};
 /** Reads what a job asks for. Throws when that is impossible. `last` keeps the piece of the figure around the last face. */
-std::vector<HdPixels> readJob(HdReader& from,const Job& job,std::pair<std::string,HdPixels>& last){
+std::vector<HdPixels> readJob(HdReader& from,const Job& job,Around& last){
     const auto& e=job.table->entries[size_t(job.entry)];
     auto picture=from.read(fileOf(*job.table,e),e.width,e.height,job.body<0?job.part:HdRect{});
     if(job.body<0)return levelsOf(std::move(picture),job.first,hasLevels(e));
     // A face: it takes the place of a rectangle of the figure, with its alpha, and brings some of the figure around it.
     const auto& body=job.table->entries[size_t(job.body)];
-    if(last.first!=body.file){last={};last.second=from.read(fileOf(*job.table,body),body.width,body.height,job.part);last.first=body.file;}
-    auto out=last.second;
+    if(last.pack!=job.table->pack||last.body!=job.body||!(last.part==job.part)){
+        last={};                   // also when reading fails
+        last.pixels=from.read(fileOf(*job.table,body),body.width,body.height,job.part);
+        last.pack=job.table->pack;last.body=job.body;last.part=job.part;
+    }
+    auto out=last.pixels;
     const int by=int(body.width)/body.place.width,left=e.place.x*by-job.part.x,top=e.place.y*by-job.part.y;
     if(left<0||top<0||left+int(e.width)>int(out.width)||top+int(e.height)>int(out.height))throw std::runtime_error("the face lies outside of the figure");
     for(unsigned y=0;y<e.height;++y)std::copy_n(&picture.dots[size_t(y)*e.width],e.width,&out.dots[(size_t(top)+y)*out.width+size_t(left)]);
@@ -314,7 +332,7 @@ std::vector<HdPixels> readJob(HdReader& from,const Job& job,std::pair<std::strin
 void readLoop(){
     SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_BELOW_NORMAL);
     HdReader from;
-    std::pair<std::string,HdPixels> last;
+    Around last;
     std::unique_lock l(lock);
     for(;;){
         wake.wait(l,[]{return ending||(!queue.empty()&&done.size()<2);});
@@ -380,6 +398,9 @@ void begin(Result r){
         if(++notes<=20)flow::note("HD picture %s is not used: %s",r.job.key.c_str(),r.why.c_str());
         return;
     }
+    if(r.job.body>=0&&setting("hd.tell",0))                            // for tests: what the thread has made of a face and its figure
+        flow::note("HD face %s after %d reloads: %d levels less, part %d %d %d %d, %08x",r.job.key.c_str(),reloads,r.job.first,r.job.part.x,r.job.part.y,r.job.part.width,
+                   r.job.part.height,crc32({reinterpret_cast<const char*>(r.levels[0].dots.data()),r.levels[0].bytes()}));
     if(frame-i.wanted>kStale){++counts.dropped;return;}                // the player has gone on
     size_t bytes=0;
     for(auto& level:r.levels)bytes+=level.bytes();
@@ -455,7 +476,7 @@ void readNow(const std::shared_ptr<const Table>& t,const std::string& key,Image&
     r.job=jobOf(t,key,i);
     if(i.state==Image::READY&&i.first<=r.job.first)return;
     if(!atOnce)atOnce=std::make_unique<HdReader>();
-    std::pair<std::string,HdPixels> last;
+    Around last;
     try{r.levels=readJob(*atOnce,r.job,last);}catch(const std::exception& e){r.levels.clear();r.why=e.what();}
     begin(std::move(r));
     while(coming){
@@ -566,6 +587,7 @@ bool hdOn(){
 int hdBudget(){const int m=setting("hd.cache",0);return m>=16&&m<=512?m:0;}
 void setHdBudget(int megabytes){set("hd.cache",megabytes);makeRoom(0,0);}
 void rescanHd(){
+    ++reloads;
     dropHd();
     images.clear();
     notes=0;told=false;
@@ -625,6 +647,7 @@ void hdFrame(){
     compared=0;
     resting=false;
     playing=false;
+    if(const int each=setting("hd.reload",0);each&&frame%each==0)rescanHd(); // for tests: the player reloads the pack
     if(const int each=setting("hd.drop",0);each&&frame%each==0)dropHd(); // for tests: the device was reset
     showFaces();
     if(!reader.joinable()&&!ending)reader=std::thread(readLoop);
@@ -780,6 +803,7 @@ int hdMovieLine(const std::string& movie,int number,unsigned width,unsigned heig
 }
 bool findHdLine(int line,float scale,HdPart& out){
     const auto t=tables();
+    if(line<0||size_t(line)>=t->entries.size())return false;
     const auto& e=t->entries[size_t(line)];
     if(!chosen(e.category))return false;
     const auto* i=want(*t,line,scale,0);
