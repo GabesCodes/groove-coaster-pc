@@ -17,6 +17,14 @@ Before every commit: `match.py --quiet` (2,617 of 2,637), `test_pc.py`, and `doc
 
 What the PC edition keeps goes into `pc.ini` (`port/pc/store.hpp`), never into `arcade.sav`: the arcade program has to read the card. Its menus are pages, see `port/pc/pages.hpp`. All options for the test player are at `arguments()` in `port/flow/main.cpp`.
 
+## Launcher check for every PC change
+
+Check the launcher whenever working on this edition. For every new or changed player option, update both the in-game menu and Play.exe in the same change. Check keys, defaults, conflicts, presets, launch-only behavior and the clean first run. Keep the current dark header artwork. Include multiplayer settings when those features are ready for players. Leave experimental Link Play switches out for now.
+
+- Launcher code lives in `port/launcher.cpp` and `port/launcher/`. Use the game's `test-profile/pc.ini` and preserve unknown keys. Controls share `port/mapper_session.hpp` and `controls.ini`. In-game settings use `Play.exe --controls`.
+- Build the launcher, game and legacy mapper test target. After `test_pc.py` and `test_mapper.py`, make a new clean package with `py decomp/tools/package.py NAME --share`. Run `py decomp/tests/test_launcher.py build/NAME.zip` and check the screenshots in `build/decomp/launcher`. Verify both base-only and updated launches.
+- Share only the ZIP made by `--share`. Local build folders may contain private paths, game files, HD packs, controller IDs or saves.
+
 What follows are the rules of the arcade decompilation. They hold here too, except that this branch has new features.
 
 # Working on the decompilation

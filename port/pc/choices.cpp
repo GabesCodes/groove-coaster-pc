@@ -43,12 +43,12 @@ Row volume(const wchar_t* name,const wchar_t* help,const char* key){
         applyVolumes();
     }};
 }
-/** Opens Controls.exe beside the game. */
+/** Opens just the controller page, without editing the running game settings. */
 void setUpControls(){
     wchar_t path[MAX_PATH]{};
     GetModuleFileNameW(nullptr,path,MAX_PATH);
-    const auto tool=std::filesystem::path(path).replace_filename("Controls.exe");
-    if(!stays)ShellExecuteW(nullptr,L"open",tool.c_str(),nullptr,tool.parent_path().c_str(),SW_SHOWNORMAL);
+    const auto tool=std::filesystem::path(path).replace_filename("Play.exe");
+    if(!stays)ShellExecuteW(nullptr,L"open",tool.c_str(),L"--controls",tool.parent_path().c_str(),SW_SHOWNORMAL);
 }
 /** Opens the page about the picture. */
 void openPicture(){
@@ -149,7 +149,7 @@ void openOptions(){
             choice(L"Countdowns",L"The arcade's time limits in the menus. Free Play never has them.","menu.limits",0),
             choice(L"Pause when I leave",L"Pauses a song when you switch to another window.","song.away",0),
             choice(L"Mission messages",L"Tells you after a song when a mission is done.","missions.notices",1),
-            {L"Controllers…",L"",L"Opens Controls.exe. New settings count from the next start.",setUpControls,{}},
+            {L"Controllers…",L"",L"Opens launcher controls. Changes apply at the next start.",setUpControls,{}},
             {L"Back",L"",L"",[]{closePage();},{}}};
     }));
 }

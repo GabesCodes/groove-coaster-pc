@@ -3,11 +3,22 @@
  * Play.exe, the program that starts a packaged build. It asks for the folders of the game data once, checks them, and
  * keeps the player's card next to itself. An idea of our own, the original has nothing like it.
  */
-/** Keeps `windows.h` from defining `min` and `max`. */
+/** Select wide Windows functions. */
+#define UNICODE
+/** Keep Windows min and max macros out of the standard library. */
 #define NOMINMAX
 /** Leaves the rarely used parts out of `windows.h`. */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "mapper_session.hpp"
+namespace Gdiplus {using std::min;using std::max;}
+#include <gdiplus.h>
+#include <windowsx.h>
+#include <shlwapi.h>
+#include <dbt.h>
+#include <functional>
+#include <charconv>
+#include <cmath>
 #include <bcrypt.h>
 #include <shobjidl.h>
 #include <filesystem>
@@ -54,7 +65,7 @@ using Settings=std::map<std::string,fs::path>;
  * @param file  The file, in UTF-8.
  * @return The settings. Empty when there is no such file.
  */
-Settings load(const fs::path& file){
+Settings loadFolders(const fs::path& file){
     Settings out;std::ifstream in(file);std::string line;
     while(std::getline(in,line)){
         while(!line.empty()&&(line.back()=='\r'||line.back()==' '))line.pop_back();
@@ -68,11 +79,15 @@ Settings load(const fs::path& file){
  * Writes the settings. Comments that somebody added to the file are lost.
  * @param file  The file.
  * @param s     The settings.
+ * @return Whether the replacement succeeded.
  */
-void save(const fs::path& file,const Settings& s){
-    std::ofstream out(file);
+bool saveFolders(const fs::path& file,const Settings& s){
+    const auto part=fs::path(file).concat(L".tmp");
+    std::ofstream out(part);
     out<<"# Folders of the game data. Nothing in them is changed.\n";
     for(auto& [k,v]:s)out<<k<<'='<<utf8(v.wstring())<<'\n';
+    out.close();
+    return out&&MoveFileExW(part.c_str(),file.c_str(),MOVEFILE_REPLACE_EXISTING);
 }
 /**
  * Computes the SHA-256 of a file.
@@ -91,15 +106,15 @@ std::string sha256(const fs::path& file){
 }
 /**
  * Lets the player choose a folder.
- * @param title  Title of the window.
+ * @param caption  Title of the window.
  * @return The folder, or an empty path when the player cancels.
  */
-fs::path choose(const wchar_t* title){
+fs::path choose(const wchar_t* caption){
     IFileOpenDialog* d=nullptr;fs::path out;
     if(FAILED(CoCreateInstance(CLSID_FileOpenDialog,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&d))))return out;
-    DWORD flags=0;d->GetOptions(&flags);d->SetOptions(flags|FOS_PICKFOLDERS|FOS_FORCEFILESYSTEM);d->SetTitle(title);
+    DWORD flags=0;d->GetOptions(&flags);d->SetOptions(flags|FOS_PICKFOLDERS|FOS_FORCEFILESYSTEM);d->SetTitle(caption);
     IShellItem* item=nullptr;PWSTR path=nullptr;
-    if(SUCCEEDED(d->Show(nullptr))&&SUCCEEDED(d->GetResult(&item))){
+    if(SUCCEEDED(d->Show(window))&&SUCCEEDED(d->GetResult(&item))){
         if(SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH,&path))){out=path;CoTaskMemFree(path);}
         item->Release();
     }
@@ -140,62 +155,176 @@ std::vector<std::wstring> different(const fs::path& root){
  */
 std::wstring list(const std::vector<std::wstring>& items){std::wstring s;for(auto& i:items)s+=L"\n    "+i;return s;}
 }
-/**
- * Asks for what is missing, sets the folders for the game in the environment and starts it. Does not wait for it.
- *
- * The first two parameters and the last one are not used.
- * @param commandLine  What follows the name of the program. It is passed on.
- * @return 0 when the game was started, 2 when its file is missing, 3 when the user canceled, 4 when the folder
- *         `test-profile` cannot be made, 5 when the game did not start.
+
+#include "launcher/options.hpp"
+#include "launcher/surface.hpp"
+#include "launcher/pages.hpp"
+#include "launcher/controls.hpp"
+
+namespace launch {
+/** Paint the entire client into a temporary bitmap to avoid flicker while sampling controllers.
+ * @param target Destination device context.
  */
-int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR commandLine,int){
-    std::error_code e;
-    // The PC edition, if it is there. Otherwise the arcade game as it is.
-    const auto folder=here(),file=folder/"game-data.ini",
-        game=folder/(fs::is_regular_file(folder/"gc471_pc.exe",e)?"gc471_pc.exe":"gc471_arcade.exe");
-    auto settings=load(file);
-    if(!fs::is_regular_file(game,e)){
-        MessageBoxW(nullptr,L"gc471_pc.exe is missing. Keep all files of this folder together.",name,MB_OK|MB_ICONERROR);return 2;
+void paint(HDC target){
+    RECT r{};GetClientRect(window,&r);
+    if(!r.right||!r.bottom)return;
+    HDC dc=CreateCompatibleDC(target);
+    auto bmp=CreateCompatibleBitmap(target,r.right,r.bottom);
+    auto old=SelectObject(dc,bmp);
+    {
+        Graphics g(dc);
+        g.ScaleTransform(scale,scale);
+        View{g}.draw();
     }
-    (void)CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
-    bool changed=false;
-    for(auto gone=missing(settings["game471"]);settings["game471"].empty()||!gone.empty();gone=missing(settings["game471"])){
-        const auto text=settings["game471"].empty()?std::wstring(L"Choose the folder of your 4.71 game. It must contain the \"data\" folder."):
-            L"These are missing in\n"+settings["game471"].wstring()+L"\n"+list(gone)+L"\n\nChoose another 4.71 folder?";
-        if(MessageBoxW(nullptr,text.c_str(),name,MB_OKCANCEL|MB_ICONINFORMATION)!=IDOK)return 3;
-        const auto next=choose(L"4.71 game folder");
-        if(next.empty())return 3;
-        settings["game471"]=next;changed=true;
+    BitBlt(target,0,0,r.right,r.bottom,dc,0,0,SRCCOPY);
+    SelectObject(dc,old);DeleteObject(bmp);DeleteDC(dc);
+}
+/** Take a copy before invoking actions that can start another message loop.
+ * @param at Index of the active control.
+ * @param step Direction for the arrow keys, zero to activate.
+ */
+void activate(int at,int step=0){
+    if(at<0||at>=int(targets.size()))return;
+    auto action=targets[at];
+    if(listener.active()){listener.stop();refresh();return;}
+    if(step){if(action.step)action.step(step);}
+    else action.run();
+    if(IsWindow(window))refresh();
+}
+/** Standard keyboard navigation.
+ * @param vk Virtual key code.
+ */
+void key(int vk){
+    const int n=int(targets.size());
+    if(vk==VK_ESCAPE){
+        if(listener.active())listener.stop();
+        else if(page==5)navigate(1);
+        else PostMessageW(window,WM_CLOSE,0,0);
+    }else if(vk==VK_TAB&&n){
+        int reverse=GetKeyState(VK_SHIFT)<0;
+        if(GetKeyState(VK_CONTROL)<0&&!controlsOnly)navigate(((page==5?1:page)+(reverse?4:1))%5);
+        else focus=focus<0?(reverse?n-1:0):(focus+(reverse?n-1:1))%n;
+    }else if(vk==VK_RETURN||vk==VK_SPACE){
+        if(focus>=0)activate(focus);
+        else if(!controlsOnly&&!listener.active())play();
+    }else if(vk==VK_LEFT||vk==VK_RIGHT)activate(focus,vk==VK_LEFT?-1:1);
+    if(IsWindow(window))refresh();
+}
+/** Handle launcher messages and live input.
+ * @param h Launcher window.
+ * @param m Windows message.
+ * @param w First message parameter.
+ * @param l Second message parameter.
+ * @return The reply expected by Windows.
+ */
+LRESULT CALLBACK procedure(HWND h,UINT m,WPARAM w,LPARAM l){
+    switch(m){
+    case WM_NCHITTEST:{
+        POINT pt{GET_X_LPARAM(l),GET_Y_LPARAM(l)};ScreenToClient(h,&pt);
+        if(pt.y<129*scale&&(pt.x<932*scale||pt.y>=34*scale))return HTCAPTION;
+        return HTCLIENT;
     }
-    if(const auto odd=different(settings["game471"]);!odd.empty()&&settings["accepted"]!=settings["game471"]){
-        if(MessageBoxW(nullptr,(L"These files differ from the 4.71 files this build was checked with:\n"+list(odd)+L"\n\nPlay anyway?").c_str(),
-                       name,MB_OKCANCEL|MB_ICONWARNING)!=IDOK)return 3;
-        settings["accepted"]=settings["game471"];changed=true;
+    case WM_ERASEBKGND:return 1;
+    case WM_PAINT:{
+        PAINTSTRUCT p{};auto dc=BeginPaint(h,&p);paint(dc);EndPaint(h,&p);return 0;
     }
-    if(!settings.contains("diff474")){
-        if(MessageBoxW(nullptr,L"Do you have the update from 4.71 to 4.74 too, a folder with \"stage\" and \"model\" in it?\n\n"
-                       L"Yes: choose it and get all 898 songs.\nNo: play the songs whose files are in the 4.71 folder.",
-                       name,MB_YESNO|MB_ICONQUESTION)==IDYES)settings["diff474"]=choose(L"Folder of the update to 4.74");
-        else settings["diff474"]=L"";
-        changed=true;
+    case WM_PRINTCLIENT:paint(HDC(w));return 0;
+    case WM_MOUSEMOVE:{
+        int over=hit(GET_X_LPARAM(l),GET_Y_LPARAM(l));
+        if(over!=hover){
+            hover=over;refresh();
+            TRACKMOUSEEVENT event{sizeof(event),TME_LEAVE,h,0};TrackMouseEvent(&event);
+        }
+        SetCursor(LoadCursorW(nullptr,over<0?IDC_ARROW:IDC_HAND));
+        return 0;
     }
-    bool update=!settings["diff474"].empty();
-    if(update&&!fs::is_directory(settings["diff474"]/"stage",e)){
-        MessageBoxW(nullptr,(L"The folder of the update has no \"stage\" folder:\n"+settings["diff474"].wstring()+
-                             L"\n\nOnly songs whose files are in the 4.71 folder are available this time. Edit game-data.ini to fix it.").c_str(),name,MB_OK|MB_ICONWARNING);
-        update=false;
+    case WM_MOUSELEAVE:hover=-1;refresh();return 0;
+    case WM_LBUTTONDOWN:
+        focus=-1;
+        pressed=hit(GET_X_LPARAM(l),GET_Y_LPARAM(l));
+        SetCapture(h);refresh();return 0;
+    case WM_LBUTTONUP:{
+        int at=pressed;
+        pressed=-1;ReleaseCapture();
+        if(at>=0&&at==hit(GET_X_LPARAM(l),GET_Y_LPARAM(l)))activate(at);
+        return 0;
     }
-    if(changed)save(file,settings);
-    SetEnvironmentVariableW(L"GC471_GAME_DIR",settings["game471"].c_str());
-    SetEnvironmentVariableW(L"GC474_DIFF_DIR",update?settings["diff474"].c_str():nullptr);
-    const auto profile=folder/"test-profile";
-    fs::create_directories(profile,e);
-    if(e){MessageBoxW(nullptr,L"Cannot create the test-profile folder next to Play.exe.",name,MB_OK|MB_ICONERROR);return 4;}
-    std::wstring command=L"\""+game.wstring()+L"\" --profile \""+profile.wstring()+L"\" "+(commandLine?commandLine:L"");
-    STARTUPINFOW start{sizeof start};PROCESS_INFORMATION process{};
-    if(!CreateProcessW(game.c_str(),command.data(),nullptr,nullptr,FALSE,0,nullptr,folder.c_str(),&start,&process)){
-        MessageBoxW(nullptr,(L"Could not start "+game.filename().wstring()).c_str(),name,MB_OK|MB_ICONERROR);return 5;
+    case WM_KEYDOWN:key(int(w));return 0;
+    case WM_TIMER:
+        if(w==1&&page==4&&IsWindowEnabled(h))live();
+        if(w==2){KillTimer(h,2);devicesChanged();checkPaths();refresh();}
+        return 0;
+    case WM_DEVICECHANGE:
+        if(w==DBT_DEVNODES_CHANGED||w==DBT_DEVICEARRIVAL||w==DBT_DEVICEREMOVECOMPLETE)SetTimer(h,2,650,nullptr);
+        return TRUE;
+    case WM_CLOSE:
+        listener.stop();
+        if(leave())DestroyWindow(h);
+        return 0;
+    case WM_DESTROY:PostQuitMessage(0);return 0;
     }
-    CloseHandle(process.hThread);CloseHandle(process.hProcess);
+    return DefWindowProcW(h,m,w,l);
+}
+/** Create the PC launcher at the largest comfortable size within the working area.
+ * @param instance Application module.
+ * @param show Initial window visibility.
+ * @return Zero on normal closure, one on initialization failure.
+ */
+int run(HINSTANCE instance,int show){
+    const wchar_t* cls=L"GC4MAX.PC.Launcher";
+    WNDCLASSW wc{};
+    wc.lpfnWndProc=procedure;wc.hInstance=instance;wc.lpszClassName=cls;
+    wc.hIcon=LoadIconW(instance,MAKEINTRESOURCEW(102));
+    wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);
+    RegisterClassW(&wc);
+    RECT area{};SystemParametersInfoW(SPI_GETWORKAREA,0,&area,0);
+    scale=std::min({GetDpiForSystem()/96.f,(area.right-area.left-16.f)/Width,(area.bottom-area.top-16.f)/Height});
+    int width=int(Width*scale),height=int(Height*scale);
+    window=CreateWindowW(cls,L"Groove Coaster 4MAX  ·  PC Definitive Edition",WS_POPUP|WS_MINIMIZEBOX|WS_SYSMENU,
+        (area.right+area.left-width)/2,(area.top+area.bottom-height)/2,width,height,nullptr,nullptr,instance,nullptr);
+    if(!window)return 1;
+    loadBanner();
+    paths=loadFolders(folder/L"game-data.ini");
+    checkPaths();
+    options=defaults;
+    if(!controlsOnly&&!preferences()){errorBox(L"Could not read test-profile\\pc.ini. Check folder permissions.");return 1;}
+    profiles=std::make_unique<mapper::Profiles>(folder/L"control-profiles");
+    pads.open(window);
+    begin();
+    if(controlsOnly)page=4;
+    ShowWindow(window,show);UpdateWindow(window);
+    SetTimer(window,1,16,nullptr);
+    MSG m{};
+    while(GetMessageW(&m,nullptr,0,0)>0){TranslateMessage(&m);DispatchMessageW(&m);}
     return 0;
+}
+}
+/** Start the integrated PC launcher. The in-game --controls entry never writes PC preferences.
+ * @param instance Application module.
+ * @param line Arguments for the game or --controls.
+ * @param show Initial window visibility.
+ * @return Process exit code.
+ */
+int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR line,int show){
+    SetProcessDPIAware();
+    folder=here();
+    launch::arguments=line;
+    launch::controlsOnly=launch::arguments==L"--controls";
+    const auto mutexName=L"Local\\GC4MAX-Play-"+std::to_wstring(std::hash<std::wstring>{}(folder.wstring()));
+    HANDLE lock=CreateMutexW(nullptr,FALSE,mutexName.c_str());
+    if(lock&&GetLastError()==ERROR_ALREADY_EXISTS){
+        if(HWND other=FindWindowW(L"GC4MAX.PC.Launcher",nullptr)){ShowWindow(other,SW_RESTORE);SetForegroundWindow(other);}
+        CloseHandle(lock);return 0;
+    }
+    const auto com=CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
+    ULONG_PTR token=0;
+    Gdiplus::GdiplusStartupInput input;
+    if(Gdiplus::GdiplusStartup(&token,&input,nullptr)!=Gdiplus::Ok)return 1;
+    int result=launch::run(instance,show);
+    launch::banner.reset();
+    pads=Controllers{};
+    Gdiplus::GdiplusShutdown(token);
+    if(SUCCEEDED(com))CoUninitialize();
+    if(lock)CloseHandle(lock);
+    return result;
 }

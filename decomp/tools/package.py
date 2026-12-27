@@ -1,9 +1,9 @@
 """Collect a playable build in `build/<name>`.
 
-    python decomp/tools/package.py My-Build
+    python decomp/tools/package.py My-Build [--share]
 
-Keeps an existing test-profile, game-data.ini, controls.ini and the profiles of
-Controls.exe, so scores and mappings survive updates.
+Keeps an existing test-profile, game-data.ini, controls.ini and the controller
+profiles, so scores and mappings survive updates.
 """
 import hashlib
 import json
@@ -11,12 +11,28 @@ import pathlib
 import shutil
 import subprocess
 import sys
+import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-README = """Groove Coaster 4MAX, PC edition
+README = """Groove Coaster 4MAX, PC Definitive Edition
 {name}, source {commit}
 
-Start Play.exe.
+Extract the whole ZIP to a writable folder on Windows 10 or 11. Start Play.exe.
+  1. On Overview, choose your 4.71 folder containing data.
+  2. Optionally choose your 4.74 update folder containing stage and model.
+  3. Choose a preset or adjust individual settings, then press Play.
+     Your first start uses the game defaults until you choose a preset.
+     Arcade uses the original picture and timers. Classic keeps portrait with PC
+     conveniences. PC Enhanced uses widescreen, smooth motion and sharper graphics.
+     If performance drops, reduce Sharpness under Picture or use Classic.
+  4. Create an IC card in game before using Quick Start. With a saved card,
+     Quick Start opens Free Play song select on subsequent launches.
+
+The launcher and game share test-profile\\pc.ini. Preferences save immediately.
+Play applies controller edits and startup options. To change audio or display
+timing, open Audio. F1 in game lets you measure delays while playing.
+No game data or optional HD artwork is included. Use your own data folders.
+Keep test-profile and control-profiles when updating.
 
 What the PC edition adds
   - Menu: Esc on the keyboard, or Start or Back on an Xbox controller.
@@ -88,14 +104,6 @@ What the PC edition adds
     headphones.
   - The menus have no countdowns. Options, "Countdowns" brings the arcade's back.
     Free Play never has them.
-  - Link Play, a first test (only in the menu when test-profile\\pc.ini has the
-    line link.menu=1): your own recorded plays of a song stand in for friends and
-    play beside you, as whole pictures or as cards with score and chain. Without a
-    recorded play of that song the game's demo player does it. Switch it on before
-    you choose a song. Needs a wide window or full screen, and looks best with
-    "Faster display" on. Nothing goes over the internet yet.
-    Plays are kept in test-profile\\plays, 5 KB each. "Watch my last play" shows
-    the newest one again.
   - The songs themselves are the arcade's: same code, judging and score.
 
 Playing
@@ -115,19 +123,19 @@ Playing
 
 Controls
   - Left booster: W, A, S, D and Space. Right booster: arrow keys and right Ctrl.
-  - Controllers: start Controls.exe, click "Set up step by step" for each
+  - Controllers: open the Controls tab in Play.exe, click "Guided setup" for each
     booster, press what it asks for, and save. The game uses it the next time it
     starts. Anything that Windows lists as a game controller works, also arcade
     sticks. The keys of the keyboard are fixed.
   - Profiles keep the controls for several controllers or players. Choose one in
-    Controls.exe and save. They are files in control-profiles. Two are there:
+    Controls and save. They are files in control-profiles. Two are there:
     "Two sticks" is one controller for both boosters, "Wai Wai Party" is for the
     controller of that name.
-  - Controls.exe only changes controls.ini, which can also be edited by hand.
+  - Controls are written to controls.ini. The keyboard always works.
   - F11 or Alt+Enter switches to full screen. Esc opens the menu, also to quit.
 
 Game data
-  game-data.ini holds the folders. Delete it to be asked again.
+  game-data.ini holds the folders. Change either folder on Overview.
     game471   folder that contains the 4.71 "data" folder
     diff474   folder of the update from 4.71 to 4.74, with "stage" and "model"
               in it. Empty for the songs of 4.71 only
@@ -152,12 +160,17 @@ If the game crashes
 def main():
     """Copies the programs and writes the texts and settings beside them.
     The name of the build is the first argument."""
-    if len(sys.argv) != 2:
+    share = sys.argv[2:] == ["--share"]
+    if len(sys.argv) != 2 and not share:
         raise SystemExit(__doc__)
     name = sys.argv[1]
+    if not name or pathlib.Path(name).name != name or name in (".", ".."):
+        raise SystemExit("Choose a build name, not a path.")
     out = ROOT / "build" / name
+    if share and (out.exists() or (out.parent / (name + ".zip")).exists()):
+        raise SystemExit("Use a fresh name for a shareable package.")
     out.mkdir(parents=True, exist_ok=True)
-    for f in ("Play.exe", "Controls.exe", "gc471_pc.exe"):
+    for f in ("Play.exe", "gc471_pc.exe"):
         shutil.copy2(ROOT / "build/Win32/Release" / f, out / f)
         print(f, hashlib.sha256((out / f).read_bytes()).hexdigest())
     # Names of the functions for this very program, to read a crash.dmp. Not for the player.
@@ -177,7 +190,16 @@ def main():
     if not (out / "controls.ini").exists():
         shutil.copyfile(ROOT / "config/controls.example.ini", out / "controls.ini")
     ini, known = out / "game-data.ini", ROOT / "private/paths.json"
-    if not ini.exists() and known.exists():        # without it, Play.exe asks
+    if share:
+        # Only fresh binaries, public instructions and clean templates. Never zip a played build.
+        files = ("Play.exe", "gc471_pc.exe", "README.txt", "controls.ini",
+                 "control-profiles/Two sticks.ini", "control-profiles/Wai Wai Party.ini")
+        archive = out.parent / (name + ".zip")
+        with zipfile.ZipFile(archive, "x", zipfile.ZIP_DEFLATED) as package:
+            for item in files:
+                package.write(out / item, name + "/" + item)
+        print(archive, hashlib.sha256(archive.read_bytes()).hexdigest())
+    elif not ini.exists() and known.exists():        # without it, Play.exe asks
         paths = json.loads(known.read_text(encoding="utf-8"))
         ini.write_text("# Folders of the game data. Nothing in them is changed.\n"
                        f"game471={paths['GC471_GAME_DIR']}\ndiff474={paths.get('GC474_DIFF_DIR', '')}\n", encoding="utf-8")

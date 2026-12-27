@@ -6,8 +6,8 @@ Everything that is not decompiled: what replaces the cabinet, the tests and the 
 
 | Program | Made from | What it is |
 |---|---|---|
-| `Play.exe` | `port/launcher.cpp` | Asks for the folders of the game data once and starts the game |
-| `Controls.exe` | `port/mapper.cpp`, `port/mapper.hpp` | Maps controllers to the boosters and keeps profiles. It only writes `controls.ini`, which the game reads when it starts |
+| `Play.exe` | `port/launcher.cpp` | PC launcher with folder checks, presets, audio, picture, gameplay and controller settings. Reads the same pc.ini as the game. See also `port/launcher/` and `port/mapper_session.hpp` |
+| `Controls.exe` | `port/mapper.cpp`, `port/mapper.hpp` | Standalone test target for the controller mapper. The PC launcher includes the mapper. It only writes `controls.ini`, which the game reads when it starts |
 | `gc471_arcade.exe` | `decomp/src` and `port` | The game, from the title to game over |
 | `gc471_pc.exe` | the same, with `port/pc` | The PC edition. What it changes in the game stands between `#ifdef PC_EDITION`, and never in a file that runs during a song |
 | `anim_view.exe` | `port/anim_view.cpp` | A tool that plays the movies of the menus without the game |

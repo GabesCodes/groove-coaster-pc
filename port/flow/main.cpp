@@ -432,8 +432,12 @@ void openPanels(){
         static int last=-1;
         if(last!=Tune()->frame){last=Tune()->frame;pc::setPanelOrders("B");pc::openSongMenu();}
     }
-    if(static int restarted=-1;song&&args.restart&&pc::songRuns()&&Tune()->frame==args.restart&&restarted!=Options()->stageId*4+Options()->difficulty){
-        restarted=Options()->stageId*4+Options()->difficulty;
+    // --restart applies once per play, even if the test player selects the same chart twice.
+    // Restart keeps CGameMainTask alive, returning to the menus ends it.
+    static bool restarted=false;
+    if(!song)restarted=false;
+    if(song&&args.restart&&!restarted&&pc::songRuns()&&Tune()->frame==args.restart){
+        restarted=true;
         pc::setPanelOrders("DB");
         pc::openSongMenu();
     }
@@ -595,7 +599,9 @@ int run(){
 #ifdef PC_EDITION
         if(!args.fast&&!rush)pc::watchPreview();
 #endif
-        if(args.wild)flow::joinWorkers();      // the frames would run away from the song list's thread, which has the lowest priority
+        // Accelerated test players can outrun the low-priority song list worker by thousands of frames.
+        // Wait for it before sending scripted inputs. Normal play and Quick Start keep their usual pacing.
+        if(args.wild||(args.automatic&&args.fast&&args.headless))flow::joinWorkers();
         flow::updateTasks();
         order("tasks");
         if(flow::replaying()){                 // what is held in the frame that is judged next
