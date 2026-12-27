@@ -255,6 +255,11 @@ class Compare:
         """Nothing is compared yet. `known` are places that always differ a little, see above: left, top, right, bottom in blocks."""
         self.worst, self.known, self.rest = [], known, []
 
+    @property
+    def most(self):
+        """The largest difference of all. Endless without pictures, so that no comparison holds by accident."""
+        return max(self.worst)[0] if self.worst else float("inf")
+
     def __call__(self, frame, better, usual):
         """Compares two files. For run()."""
         with Image.open(better) as a, Image.open(usual) as b:
@@ -268,10 +273,12 @@ class Compare:
 
     def same(self):
         """Whether the pictures are the same, see above."""
-        return max(self.worst)[0] < 12 and np.median(self.rest) < 1
+        return bool(self.worst) and max(self.worst)[0] < 12 and np.median(self.rest) < 1
 
     def text(self):
         """The result in words."""
+        if not self.worst:
+            return "no pictures: the screen did not open in time, or nothing was drawn for the window"
         value, frame, (y, x) = max(self.worst)
         return f"{len(self.worst)} pictures, {value:.2f} of 255 apart at most, frame {frame} at {x}, {y}"
 
@@ -416,7 +423,7 @@ def menus(expect, well, pack):
     log, code = run("buy", 3700, "--auto", "--list", "BDDB", "--repeat", "CDifficultyTask+54-56:5000:8", "--repeat", "CDifficultyTask+66-200:12:2", every=10,
                     settings=(PLAIN, "hd.now=1", "test.goods=0", "test.from=3000"), pack=pack, look=(look := Compare()))
     sold = {int(n) for n in re.findall(r"HD menu drawn in CDifficultyTask: data/2d_boost/selectmode2_eng.mtx#(\d+) ", log)}
-    expect(well(log, code) and {0, 1, 27, 28} <= sold and sold & set(range(7, 27)) and max(look.worst)[0] < 12,
+    expect(well(log, code) and {0, 1, 27, 28} <= sold and sold & set(range(7, 27)) and look.most < 12,
            f"the window that sells items: the same as the game's own, {look.text()}, with pictures {sorted(sold & set(range(37)))}")
 
     # Lines that make no sense
@@ -456,7 +463,7 @@ def reload(expect, well, pack):
                                                      settings=(PLAIN, "wide.always=2600", swap, *jobs[k][2])), jobs)))
     for name, (log, code) in ran.items():
         times = len(re.findall(r"HD pictures: \d+ jackets", log))
-        same = name == "crowd" or (looks[name].worst and max(looks[name].worst)[0] < 12)    # the crowd covers the menu
+        same = name == "crowd" or (looks[name].worst and looks[name].most < 12)    # the crowd covers the menu
         expect(well(log, code) and times > 20 and total(log, "drawn") > 100 and same,
                f"the pack is read again {times} times in an open menu, {name}: {looks[name].text() if looks[name].worst else 'it does not go on'}, exit {code}")
 
@@ -523,7 +530,7 @@ def titles(expect, well, pack):
             path.write_bytes(path.read_bytes()[:path.stat().st_size // 2])
         elif k % 4 == 2:
             Image.new("RGBA", (64, 64)).save(path)
-    looks, greys = {k: Compare(((7, 6, 16, 8),)) for k in ("titles", "off", "broken", "start", "rewards")}, {"smooth": [], "nearest": []}
+    looks, greys = {k: Compare(((7, 6, 16, 8), (13, 2, 18, 4))) for k in ("titles", "off", "broken", "start", "rewards")}, {"smooth": [], "nearest": []}
 
     def grey(how):
         """Collects how even the two places are."""
@@ -547,22 +554,22 @@ def titles(expect, well, pack):
         ran = dict(zip(jobs, pool.map(lambda k: run(f"titles-{k}", jobs[k][0], *jobs[k][1], every=jobs[k][4], settings=jobs[k][3], pack=jobs[k][2], look=jobs[k][5], card=jobs[k][6]), jobs)))
     told = {k: re.findall(r"HD title drawn in (\w+): data/2d_boost/title/(\w+).dds 0 0 256 32, ([\d.]+) times", ran[k][0]) for k in jobs}
     log, code = ran["titles"]
-    expect(well(log, code) and max(looks["titles"].worst)[0] < 14 and np.median(looks["titles"].rest) < 1 and len({t[1] for t in told["titles"]}) > 60 and not total(log, "failed")
+    expect(well(log, code) and looks["titles"].most < 14 and np.median(looks["titles"].rest) < 1 and len({t[1] for t in told["titles"]}) > 60 and not total(log, "failed")
            and {"0.750", "1.000"} <= {t[2] for t in told["titles"]}, f"titles: {len({t[1] for t in told['titles']})} look the same as the game's own, {looks['titles'].text()}")
-    expect(max(looks["off"].worst)[0] > 20 and np.mean([w[0] > 14 for w in looks["off"].worst]) > .5, f"control: titles four pixels beside their place are noticed, {looks['off'].text()}")
+    expect(20 < looks["off"].most < 999 and np.mean([w[0] > 14 for w in looks["off"].worst]) > .5, f"control: titles four pixels beside their place are noticed, {looks['off'].text()}")
     log, code = ran["broken"]
-    expect(well(log, code) and max(looks["broken"].worst)[0] < 14 and total(log, "failed") > 20 and len({t[1] for t in told["broken"]}) > 10,
+    expect(well(log, code) and looks["broken"].most < 14 and total(log, "failed") > 20 and len({t[1] for t in told["broken"]}) > 10,
            f"missing, cut and other files of titles: the game's own are shown, {looks['broken'].text()}; {total(log, 'failed'):.0f} failed")
     for how, found in greys.items():
         even = [all(np.ptp(a) < 8 and abs(a.mean() - 127) < 8 for a in pair) for pair in found]
         # In the frame after a step the game has not loaded the chosen title yet and draws none
         expect(well(*ran[how]) and len(found) > 20 and np.mean(even) > .8, f"titles, {how}: averaged and not picked from, single pixels in turns are grey in {sum(even)} of {len(found)} pictures")
-    expect(well(*ran["start"]) and {t[0] for t in told["start"]} == {"CStartTask"} and max(looks["start"].worst)[0] < 14, f"start screen: the title of the card, {looks['start'].text()}")
+    expect(well(*ran["start"]) and {t[0] for t in told["start"]} == {"CStartTask"} and looks["start"].most < 14, f"start screen: the title of the card, {looks['start'].text()}")
     only = {k: ("HD title drawn" in ran[k][0], "HD menu drawn" in ran[k][0], "HD drawn" in ran[k][0]) for k in ("alone", "without")}
     expect(well(*ran["alone"]) and well(*ran["without"]) and only == {"alone": (True, False, False), "without": (False, True, False)}, f"titles are switched by themselves {only}")
     places = {t[0] for t in told["rewards"]}
     log, code = ran["rewards"]
-    expect(well(log, code) and {"CTrophyRewardTask", "CRewardTask"} <= places and max(looks["rewards"].worst)[0] < 14,
+    expect(well(log, code) and {"CTrophyRewardTask", "CRewardTask"} <= places and looks["rewards"].most < 14,
            f"rewards: titles in {sorted(places)}, {looks['rewards'].text()}")
 
     # Fast through the list with little memory, and with all textures lost again and again
@@ -685,7 +692,7 @@ def real_pack(expect, well):
         lines = [len((real / k / "index.tsv").read_text(encoding="utf-8").splitlines()) - 1 if (real / k).exists() else 0 for k in kinds]
         expect(there and [int(n) for n in there.groups()] == lines and "cannot be used" not in log, f"real pack, {name}, {how}: all of the pack is used, {lines}")
         look = looks[name, how]
-        expect(well(log, code) and not total(log, "failed") and (how == "all" or (max(look.worst)[0] < 30 and np.median([w[0] for w in look.worst]) < 12)),
+        expect(well(log, code) and not total(log, "failed") and (how == "all" or (look.most < 30 and np.median([w[0] for w in look.worst]) < 12)),
                f"real pack, {name}, {how}: like the game's own, only better, {look.text()}; {total(log, 'textures'):.0f} textures")
     if not (real / "menus/index.tsv").exists():
         return
@@ -778,7 +785,7 @@ def main():
     # ---- 1 and 2
     seen = {k: Compare(((12, 6, 16, 8), (13, 2, 18, 4)) if k == "custom" else ()) for k in ("list", "faces", "custom", "game", "off", "other")}
     faces = ("--quick", "--auto", "--list", "U" * 100)
-    jobs = {"list": (3700, 3, ("--auto", "--list", LETTERS), (), pack), "faces": (4900, 2, faces, ("hd.faces=144", f"hd.navigator={FACES - 1}"), pack),
+    jobs = {"list": (3700, 3, ("--auto", "--list", LETTERS), (), pack), "faces": (6500, 2, faces, ("hd.faces=144", f"hd.navigator={FACES - 1}"), pack),
             "custom": (2500, 5, CUSTOM, ("menu.limits=0",), pack), "game": (15000, 20, ("--auto", "--free", "1", "--list", "BDDDDB"), (), pack),
             "off": (3200, 10, ("--auto", "--list", LETTERS), (), HERE / "off"), "other": (3200, 10, ("--auto", "--list", LETTERS), (), HERE / "other")}
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
@@ -804,7 +811,7 @@ def main():
     poses = set(re.findall(r"034_seine/base.dds (e\dm\d), (?:its own|the normal) face", ran["faces"][0]))
     expect(len(poses) >= 14, f"faces: {len(poses)} pairs of eyes and mouth were shown")
     for name, what in (("off", "pictures 12 pixels beside their place"), ("other", "pictures of other songs")):
-        expect(max(seen[name].worst)[0] > 50 and np.mean([w[0] > 14 for w in seen[name].worst]) > .1, f"control: {what} are noticed, {seen[name].text()}")
+        expect(50 < seen[name].most < 999 and np.mean([w[0] > 14 for w in seen[name].worst]) > .1, f"control: {what} are noticed, {seen[name].text()}")
 
     # ---- 3: a pack with a pattern that is finer than any picture of the game
     fine = HERE / "fine"

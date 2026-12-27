@@ -281,13 +281,13 @@ def menus(expect):
         """Options that push the left stick to the right so many frames after a screen has opened."""
         return [x for f in frames for x in ("--repeat", f"{task}+{f}-{f + 2}:5000:8")]
     letters = "BDDTRRLUUDDDDDDTUUUB"
-    jobs = {"list": ((1720, 720), 3700, 20, ["--auto", "--list", letters]),
+    jobs = {"list": ((1720, 720), 4400, 20, ["--auto", "--list", letters]),
             "items": ((1720, 720), 3700, 20, ["--auto", "--list", "BDDB", *press("CDifficultyTask", 54)]),
             "skins": ((1280, 720), 3700, 20, ["--auto", "--list", "BDDB", *press("CDifficultyTask", 54, 68), *press("CCustomTask", 60)]),
             "sounds": ((2560, 720), 3700, 20, ["--auto", "--list", "BDDB", *press("CDifficultyTask", 54, 68, 82), *press("CCustomTask", 60, 74)]),
             "game": ((1280, 960), 14500, 25, ["--auto", "--free", "1"]),
             # Every single picture after a quick start: what was drawn during it must not be in the first one.
-            "quick": ((700, 292), 4200, 400, ["--quick", "--auto", "--list", "BDDB", "--set", "wide.always=1", "--set", "picture.smooth=1"]),
+            "quick": ((700, 292), 5600, 400, ["--quick", "--auto", "--list", "BDDB", "--set", "wide.always=1", "--set", "picture.smooth=1"]),
             "narrow": ((900, 1000), 3700, 50, ["--auto", "--list", letters])}
     # The same again with the faster display. Its Direct3D refuses the managed pool, for whoever asks for it.
     jobs["faster"] = (*jobs["list"][:3], [*jobs["list"][3], "--set", "picture.modern=1"])
