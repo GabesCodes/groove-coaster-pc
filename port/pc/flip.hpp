@@ -49,6 +49,11 @@ bool flipShow(IDirect3DSurface9* picture,const RECT& from,const RECT& to);
 void flipAim(long long at,double apart);
 /** When the monitor took one of the last pictures, in ticks of the clock. 0 if unknown. */
 long long flipSeen();
+/**
+ * For tests: goes through pictures with a graphics card that needs as long as the test wants, and writes to the log whether an
+ * unfinished one was ever taken, how long the game was held up, and whether work piled up.
+ */
+void testFlip();
 /** Frees what depends on the window's size. */
 void dropFlip();
 /** Writes to the log how pictures went, and frees everything. Before the device and the window are gone. */

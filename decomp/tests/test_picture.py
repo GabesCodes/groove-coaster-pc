@@ -133,6 +133,12 @@ def main():
                       (HERE / "pace/arcade.log").read_text())
     expect(len(pace) == 9 and all(abs(int(n) - float(hz) * 100) <= 2 and not int(m) and not int(t) and not int(late) for hz, n, m, t, late in pace),
            f"the pace on monitors with {', '.join(p[0] for p in pace)} Hz")
+    slow = {k: [float(v) for v in re.findall(r"[\d.]+", rest)] for k, rest in re.findall(r"A slow graphics card, ([\w ]+): (.*)", (HERE / "pace/arcade.log").read_text())}
+    taken, unfinished, left, drawn, busy, held_up, waiting = slow["as it is"]
+    expect(not unfinished and not busy and taken > 10 and left > 10 and held_up < 5 and waiting < 5 and slow["the control"][1] > 2
+           and "A lost graphics card is noticed: yes" in (HERE / "pace/arcade.log").read_text(),
+           f"a slow graphics card: {taken:.0f} pictures taken, none unfinished, {left:.0f} left out, a finished one held up {held_up} ms at most; the control takes "
+           f"{slow['the control'][1]:.0f} unfinished ones")
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         same = pool.submit(run, "same", 6000, 97, "picture.smooth=1")
         ahead = pool.submit(run, "ahead", 7000, 37, "picture.smooth=1", "picture.phase=100")

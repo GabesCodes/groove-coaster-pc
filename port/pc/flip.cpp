@@ -29,6 +29,8 @@ ComPtr<IDirect3DTexture9> ours;    ///< The place that both can use, as Direct3D
 ComPtr<ID3D11Texture2D> theirs;    ///< The same, as DXGI sees it.
 SIZE shared{};                     ///< Its size.
 ComPtr<IDirect3DQuery9> done;      ///< Tells when Direct3D 9 has finished.
+bool pending=false;                ///< It had not in time, so what lies in the shared place is not to be touched yet.
+int late=0;                        ///< Pictures that were left out for that.
 ComPtr<ID3D11Texture2D> side[2];   ///< The sides of the window, left and right.
 SIZE sideSize[2]{};                ///< Their size.
 int sideNumber=-1;                 ///< Which picture of them it is, see sidePixels().
@@ -131,6 +133,50 @@ bool share(SIZE want){
     shared=want;
     return SUCCEEDED(h)||fail("sharing",h);
 }
+/**
+ * Waits until the graphics card has done what was asked of it.
+ * @param query  Was issued after that.
+ * @param most   Milliseconds, at most. 0 only asks.
+ * @return S_OK when it has, S_FALSE when it has not in that time, or an error.
+ */
+HRESULT finished(IDirect3DQuery9* query,int most){
+    LARGE_INTEGER rate,now,begun;
+    QueryPerformanceFrequency(&rate);
+    QueryPerformanceCounter(&begun);
+    for(;;){
+        const HRESULT h=query->GetData(nullptr,0,D3DGETDATA_FLUSH);
+        if(h!=S_FALSE)return h;
+        QueryPerformanceCounter(&now);
+        if((now.QuadPart-begun.QuadPart)*1000>=rate.QuadPart*most)return S_FALSE;
+        YieldProcessor();
+    }
+}
+/** What is to happen with a picture. */
+enum Turn {TAKE,                   ///< It is finished and can be shown.
+    LEAVE,                         ///< It is left out, and the last one stays on the monitor.
+    BROKEN                         ///< The device is lost, or something else is wrong.
+};
+/**
+ * Decides about a picture whose drawing takes its time.
+ * @param query          See finished().
+ * @param[in,out] still  The last picture was left out, and the graphics card was at it. See #pending.
+ * @param draw           Draws this one into the shared place and issues the query. Is not called while the last one is not finished:
+ *                       then the card is busy enough, and nothing piles up.
+ * @param[out] h         The error.
+ */
+template<class Draw> Turn turnOf(IDirect3DQuery9* query,bool& still,const Draw& draw,HRESULT& h){
+    if(still){
+        h=finished(query,0);
+        if(h==S_FALSE)return LEAVE;
+        still=false;
+        if(FAILED(h))return BROKEN;
+    }
+    h=draw();
+    if(FAILED(h))return BROKEN;
+    h=finished(query,200);         // a fifth of a second: the graphics card is busy elsewhere
+    if(h==S_FALSE){still=true;return LEAVE;}
+    return FAILED(h)?BROKEN:TAKE;
+}
 /** Brings the sides of the window to the graphics card when they have changed. */
 void takeSides(){
     for(int n=0;n<2;++n){
@@ -208,21 +254,16 @@ bool flipShow(IDirect3DSurface9* picture,const RECT& from,const RECT& to){
     // wait behind it, and so would all that follow.
     const long long goal=std::exchange(aim,0);
     if(goal&&goal-clock()<step&&waiting()){++skipped;return true;}
-    ComPtr<IDirect3DSurface9> target;
-    HRESULT h=ours->GetSurfaceLevel(0,&target);
-    if(SUCCEEDED(h))h=maker->StretchRect(picture,&from,target.Get(),nullptr,from.right-from.left==shared.cx&&from.bottom-from.top==shared.cy?D3DTEXF_POINT:D3DTEXF_LINEAR);
-    if(SUCCEEDED(h))h=done->Issue(D3DISSUE_END);
-    if(FAILED(h))return fail("copy",h);
-    // DXGI does not know what Direct3D 9 still has to do.
-    LARGE_INTEGER rate,now,begun;
-    QueryPerformanceFrequency(&rate);
-    QueryPerformanceCounter(&begun);
-    while((h=done->GetData(nullptr,0,D3DGETDATA_FLUSH))==S_FALSE){
-        QueryPerformanceCounter(&now);
-        if(now.QuadPart-begun.QuadPart>rate.QuadPart/5)break;          // a fifth of a second: the graphics card is busy elsewhere
-        YieldProcessor();
-    }
-    if(FAILED(h))return fail("waiting",h);
+    // DXGI does not know what Direct3D 9 still has to do, so a picture that is not finished must not be taken.
+    HRESULT h=S_OK;
+    const auto turn=turnOf(done.Get(),pending,[&]{
+        ComPtr<IDirect3DSurface9> target;
+        HRESULT r=ours->GetSurfaceLevel(0,&target);
+        if(SUCCEEDED(r))r=maker->StretchRect(picture,&from,target.Get(),nullptr,from.right-from.left==shared.cx&&from.bottom-from.top==shared.cy?D3DTEXF_POINT:D3DTEXF_LINEAR);
+        return SUCCEEDED(r)?done->Issue(D3DISSUE_END):r;
+    },h);
+    if(turn==BROKEN)return fail("copy",h);
+    if(turn==LEAVE){++late;return true;}
     takeSides();
     ComPtr<ID3D11Texture2D> back;
     ComPtr<ID3D11RenderTargetView> view;
@@ -251,6 +292,64 @@ bool flipShow(IDirect3DSurface9* picture,const RECT& from,const RECT& to){
     look();
     return true;
 }
+/** For testFlip(): a query that is finished at a moment of one's choice. */
+class SlowQuery final:public IDirect3DQuery9 {
+public:
+    long long ready=0;             ///< When it is finished, in ticks of the clock.
+    HRESULT wrong=S_OK;            ///< What it says instead, unless S_OK.
+    int issued=0,                  ///< How often it was issued.
+        early=0;                   ///< How often that was before it had finished.
+    /** Not needed. */
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID,void**)override{return E_NOINTERFACE;}
+    /** It lives as long as the test. */
+    ULONG STDMETHODCALLTYPE AddRef()override{return 1;}
+    /** The same. */
+    ULONG STDMETHODCALLTYPE Release()override{return 1;}
+    /** Not needed. */
+    HRESULT STDMETHODCALLTYPE GetDevice(IDirect3DDevice9**)override{return E_NOTIMPL;}
+    /** Not needed. */
+    D3DQUERYTYPE STDMETHODCALLTYPE GetType()override{return D3DQUERYTYPE_EVENT;}
+    /** It gives nothing but the answer itself. */
+    DWORD STDMETHODCALLTYPE GetDataSize()override{return 0;}
+    /** Counts it. */
+    HRESULT STDMETHODCALLTYPE Issue(DWORD)override{++issued;early+=clock()<ready;return S_OK;}
+    /** Tells whether it is finished. */
+    HRESULT STDMETHODCALLTYPE GetData(void*,DWORD,DWORD)override{return FAILED(wrong)?wrong:clock()<ready?S_FALSE:S_OK;}
+};
+void testFlip(){
+    // Milliseconds that the card needs for each picture that is drawn. Whoever is left out needs none.
+    static constexpr double needs[]={0,1,3,0,260,2,2,450,1,0,190,1,230,0,2,700,1,1};
+    for(const bool careful:{true,false}){                              // the control takes a picture whatever the query says, as it once was
+        SlowQuery query;
+        bool still=false;
+        int taken=0,left=0,unfinished=0,drawn=0;
+        double longestLeft=0,quick=0;
+        for(int n=0;n<400&&drawn<int(std::size(needs));++n){
+            const long long begin=clock();
+            const bool before=still;
+            HRESULT h=S_OK;
+            const auto draw=[&]{query.Issue(D3DISSUE_END);query.ready=clock()+(long long)(needs[drawn++]*tick());return S_OK;};
+            Turn turn=TAKE;
+            if(careful)turn=turnOf(&query,still,draw,h);
+            else{draw();finished(&query,200);}
+            const double took=double(clock()-begin)/tick();
+            if(turn==TAKE){++taken;unfinished+=clock()<query.ready;if(needs[drawn-1]==0)quick=std::max(quick,took);}
+            else{++left;if(before)longestLeft=std::max(longestLeft,took);}
+            Sleep(7);              // the game goes on
+        }
+        flow::note("A slow graphics card, %s: %d pictures taken, %d of them unfinished, %d left out, %d drawn, %d of them while it was busy, "
+                   "a finished one held up %.2f ms at most, a waiting one %.2f",careful?"as it is":"the control",taken,unfinished,left,query.issued,query.early,quick,longestLeft);
+    }
+    SlowQuery query;               // a lost device is no slow one
+    bool still=false;
+    HRESULT h=S_OK;
+    query.wrong=D3DERR_DEVICELOST;
+    const bool first=turnOf(&query,still,[]{return S_OK;},h)==BROKEN&&h==D3DERR_DEVICELOST;
+    still=true;
+    const bool later=turnOf(&query,still,[]{return S_OK;},h)==BROKEN&&!still;
+    const bool failed=turnOf(&query,still,[]{return E_FAIL;},h)==BROKEN&&h==E_FAIL;
+    flow::note("A lost graphics card is noticed: %s",first&&later&&failed?"yes":"no");
+}
 void flipAim(long long at,double apart){aim=at;step=(long long)apart;}
 long long flipSeen(){
     DXGI_FRAME_STATISTICS s{};
@@ -258,6 +357,7 @@ long long flipSeen(){
 }
 void dropFlip(){
     ours.Reset();theirs.Reset();done.Reset();
+    pending=false;
     for(auto& s:side)s.Reset();
     sideNumber=-1;
     chain.Reset();
@@ -266,7 +366,7 @@ void dropFlip(){
 }
 void closeFlip(){
     if(total){
-        flow::note("Pictures in the newer way: %d, straight to the monitor in %d of %d looks, handing over %.2f ms, at most %.1f, %d left out",total,straight,asked,waited/total,longest,skipped);
+        flow::note("Pictures in the newer way: %d, straight to the monitor in %d of %d looks, handing over %.2f ms, at most %.1f, %d left out, %d not finished in time",total,straight,asked,waited/total,longest,skipped,late);
         std::sort(ways.begin(),ways.end());
         const auto part=[](double p){return double(ways[size_t(p*double(ways.size()-1))]);};
         if(!ways.empty())flow::note("From there to the monitor: %.1f ms, a tenth below %.1f and above %.1f, %d measured, %.1f on average",part(.5),part(.1),part(.9),int(ways.size()),std::accumulate(ways.begin(),ways.end(),0.)/double(ways.size()));

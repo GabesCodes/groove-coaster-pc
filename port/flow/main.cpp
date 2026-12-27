@@ -177,7 +177,7 @@ CCommon3DTask* scene=nullptr;      ///< The tunnel behind the menus. NULL before
  * | `--panel LETTERS` | PC edition: what the test player does in the next panel, see pc::setPanelOrders() |
  * | `--set NAME=VALUE` | PC edition: a setting for `pc.ini` |
  * | `--seen` | PC edition: takes `--headless` back, for tests with the software renderer |
- * | `--pace` | PC edition: test the pace of smooth motion on several monitors and end |
+ * | `--pace` | PC edition: test the pace of smooth motion on several monitors, and a slow graphics card, and end |
  * | `--quick` | PC edition: quick start |
  * | `--wild SEED` | A test player who presses anything |
  * | `--tour PART PARTS FRAMES` | Play the beginning of every chart |
@@ -473,7 +473,7 @@ int run(){
 #ifdef PC_EDITION
     pc::keepCrashes(args.profile.c_str(),!args.headless);
     pc::openSettings(args.profile.c_str());
-    if(args.pace){for(double hertz:{59.94,60.,75.,100.,119.88,120.,144.,165.,240.})pc::testPace(hertz);return 0;}
+    if(args.pace){for(double hertz:{59.94,60.,75.,100.,119.88,120.,144.,165.,240.})pc::testPace(hertz);pc::testFlip();return 0;}
     for(auto& s:args.sets)pc::set(s.substr(0,s.find('=')).c_str(),s.substr(s.find('=')+1));
 #endif
     if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)))return 1;
