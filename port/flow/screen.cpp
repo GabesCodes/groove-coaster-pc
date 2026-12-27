@@ -24,6 +24,7 @@ namespace Gdiplus {using std::min;using std::max;}
 #include "../../decomp/src/signs.h"
 #include "../../decomp/src/common3d.h"
 #ifdef PC_EDITION
+#include "../pc/copy.hpp"
 #include "../pc/display.hpp"
 #include "../pc/flip.hpp"
 #endif
@@ -332,6 +333,9 @@ bool openScreen(bool headless,bool fullscreen){
 #endif
     gpu=device;
     createRenderers();
+#ifdef PC_EDITION
+    if(pc::hiddenCopy())return true;
+#endif
     if(!headless){
         ShowWindow(window,SW_SHOW);
         if(fullscreen)toggleFull();

@@ -39,7 +39,7 @@ def capture(name, commands):
     shutil.copyfile(BUILD / "Release" / exe.name, exe)
     shutil.copyfile(BUILD / "soft9/Release/d3d9.dll", folder / "d3d9.dll")
     shutil.copyfile(OUT / "pc/card.sav", folder / "arcade.sav")
-    (folder / "pc.ini").write_text("picture.scale=1\n")
+    (folder / "pc.ini").write_text("picture.scale=1\n" + ("link.menu=1\n" if name == "link" else ""))
     env = dict(game_data(), **{k: str(folder) for k in ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP")})
     if name == "pause":
         frame, play = 5000, ["--free", "1", "--repeat", "CGameMainTask+600-603:900:1024"]
@@ -59,6 +59,6 @@ if __name__ == "__main__":
     menus = {"options": "DDDDDBDDD", "pause": "", "records": "DDB", "finder": "DBDDDD",
              "missions": "DDDBD", "courses": "DDDDBD", "picture": "DDDDDBDDDB", "timing": "DDDDDBBB",
              "sound": "DDDDDBDDDDBDD", "exclusive": "DDDDDBDDDDBDDB",
-             "display": "DDDDDBDDDBDDDDD"}
+             "display": "DDDDDBDDDBDDDDD", "link": "DDDDDB"}
     for menu in sys.argv[1:] or menus:
         capture(menu, menus[menu])

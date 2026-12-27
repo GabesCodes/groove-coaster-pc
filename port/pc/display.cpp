@@ -3,9 +3,13 @@
  * The larger and the smoother picture, see `display.hpp`.
  */
 #include "display.hpp"
+#include "copy.hpp"
 #include "flip.hpp"
+#include "handover.hpp"
 #include "hd.hpp"
+#include "link.hpp"
 #include "menus.hpp"
+#include "pace.hpp"
 #include "store.hpp"
 #include "tape.hpp"
 #include "wide.hpp"
@@ -110,6 +114,17 @@ void makeChain(SIZE size){
 }
 /** The part of the larger picture that is shown. What the game draws up to the edge ends a little before that. */
 RECT whole(){const LONG s=largeScale;return {0,0,kWidth*s-(s-1),kHeight*s-(s-1)};}
+/** For tests with `pace.hertz`: waits until the graphics card has finished the picture, and counts it as shown. */
+void finishForTest(long long begun){
+    static ComPtr<IDirect3DQuery9> query;
+    if(!query&&FAILED(realDevice()->CreateQuery(D3DQUERYTYPE_EVENT,&query)))return;
+    query->Issue(D3DISSUE_END);
+    while(query->GetData(nullptr,0,D3DGETDATA_FLUSH)==S_FALSE)YieldProcessor();
+    lastShow=clock();
+    const double took=double(lastShow-begun);
+    cost=cost?cost*.9+took*.1:took;
+    pacePicture();
+}
 /**
  * Draws the last frame and shows it.
  * @param part  How far to move it on, see play().
@@ -142,7 +157,10 @@ bool show(float part){
     }
     restore();
     // For tests: the game's own picture stays as it is, or the window has another size than the picture for it.
-    if(setting("picture.compare",0)||(picture!=large.Get()&&setting("wide.width",0)))return true;
+    if(setting("picture.compare",0)||(picture!=large.Get()&&setting("wide.width",0))){
+        if(paced&&setting("pace.hertz",0))finishForTest(begun);
+        return true;
+    }
     if(!flipRuns())makeChain({to.right-to.left,to.bottom-to.top});
     if(flipShow(picture,from,to))h=S_OK;
     else if(chain&&SUCCEEDED(chain->GetBackBuffer(0,D3DBACKBUFFER_TYPE_MONO,&back))){
@@ -161,12 +179,18 @@ bool show(float part){
     }else refused=0;
     lost=h==D3DERR_DEVICELOST;
     lastShow=clock();
+    if(paced)pacePicture();
     const double took=double(clock()-begun);
     cost=cost?cost*.9+took*.1:took;
     return !lost;
 }
 /** When the monitor shows its next picture after a moment, and how far they are apart. In ticks. False if unknown. */
 bool monitor(long long after,long long& next,double& apart){
+    if(const int hertz=setting("pace.hertz",0)){                       // for tests: a monitor that is not there
+        apart=double(rate)/hertz;
+        next=(long long)(std::ceil(double(after)/apart)*apart);
+        return true;
+    }
     DWM_TIMING_INFO t{};
     t.cbSize=sizeof t;
     if(FAILED(DwmGetCompositionTimingInfo(nullptr,&t))||!t.qpcRefreshPeriod)return false;
@@ -184,7 +208,7 @@ IDirect3DDevice9* openDisplay(IDirect3DDevice9* real){
     rate=f.QuadPart;
     return recordOn(real);
 }
-void dropDisplay(){states.Reset();large.Reset();deep.Reset();chain.Reset();largeScale=0;shown=false;dropTape();dropFlip();dropWide();dropHd();}
+void dropDisplay(){states.Reset();large.Reset();deep.Reset();chain.Reset();largeScale=0;shown=false;dropTape();dropFlip();dropWide();dropHd();dropLink();if(hiddenCopy())closeHandOver();}
 void expectShot(bool yes){expected=yes;}
 int pictureScale(){return std::clamp(setting("picture.scale",1),1,3);}
 bool smoothMotion(){return setting("picture.smooth",0)!=0;}
@@ -220,7 +244,30 @@ static bool betterFrame(const RECT& to){
     return show(float(setting("picture.phase",0))/100);
 }
 void skipFrame(){forgetTape();menusForget();}
+/** In a hidden copy: hands over the frame, see `handover.hpp`. */
+static void copyFrame(){
+    auto* d=realDevice();
+    ComPtr<IDirect3DSurface9> back;
+    if(scaleNow()<2){
+        if(SUCCEEDED(d->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&back)))handOver(back.Get(),{0,0,kWidth,kHeight});
+        return;
+    }
+    record(true);
+    endTape();
+    menusDone();
+    if(!hasTape()||!makeLarge())return;
+    ComPtr<IDirect3DSurface9> target,depth;
+    if(FAILED(states?states->Capture():d->CreateStateBlock(D3DSBT_ALL,&states)))return;
+    d->GetRenderTarget(0,&target);
+    d->GetDepthStencilSurface(&depth);
+    d->BeginScene();
+    const bool good=play(large.Get(),deep.Get(),largeScale,0);
+    d->EndScene();
+    d->SetRenderTarget(0,target.Get());d->SetDepthStencilSurface(depth.Get());states->Apply();
+    if(good)handOver(large.Get(),whole());
+}
 bool displayFrame(const RECT& to){
+    if(hiddenCopy()){copyFrame();return true;}
     if(betterFrame(to))return true;
     if(!flipRuns()||to.right<=to.left||to.bottom<=to.top)return false;
     ComPtr<IDirect3DSurface9> back;
@@ -351,6 +398,8 @@ bool captureDisplay(const char* file){
 }
 void displayTotals(){
     wideTotals();
+    linkTotals();
+    if(hiddenCopy())handOverTotals();
     if(!frames)return;
     const auto r=tapeReport();
     flow::note("Pictures: %d times the size, %s, monitor %d Hz; %d frames, %d pictures, %d missed, %.1f ms each; last frame %d calls, %d of %d things move; found in %.2f ms, %.2f at most",

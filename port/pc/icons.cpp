@@ -83,6 +83,16 @@ void icon(Sheet& s,const std::wstring& name,float x,float y,float size){
             Matrix turn;turn.Rotate(45);
             path.Transform(&turn);line({{0,-14},{0,-18}});
         }
+    }else if(name==L"Link Play"||name==L"Friends"){
+        for(int a:{-9,9}){round(a,-7,6);path.StartFigure();path.AddArc(a-10,4,20,22,180,180);}
+    }else if(name==L"Friends' view"){
+        for(int a:{-18,1})path.AddRectangle(Rect(a,-15,17,30));
+    }else if(name==L"Friends' sharpness"){
+        path.AddRectangle(Rect(-18,-14,36,24));line({{0,10},{0,16}});line({{-9,16},{9,16}});
+    }else if(name==L"Record my plays"){
+        round(0,0,16);round(0,0,7);
+    }else if(name==L"Watch my last play"){
+        round(0,0,17);line({{-5,-8},{9,0},{-5,8},{-5,-8}});
     }else if(name==L"Move up"||name==L"Move down"){
         const float a=name==L"Move up"?-1.f:1.f;
         line({{-15,7*a},{0,-8*a},{15,7*a}});

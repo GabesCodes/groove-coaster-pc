@@ -229,6 +229,7 @@ void look(){
 }
 bool flipWanted(){return setting("picture.modern",0)!=0;}
 bool flipRuns(){return maker&&!broken;}
+bool deviceShares(){return maker!=nullptr;}
 bool flipWaits(){return flipRuns()&&tearing&&setting("picture.waits",0)&&!setting("picture.smooth",0);}
 IDirect3DDevice9* makeFlipDevice(HWND window,const D3DPRESENT_PARAMETERS& present){
     if(!flipWanted()||flow::noPicture)return nullptr;

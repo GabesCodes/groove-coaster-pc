@@ -13,6 +13,8 @@
 namespace pc {
 /** Whether the player wants it. */
 bool wideOn();
+/** Whether pictures are put together for the whole window: the player wants the wide picture, or friends are beside his song. */
+bool wideWanted();
 /** Switches it on or off, and keeps that. */
 void setWide(bool on);
 /** Size of the window's inside. For tests `wide.width` and `wide.height` take its place. */
@@ -30,6 +32,8 @@ bool wideShown();
  * The game's place in a window: as large as fits, in the middle. The same as `fitted()` in `screen.cpp`.
  * @param size  Size of the window.
  */
+RECT ownPlace(SIZE size);
+/** Where it is now: ownPlace(), or another place of the same size while friends are beside it, see `link.hpp`. */
 RECT widePlace(SIZE size);
 /**
  * Puts the picture for the window together. Outside of `BeginScene()`. Changes the state of the device.

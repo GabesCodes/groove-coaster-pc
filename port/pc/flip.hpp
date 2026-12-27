@@ -16,6 +16,8 @@ namespace pc {
 bool flipWanted();
 /** Whether pictures really go this way. */
 bool flipRuns();
+/** Whether the device can make textures that another program can open. That stays so when showing pictures this way has failed. */
+bool deviceShares();
 /** Whether the monitor may wait for the picture (G-Sync, FreeSync), if the player wants that and Windows allows it. */
 bool flipWaits();
 /**

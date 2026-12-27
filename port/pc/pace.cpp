@@ -3,10 +3,10 @@
  * Measures every frame, see `pace.hpp`.
  */
 #include "../flow/flow.hpp"
-#include "../../decomp/src/flow.h"
-#include "../../decomp/src/view.h"
+#include "../../decomp/src/tune.h"
 #include "pace.hpp"
 #include "store.hpp"
+#include <algorithm>
 #include <atomic>
 #include <thread>
 
@@ -21,7 +21,7 @@ struct Total {
         slow=0,                    ///< Those longer than #kFrame.
         bad=0;                     ///< Those longer than #kBad.
     double worst=0;                ///< The longest one in milliseconds.
-} totals[2];                       ///< In menus, in songs.
+} totals[3];                       ///< In menus, in songs, and of these only the frames in which the song runs.
 /** A finished part of this frame. */
 struct Part {const char* name;double ms;};
 std::vector<Part> parts;           ///< The parts of this frame.
@@ -29,6 +29,8 @@ long long rate=0,                  ///< Ticks of the clock in a second.
     begun=0,                       ///< When the frame began.
     last=0;                        ///< When the last part ended.
 int lines=0;                       ///< Lines in the log so far.
+long long read_=0;                 ///< When the switches were read in this frame. 0 once a picture with it was shown.
+std::vector<float> ways;           ///< Milliseconds from there to the first picture of the frame, in songs.
 /** The clock. */
 long long clock(){LARGE_INTEGER t;QueryPerformanceCounter(&t);return t.QuadPart;}
 /** Milliseconds between two times of the clock. */
@@ -108,7 +110,14 @@ void paceBegin(){
     begun=last=clock();
     if(watcher){watcher->looks=0;watcher->since=begun;}
 }
-void paceMark(const char* part){const auto t=clock();parts.push_back({part,ms(last,t)});last=t;}
+void paceMark(const char* part){const auto t=clock();parts.push_back({part,ms(last,t)});last=t;if(!strcmp(part,"devices"))read_=t;}
+/** Whether a song runs in this frame, and not only its loading or its introduction. */
+static bool plays(){return flow::hasTask("CGameMainTask")&&Tune()->Step()==STEP_PLAY;}
+void pacePicture(){
+    if(!read_||!plays()||ways.size()>100000)return;
+    ways.push_back(float(ms(read_,clock())));
+    read_=0;
+}
 void paceEnd(){
     if(watcher)watcher->since=0;
     const double all=ms(begun,last);
@@ -118,13 +127,18 @@ void paceEnd(){
     t.slow+=all>kFrame;
     t.bad+=all>kBad;
     if(all>t.worst)t.worst=all;
+    if(song&&plays()){auto& p=totals[2];++p.frames;p.slow+=all>kFrame;p.bad+=all>kBad;p.worst=std::max(p.worst,all);}
     if(all<=kBad||++lines>kLines)return;
+    SYSTEMTIME at;
+    GetLocalTime(&at);             // to compare it with other programs
     const char* where="starting";
     for(auto* task:{"CNoticeTask","CTitleTask","CStartTask","CCustomTask","CSelectGameTask","CSelectMusicTask","CDifficultyTask","CGameMainTask",
                     "CResultTask","CRewardTask","CGameOverTask"})if(flow::hasTask(task))where=task;
     std::string text;
     char one[64];
     for(auto& p:parts)if(p.ms>=1){sprintf_s(one,", %s %.0f",p.name,p.ms);text+=one;}
+    sprintf_s(one,", at %02d:%02d:%02d.%03d",at.wHour,at.wMinute,at.wSecond,at.wMilliseconds);
+    text+=one;
     if(song)flow::note("Slow frame: %.0f ms in song %d, frame %d of it%s",all,Options()->stageId,Tune()->frame,text.c_str());
     else flow::note("Slow frame: %.0f ms in %s%s",all,where,text.c_str());
     if(watcher)watcher->tell();
@@ -134,5 +148,11 @@ void paceTotals(){
     for(int i=0;i<2;++i)if(totals[i].frames)
         flow::note("Pace in %s: %d frames, %d took longer than %.1f ms, %d longer than %.0f ms, the longest %.0f ms",i?"songs":"menus",
                    totals[i].frames,totals[i].slow,kFrame,totals[i].bad,kBad,totals[i].worst);
+    if(const auto& t=totals[2];t.frames)flow::note("Pace while a song runs: %d frames, %d took longer than %.1f ms, the longest %.1f ms",t.frames,t.slow,kFrame,t.worst);
+    if(ways.size()<100)return;
+    std::sort(ways.begin(),ways.end());
+    double all=0;
+    for(const float w:ways)all+=w;
+    flow::note("From the buttons to the picture: %.2f ms on average, half below %.2f, 99 of 100 below %.2f, %.1f at most",all/double(ways.size()),ways[ways.size()/2],ways[ways.size()*99/100],ways.back());
 }
 }

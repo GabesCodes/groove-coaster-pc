@@ -18,6 +18,7 @@
 #include "speakers.hpp"
 #include "store.hpp"
 #include "hd.hpp"
+#include "link.hpp"
 #include "timing.hpp"
 #include "wide.hpp"
 #include <filesystem>
@@ -162,6 +163,7 @@ void openGameMenu(){
         if(hasRecords())rows.push_back({L"Records…",L"",L"Your scores and progress on every chart. Also F2.",openRecords,{}});
         if(hasMissions())rows.push_back({L"Missions…",L"",L"Three for today, and long ones. They earn trophies. Also F4.",openMissions,{}});
         if(hasCourses())rows.push_back({L"Courses…",L"",L"Several songs in a row with one total. Also F6.",openCourses,{}});
+        if(setting("link.menu",0)&&!flow::hasTask("CGameMainTask"))rows.push_back({L"Link Play…",linkOn()?L"On":L"",L"Friends beside your song. A test with recorded plays.",openLink,{}});
         rows.push_back({L"Options…",L"",L"Timing, volume, full screen, quick start. Also F1.",openOptions,{}});
         rows.push_back({L"Quit the game",L"",L"Finished songs are saved.",[]{closePanel([]{if(!stays)DestroyWindow(flow::window);});},{}});
         return rows;

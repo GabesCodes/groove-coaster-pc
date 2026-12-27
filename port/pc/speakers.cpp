@@ -6,6 +6,7 @@
  * for the next few milliseconds, whenever the loudspeakers want more. #lock guards everything that both threads use.
  */
 #include "../flow/flow.hpp"
+#include "copy.hpp"
 #include "speakers.hpp"
 #include "store.hpp"
 #include <audioclient.h>
@@ -831,6 +832,7 @@ public:
     HRESULT __stdcall DuplicateSoundBuffer(IDirectSoundBuffer*,IDirectSoundBuffer**)override{return DSERR_INVALIDCALL;}
     /** The game's window. Now everything opens. */
     HRESULT __stdcall SetCooperativeLevel(HWND h,DWORD)override{
+        if(hiddenCopy())return DSERR_NODRIVER;                         // only the running game is heard
         window=h;
         always=setting("sound.always",0)!=0;
         if(const auto file=settingText("sound.tape","");!file.empty()&&!tape)tape=_fsopen(file.c_str(),"wb",_SH_DENYWR);

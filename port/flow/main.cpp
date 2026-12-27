@@ -25,14 +25,17 @@
 #include <string>
 #include <utility>
 #ifdef PC_EDITION
+#include "../pc/copy.hpp"
 #include "../pc/display.hpp"
 #include "../pc/finder.hpp"
 #include "../pc/flip.hpp"
 #include "../pc/hd.hpp"
 #include "../pc/hold.hpp"
+#include "../pc/link.hpp"
 #include "../pc/choices.hpp"
 #include "../pc/pace.hpp"
 #include "../pc/missions.hpp"
+#include "../pc/recorder.hpp"
 #include "../pc/records.hpp"
 #include "../pc/pages.hpp"
 #include "../pc/preview.hpp"
@@ -179,6 +182,8 @@ CCommon3DTask* scene=nullptr;      ///< The tunnel behind the menus. NULL before
  * | `--seen` | PC edition: takes `--headless` back, for tests with the software renderer |
  * | `--pace` | PC edition: test the pace of smooth motion on several monitors, and a slow graphics card, and end |
  * | `--quick` | PC edition: quick start |
+ * | `--watch FILE` | PC edition: play a recorded play, or all that a `.txt` file names, and end |
+ * | `--copy NAME` | PC edition: be the hidden copy that plays for a running game, see `port/pc/copy.hpp` |
  * | `--wild SEED` | A test player who presses anything |
  * | `--tour PART PARTS FRAMES` | Play the beginning of every chart |
  * | `--replay LIST FOLDER` | Play recorded input |
@@ -214,6 +219,7 @@ bool arguments(){
         else if(a==L"--seen")args.headless=false;
         else if(a==L"--set"){args.sets.push_back(fs::path(next()).string());if(args.sets.back().find('=')==std::string::npos)return false;}
         else if(a==L"--quick")args.quick=true;
+        else if(a==L"--watch"||a==L"--copy"){const auto what=next();pc::beCopy(a==L"--watch"?what:L"",a==L"--copy"?what:L"");}
         else if(a==L"--crash")args.crash=_wtoi(next().c_str());
         else if(a==L"--idle")flow::freeWait=_wtoi(next().c_str());
 #endif
@@ -353,6 +359,9 @@ bool step(){
         if(CurrentSession()->Reset()!=1)break;
         flat->ShowHead();
         flat->ShowFoot();
+#ifdef PC_EDITION
+        if(!pc::copying())                                             // that has no title and no menus
+#endif
         TaskPlace(200,200,"CGameTotalTask").Start(new CGameTotalTask);
         background=D3DCOLOR_XRGB(Config()->fadeColor[0],Config()->fadeColor[1],Config()->fadeColor[2]);
         ++boot;
@@ -367,6 +376,7 @@ void stop(){
     if(boot<7)flow::note("Ended while starting, step %d, %d %d",boot,flat?flat->State():0,scene?scene->State():0);
 #ifdef PC_EDITION
     pc::dropPanel();
+    pc::closeLink();
     pc::closeSpeakers();
     pc::closeSides();
     pc::closePreview();
@@ -471,9 +481,10 @@ int run(){
     logFile=_wfsopen((args.profile/"arcade.log").c_str(),L"w",_SH_DENYWR);
     flow::watchCrashes();
 #ifdef PC_EDITION
-    pc::keepCrashes(args.profile.c_str(),!args.headless);
+    pc::keepCrashes(args.profile.c_str(),!args.headless&&!pc::hiddenCopy());
     pc::openSettings(args.profile.c_str());
-    if(args.pace){for(double hertz:{59.94,60.,75.,100.,119.88,120.,144.,165.,240.})pc::testPace(hertz);pc::testFlip();return 0;}
+    pc::keepPlays(args.profile.c_str());
+    if(args.pace){for(double hertz:{59.94,60.,75.,100.,119.88,120.,144.,165.,240.})pc::testPace(hertz);pc::testFlip();pc::testLayout();return 0;}
     for(auto& s:args.sets)pc::set(s.substr(0,s.find('=')).c_str(),s.substr(s.find('=')+1));
 #endif
     if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)))return 1;
@@ -485,7 +496,7 @@ int run(){
         return 12;
     }
 #ifdef PC_EDITION
-    if(const auto told=pc::protectCard(args.profile.c_str());!told.empty()&&!args.headless)
+    if(const auto told=pc::copying()?std::wstring():pc::protectCard(args.profile.c_str());!told.empty()&&!args.headless)
         MessageBoxW(nullptr,told.c_str(),L"Groove Coaster",MB_OK|MB_ICONWARNING);
 #endif
     flow::openSaves(args.profile.c_str());
@@ -536,6 +547,11 @@ int run(){
 #ifdef PC_EDITION
         testClock=main;
         pc::watchSpeakers();
+        const auto turn=pc::copying()&&boot==7?pc::copyTurn():pc::COPY_FRAME;
+        if(pc::copying()){
+            if(pc::copyOver()||(!pc::hiddenCopy()&&pc::menuKey()))break;
+            if(turn==pc::COPY_WAIT){Sleep(1);continue;}
+        }else
         openPanels();
         const bool rush=pc::rushing()&&!pc::panelOpen();
         if(rush)flow::pressForTest(boot==7?pc::rushButtons():0);
@@ -564,6 +580,9 @@ int run(){
         // The order of a frame is the original's (00458B70): devices, tasks, then buttons, card reader and the steps of
         // the program (0063C860, 00638EC0, 0066CB60), then drawing (00458BB0). So a task sees the buttons of the frame
         // before, and the judge too. The original's settings for its input delay count on that.
+#ifdef PC_EDITION
+        if(!pc::copying())
+#endif
         if(!flow::replaying()){flow::readControls();order("devices");}
 #ifdef PC_EDITION
         flow::finishFiles(args.fast||rush);
@@ -583,6 +602,12 @@ int run(){
             if(flow::replayInput()!=~0u)flow::pressForTest(flow::replayInput());
             flow::readControls();
         }
+#ifdef PC_EDITION
+        if(boot==7){
+            if(pc::copying()){pc::copyInput();flow::readControls();}
+            else pc::recordFrame();
+        }
+#endif
         if(boot==7){Inputs()->Update();order("buttons");}
         flow::cardReaderFrame(flow::hasTask("CStartTask"));
         order("card");
@@ -601,6 +626,7 @@ int run(){
         pc::watchMissions();
         pc::watchCourses();
         pc::watchSides();
+        pc::linkFrame();
         // The icons for the online service and the other cabinets mean nothing here. In a song they stay, like everything.
         if(boot==7){
             const bool song=flow::hasTask("CGameMainTask")||flow::hasTask("CDemoPlayTask");
@@ -622,6 +648,11 @@ int run(){
         if(args.tour[1]&&!flow::tour(args.tour[0],args.tour[1],args.tour[2]))running=false;
 #ifdef PC_EDITION
         pc::expectShot(shotDue());
+        if(pc::copying()&&turn==pc::COPY_BLIND){                       // nobody sees it
+            flow::moviesFrame();
+            pc::copyFrameDone();
+            continue;
+        }
 #endif
         if(flow::beginFrame(background)){
             flow::drawTasks();
@@ -677,6 +708,10 @@ int run(){
 #ifdef PC_EDITION
         if(!args.fast&&!pc::panelOpen())pc::paceEnd();
 #endif
+#ifdef PC_EDITION
+        if(pc::copying())pc::copyFrameDone();
+        if(pc::hiddenCopy())continue;                                  // it follows the running game, not the clock
+#endif
         if(args.fast)continue;     // the music follows the frames, so a whole song may run at any speed
         // The game counts frames, so it always gets 60 a second.
         due+=rate.QuadPart/60;
@@ -697,6 +732,8 @@ int run(){
 #ifdef PC_EDITION
     pc::paceTotals();
     pc::displayTotals();
+    pc::copyTotals();
+    pc::endPlays();
 #endif
     unsigned word=0;
     _controlfp_s(&word,0,0);

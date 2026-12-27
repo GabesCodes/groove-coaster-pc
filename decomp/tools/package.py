@@ -88,6 +88,14 @@ What the PC edition adds
     headphones.
   - The menus have no countdowns. Options, "Countdowns" brings the arcade's back.
     Free Play never has them.
+  - Link Play, a first test (only in the menu when test-profile\\pc.ini has the
+    line link.menu=1): your own recorded plays of a song stand in for friends and
+    play beside you, as whole pictures or as cards with score and chain. Without a
+    recorded play of that song the game's demo player does it. Switch it on before
+    you choose a song. Needs a wide window or full screen, and looks best with
+    "Faster display" on. Nothing goes over the internet yet.
+    Plays are kept in test-profile\\plays, 5 KB each. "Watch my last play" shows
+    the newest one again.
   - The songs themselves are the arcade's: same code, judging and score.
 
 Playing

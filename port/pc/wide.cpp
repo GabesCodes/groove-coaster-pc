@@ -3,6 +3,7 @@
  * Puts the picture for the whole window together, see `wide.hpp`.
  */
 #include "wide.hpp"
+#include "link.hpp"
 #include "display.hpp"
 #include "flip.hpp"
 #include "hd.hpp"
@@ -189,14 +190,16 @@ SIZE wideWindow(){
     if(!flow::noPicture&&!IsIconic(flow::window))GetClientRect(flow::window,&r);
     return {r.right,r.bottom};
 }
-RECT widePlace(SIZE size){
+bool wideWanted(){return wideOn()||linkShows();}
+RECT widePlace(SIZE size){return linkShows()?linkOwnPlace(size):ownPlace(size);}
+RECT ownPlace(SIZE size){
     const int w=std::max<int>(size.cx,1),h=std::max<int>(size.cy,1),width=std::min(w,h*720/1280),height=std::min(h,w*1280/720);
     return {(w-width)/2,(h-height)/2,(w-width)/2+width,(h-height)/2+height};
 }
 bool wideNow(){
-    if(!wideOn()||broken)return false;
+    if(!wideWanted()||broken)return false;
     const SIZE size=wideWindow();
-    return size.cy>=200&&widePlace(size).left>=kLeast;
+    return size.cy>=200&&ownPlace(size).left>=kLeast;
 }
 bool menusNow(){
     if(broken||flow::noPicture||!hdOn()||wideNow()||flow::hasTask("CGameMainTask")||flow::hasTask("CDemoPlayTask"))return false;
@@ -273,6 +276,7 @@ IDirect3DSurface9* composeWide(IDirect3DSurface9* game,const RECT& from,float pa
     if(const int shift=setting("wide.shift",0)){to.left+=shift;to.right+=shift;} // for the test that has to notice it
     if(SUCCEEDED(h)&&!arranged)h=d->StretchRect(game,&from,whole.Get(),&to,same?D3DTEXF_POINT:D3DTEXF_LINEAR);
     if(FAILED(h)){fail("putting it together",h);return nullptr;}
+    if(linkShows())drawFriends(whole.Get(),size);
     QueryPerformanceCounter(&done);
     const double ms=double(done.QuadPart-begun.QuadPart)*1000/double(rate.QuadPart);
     ++pictures;scenes+=scene;

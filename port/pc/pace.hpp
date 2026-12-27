@@ -11,6 +11,8 @@ void paceBegin();
  * @param part  Its name, for the log. Not copied.
  */
 void paceMark(const char* part);
+/** A picture with this frame was handed to Windows. Measures how long that is after the switches were read. */
+void pacePicture();
 /** The work of the frame is done, waiting follows. A frame that took too long is counted, and logged if it was bad. */
 void paceEnd();
 /** Writes the totals, at the end of the program. */
