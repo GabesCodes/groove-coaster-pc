@@ -193,7 +193,9 @@ build\venv\Scripts\python decomp\tests\test_arcade.py         # すべての画�
 
 ![初期設定のキー。左ブースターは W、A、S、D とスペース、右ブースターは矢印キーと右 Ctrl](docs/images/keyboard.ja.svg)
 
-F11 または Alt+Enter で全画面表示に切り替わり、Esc でメニューを開きます。終了もそこからできます。これらのキーは、コントローラーをつないでいてもいつでも使えます。変更はできません。
+F11 または Alt+Enter で全画面表示に切り替わり、Esc でメニューを開きます。終了もそこからできます。ブースターのキーは、コントローラーをつないでいても使えます。
+
+キーを変えるには、`Play.exe` の **Controls** を開き、ブースターのリストで **Keyboard only** を選んで、変えたいキーまたは **Guided setup** をクリックします。キーボードとして動作するコントローラーも、この方法で設定できます。
 
 ### コントローラー
 
@@ -213,7 +215,7 @@ Xbox コントローラーはそのまま使えます。1 台で両方のブー�
 3. 試してみます。操作すると、図が光ります。
 4. **Save profile** をクリックします。次にゲームを起動したときから、新しい設定が使われます。
 
-**Profiles** には、複数のコントローラーやプレイヤーの設定を保存できます。「Two sticks」は上の表の初期設定、「Wai Wai Party」は同じ名前のコントローラー用です。設定は `controls.ini` に書き込まれ、手で編集することもできます。書き方は [config/controls.example.ini](config/controls.example.ini) で説明しています（英語）。
+**Profiles** には、複数のコントローラーやプレイヤーの設定を保存できます。「Two sticks」は上の表の初期設定、「Wai Wai Party」は同じ名前のコントローラー用、「Keyboard」はキーボードだけを使う設定、「YuanCon keyboard mode」は YuanCon のグルーヴコースター用コントローラーのキーボードモード用です（左のボタンと中央のボタンを 2 秒間押すと切り替わります）。YuanCon は送信されるキーを公開していないので、反応しないブースターがあれば **Guided setup** を使ってください。設定は `controls.ini` に書き込まれ、手で編集することもできます。書き方は [config/controls.example.ini](config/controls.example.ini) で説明しています（英語）。
 
 ## すべてのビルド
 

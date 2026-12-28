@@ -191,7 +191,9 @@ In a song you press a button, press both at once, hold one down, or flick a stic
 
 ![Default keys: W, A, S, D and Space for the left booster, arrow keys and right Ctrl for the right one](docs/images/keyboard.svg)
 
-F11 or Alt+Enter switches to full screen, Esc opens the menu, also to quit. These keys always work, also beside a controller, and cannot be changed.
+F11 or Alt+Enter switches to full screen, Esc opens the menu, also to quit. The boosters' keys also work beside a controller.
+
+To choose other keys, open **Controls** in `Play.exe`, pick **Keyboard only** in the list of a booster, and click a key or **Guided setup**. This is also the way for controllers that act as a keyboard.
 
 ### Controllers
 
@@ -211,7 +213,7 @@ For anything else, or to change this, open **Controls** in `Play.exe`. It works 
 3. Try it: the drawings light up when you press something.
 4. Click **Save profile**. The game uses the new controls the next time it starts.
 
-**Profiles** keep the controls of several controllers or players. "Two sticks" is the default above, "Wai Wai Party" is for the controller of that name. Everything is written to `controls.ini`, which you can also edit by hand. [config/controls.example.ini](config/controls.example.ini) explains it.
+**Profiles** keep the controls of several controllers or players. "Two sticks" is the default above, "Wai Wai Party" is for the controller of that name, "Keyboard" is the keyboard alone, and "YuanCon keyboard mode" is for YuanCon's Groove Coaster controller after holding its left and middle button for 2 seconds. If a booster does not answer with that one, use **Guided setup**: YuanCon does not say which keys it sends. Everything is written to `controls.ini`, which you can also edit by hand. [config/controls.example.ini](config/controls.example.ini) explains it.
 
 ## All builds
 

@@ -44,12 +44,14 @@ using Mapping=std::array<Booster,2>;
 /**
  * The game's names and values of a booster's controls.
  * @param b  The controls.
- * @return All twelve that the game reads.
+ * @return All that the game reads.
  */
-inline std::array<std::pair<const wchar_t*,int>,12> values(const Binding& b){
+inline std::array<std::pair<const wchar_t*,int>,17> values(const Binding& b){
     return {{{L"Device",b.device},{L"X",b.axisX},{L"Y",b.axisY},{L"Button",int(b.buttons[4])},{L"POV",b.hat},
         {L"Threshold",b.threshold},{L"InvertX",b.flipX},{L"InvertY",b.flipY},{L"UpButton",int(b.buttons[0])},
-        {L"DownButton",int(b.buttons[1])},{L"LeftButton",int(b.buttons[2])},{L"RightButton",int(b.buttons[3])}}};
+        {L"DownButton",int(b.buttons[1])},{L"LeftButton",int(b.buttons[2])},{L"RightButton",int(b.buttons[3])},
+        {L"UpKey",int(b.keyboard[0])},{L"DownKey",int(b.keyboard[1])},{L"LeftKey",int(b.keyboard[2])},
+        {L"RightKey",int(b.keyboard[3])},{L"Key",int(b.keyboard[4])}}};
 }
 /**
  * Whether the game would do the same with two mappings.
@@ -71,9 +73,10 @@ inline bool same(const Mapping& a,const Mapping& b){
  */
 inline Mapping standard(int count){
     Mapping m;
-    m[0].keys={1,1,2,1,450,false,false,{0,0,0,0,1}};
-    if(count<2)m[1].keys={1,4,5,0,450,false,false,{0,0,0,0,2}};
-    else m[1].keys={2,1,2,1,450,false,false,{0,0,0,0,1}};
+    const auto& [left,right]=devices::standardKeys;
+    m[0].keys={1,1,2,1,450,false,false,{0,0,0,0,1},left};
+    if(count<2)m[1].keys={1,4,5,0,450,false,false,{0,0,0,0,2},right};
+    else m[1].keys={2,1,2,1,450,false,false,{0,0,0,0,1},right};
     return m;
 }
 /**
@@ -112,6 +115,8 @@ inline Mapping read(const fs::path& file,int count){
         k.flipY=get(L"InvertY",0,1)!=0;
         constexpr const wchar_t* names[]{L"UpButton",L"DownButton",L"LeftButton",L"RightButton",L"Button"};
         for(size_t i=0;i<5;++i)k.buttons[i]=unsigned(get(names[i],int(k.buttons[i]),128));
+        constexpr const wchar_t* keys[]{L"UpKey",L"DownKey",L"LeftKey",L"RightKey",L"Key"};
+        for(size_t i=0;i<5;++i)k.keyboard[i]=unsigned(get(keys[i],int(k.keyboard[i]),255));
         b.name=text(file,section,L"DeviceName");
         b.id=text(file,section,L"DeviceId");
         b.type=text(file,section,L"DeviceType");
@@ -224,6 +229,41 @@ inline std::wstring buttonName(unsigned n,bool xbox){
     return L"Button "+std::to_wstring(n)+(xbox&&n<=10?std::wstring(L" (")+names[n-1]+L")":L"");
 }
 /**
+ * A key's name for the player, as Windows calls it for the keyboard in use.
+ * @param code  Its code, 0 for none.
+ * @return The name.
+ */
+inline std::wstring keyName(unsigned code){
+    if(!code)return L"None";
+    wchar_t out[64]{};
+    // The arrows of Windows are words that differ in every language.
+    constexpr wchar_t arrows[]{0x2191,0x2193,0x2190,0x2192};
+    for(size_t i=0;i<4;++i)if(devices::standardKeys[1][i]==code)return std::wstring(1,arrows[i]);
+    if(GetKeyNameTextW(LONG((code&127)<<16|(code&128)<<17),out,64)>0)return out;
+    return L"Key "+std::to_wstring(code);
+}
+/**
+ * The keys of a booster in a few words, such as `W A S D + Space`.
+ * @param b  The booster's controls.
+ * @return The names of the keys for up, left, down and right, and of the one for the button.
+ */
+inline std::wstring keyNames(const Binding& b){
+    std::wstring out;
+    for(size_t i:{0,2,1,3})if(b.keyboard[i])out+=(out.empty()?L"":L" ")+keyName(b.keyboard[i]);
+    if(b.keyboard[4])out+=(out.empty()?L"":L" + ")+keyName(b.keyboard[4]);
+    return out.empty()?L"None":out;
+}
+/**
+ * Whether a key can belong to a booster.
+ * @param code  Its code.
+ * @return False for those that the game or Windows need: Escape, F1 to F6, F11, Alt, the Windows keys and the like.
+ */
+inline bool freeKey(unsigned code){
+    if(!code||code>255||code==1||(code>=59&&code<=64)||code==87)return false;
+    for(unsigned n:{56,69,183,184,197,219,220,221})if(n==code)return false; // Alt, Num Lock, Print, Pause, Windows, menu
+    return true;
+}
+/**
  * An axis' name for the player.
  * @param n     Its number from 1, 0 for none.
  * @param flip  Whether it is reversed.
@@ -253,6 +293,11 @@ inline std::wstring conflict(const Mapping& m,const std::vector<Controller>& all
             const bool xbox=size_t(b.device)<=all.size()&&all[size_t(b.device)-1].xinput;
             return buttonName(n,xbox)+L" is used twice.";
         }
+    }
+    std::vector<unsigned> keys;
+    for(auto& b:m)for(unsigned n:b.keys.keyboard)if(n){
+        if(std::find(keys.begin(),keys.end(),n)!=keys.end())return L"The key \""+keyName(n)+L"\" is used twice.";
+        keys.push_back(n);
     }
     if(!shared)return {};
     if(l.hat&&l.hat==r.hat)return L"Both boosters use the same direction pad.";
@@ -368,15 +413,20 @@ struct Input {
 /**
  * Waits for the player to press a control and puts it into a booster's controls.
  *
- * Either for one control on the booster's controller, or step by step for all, on any controller.
+ * Either for one control on the booster's controller, or step by step for all, on any controller. Where keys are taken
+ * too, a booster without a controller is asked for a key, and step by step the first control decides: a key, then the
+ * rest are keys, or a button, then the rest are on that controller.
  */
 class Listener {
     bool running=false,            ///< Somebody is asked.
         guided=false,              ///< Step by step.
+        keyed=false,               ///< Keys are asked for, not a controller.
+        either=false,              ///< The first step takes a key too.
         releasing=false;           ///< The control of the last step must be released first.
     size_t booster=0;              ///< 0 for the left booster, 1 for the right one.
     Want wanted=Want::button;      ///< What is asked for.
-    Booster draft;                 ///< The controls so far.
+    Booster draft,                 ///< The controls so far.
+        before;                    ///< The controls at the beginning.
     Input last;                    ///< The control of the last step.
     std::vector<DIJOYSTATE2> rest; ///< What each controller reported at rest. Only changes from there count.
     /**
@@ -486,6 +536,8 @@ public:
     enum class Result {
         waiting,                   ///< Nothing new.
         elsewhere,                 ///< A control of another controller was pressed. It does not count.
+        reserved,                  ///< That key belongs to the game or to Windows, see freeKey().
+        repeated,                  ///< That key was taken in a step before.
         next,                      ///< Something was taken, and another step follows.
         done                       ///< All is there, see result().
     };
@@ -497,6 +549,10 @@ public:
     Want want()const{return wanted;}
     /** Whether it goes step by step. */
     bool steps()const{return guided;}
+    /** Whether a key is asked for. */
+    bool forKey()const{return keyed;}
+    /** Whether a key or a controller will do. */
+    bool forEither()const{return either;}
     /** Whether the player must let go first. */
     bool letGo()const{return releasing;}
     /** The controls with what was taken. */
@@ -509,15 +565,19 @@ public:
      * @param what   What to ask for. Step by step begins with Want::button.
      * @param now    The booster's controls.
      * @param all    The connected controllers.
-     * @param steps  Ask for everything. The old controls are forgotten, except how far a stick must be moved.
+     * @param steps  Ask for everything. The old controls are forgotten, except how far a stick must be moved, and the
+     *               keys if it becomes a controller.
+     * @param keys   Take keys of the keyboard too, see key().
      */
-    void begin(size_t side,Want what,const Booster& now,const std::vector<Controller>& all,bool steps){
+    void begin(size_t side,Want what,const Booster& now,const std::vector<Controller>& all,bool steps,bool keys=false){
         running=true;guided=steps;releasing=false;
+        keyed=keys&&!steps&&!now.keys.device;either=keys&&steps;
         booster=side;wanted=steps?Want::button:what;
-        draft=now;last={};
+        draft=before=now;last={};
         if(steps){
             draft={};
             draft.keys.threshold=now.keys.threshold;
+            draft.keys.keyboard=now.keys.keyboard;
         }
         rest.clear();
         for(auto& c:all)rest.push_back(c.state);
@@ -528,7 +588,7 @@ public:
      * @return What happened.
      */
     Result feed(const std::vector<Controller>& all){
-        if(!running||all.size()!=rest.size())return Result::waiting;
+        if(!running||keyed||all.size()!=rest.size())return Result::waiting;
         const size_t mine=size_t(draft.keys.device);                       // from 1, 0 while any will do
         if(releasing){
             if(mine&&mine<=all.size()&&down(all[mine-1]))return Result::waiting;
@@ -547,11 +607,38 @@ public:
             }
             take(in);
             last=in;
+            either=false;
             running=releasing=advance();
             return running?Result::next:Result::done;
         }
         if(other)return Result::elsewhere;
         return Result::waiting;
+    }
+    /**
+     * Takes a key of the keyboard. Called when one goes down, not when it repeats.
+     * @param code  Its code.
+     * @return What happened. Result::waiting if no key is asked for.
+     */
+    Result key(unsigned code){
+        if(!running||!(keyed||either))return Result::waiting;
+        if(!freeKey(code))return Result::reserved;
+        if(either){                                                        // the keyboard was chosen
+            either=false;keyed=true;
+            draft=before;
+            draft.keys.device=0;draft.keys.keyboard={};
+            draft.name.clear();draft.id.clear();draft.type.clear();
+        }
+        auto& k=draft.keys.keyboard;
+        if(guided&&std::find(k.begin(),k.end(),code)!=k.end())return Result::repeated;
+        switch(wanted){
+        case Want::button:k[4]=code;wanted=Want::right;break;
+        case Want::right:k[3]=code;wanted=Want::up;break;
+        case Want::up:k[0]=code;wanted=Want::left;break;
+        case Want::left:k[2]=code;wanted=Want::down;break;
+        default:k[1]=code;running=false;
+        }
+        running=running&&guided;
+        return running?Result::next:Result::done;
     }
 };
 }

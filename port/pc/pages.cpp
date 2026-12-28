@@ -39,7 +39,8 @@ LRESULT CALLBACK listen(HWND h,UINT m,WPARAM w,LPARAM l){
         if(w==VK_ESCAPE){if(!(l&0x40000000))menu=true;return 0;}
         if(w>=VK_F1&&w<=VK_F6&&!(l&0x40000000))function=int(w);
         const WPARAM keys[]={VK_UP,VK_DOWN,VK_LEFT,VK_RIGHT,VK_RETURN};
-        for(int i=0;i<5;++i)if(w==keys[i]&&(i<4||!(l&0x40000000)))arrows[i]=true;
+        const bool booster=flow::boosterKey(unsigned(l>>16&255)|(l&0x1000000?128u:0u)); // those count in moves() already
+        for(int i=0;i<5;++i)if(!booster&&w==keys[i]&&(i<4||!(l&0x40000000)))arrows[i]=true;
     }
     if(m==WM_PAINT&&paintSides(h))return 0;
     if(m==WM_CHAR&&(w>=32||w==8)){typed+=wchar_t(w);return 0;}
@@ -76,13 +77,18 @@ bool anyDown(){for(int n=0;n<10;++n)if(SwitchDown(SWITCH_LEFT+n))return true;ret
 Moves moves(bool key){
     Moves m{};
     const bool text=!pages.empty()&&pages.back()->types();
-    // Keys that type letters do not move anything meanwhile: W A S D and the space bar.
-    const auto by=[&](int n,char letter){return SwitchRepeated(n)&&!(text&&letter&&GetAsyncKeyState(letter)<0);};
-    m.up=by(SWITCH_LEFT,'W')||by(SWITCH_LEFT+5,0);
-    m.down=by(SWITCH_LEFT+1,'S')||by(SWITCH_LEFT+6,0);
-    m.left=by(SWITCH_LEFT+2,'A')||by(SWITCH_LEFT+7,0);
-    m.right=by(SWITCH_LEFT+3,'D')||by(SWITCH_LEFT+8,0);
-    m.button=(SwitchPressed(SWITCH_LEFT+4)&&!(text&&GetAsyncKeyState(VK_SPACE)<0))||SwitchPressed(SWITCH_LEFT+9)||arrows[4];
+    // Keys that type letters do not move anything meanwhile: W, A, S, D and the space bar, or those that were chosen.
+    // The arrows always do, also when no booster has them.
+    const unsigned typing=text?flow::typingBits():0;
+    const auto may=[&](int n){return !(typing>>n&1);};
+    const auto by=[&](int n){
+        return (SwitchRepeated(SWITCH_LEFT+n)&&may(n))||(SwitchRepeated(SWITCH_LEFT+5+n)&&may(5+n))||(text&&arrows[n]);
+    };
+    m.up=by(0);
+    m.down=by(1);
+    m.left=by(2);
+    m.right=by(3);
+    m.button=(SwitchPressed(SWITCH_LEFT+4)&&may(4))||(SwitchPressed(SWITCH_LEFT+9)&&may(9))||arrows[4];
     m.back=key;
     m.typed.swap(typed);
     std::fill(std::begin(arrows),std::end(arrows),false);

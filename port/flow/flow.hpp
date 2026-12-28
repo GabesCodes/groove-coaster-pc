@@ -146,6 +146,17 @@ void readControls();
  *              5 to 9 those of the right one.
  */
 void pressForTest(unsigned bits);
+/**
+ * What is held only by keys that write letters, for pages where the player types.
+ * @return Bits as for pressForTest().
+ */
+unsigned typingBits();
+/**
+ * Whether a key of the keyboard belongs to a booster.
+ * @param code  Its scan code, with 128 added for an extended key.
+ * @return True if so. The keys can be chosen, see `controls.ini`.
+ */
+bool boosterKey(unsigned code);
 
 // ---- The player's card, a file (saves.cpp)
 /**

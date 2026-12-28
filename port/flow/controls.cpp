@@ -24,6 +24,8 @@ void pressForTest(unsigned bits){scripted=true;test=bits;}
 void releaseForTest();
 void releaseForTest(){scripted=false;test=0;}
 #endif
+unsigned typingBits(){return scripted?0:boosters.typing();}
+bool boosterKey(unsigned code){return !scripted&&boosters.uses(code);}
 void readControls(){
     if(!scripted&&!started){started=true;boosters.start(window,GetModuleHandleW(nullptr));}
     now.feed(scripted?test:boosters.read());

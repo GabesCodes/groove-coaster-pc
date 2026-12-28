@@ -39,14 +39,15 @@ fs::path here(){wchar_t p[MAX_PATH]{};GetModuleFileNameW(nullptr,p,MAX_PATH);ret
 /** Whether two bindings are equal in every field of the game. */
 bool equal(const devices::Binding& a,const devices::Binding& b){
     return a.device==b.device&&a.axisX==b.axisX&&a.axisY==b.axisY&&a.hat==b.hat&&a.threshold==b.threshold&&a.flipX==b.flipX&&
-        a.flipY==b.flipY&&a.buttons==b.buttons;
+        a.flipY==b.flipY&&a.buttons==b.buttons&&a.keyboard==b.keyboard;
 }
 /** A random mapping that the file can hold. */
 mapper::Mapping mapping(){
     mapper::Mapping m;
     for(auto& b:m){
-        b.keys={any(9),any(9),any(9),any(5),1+any(1000),any(2)>0,any(2)>0,{}};
+        b.keys={any(9),any(9),any(9),any(5),1+any(1000),any(2)>0,any(2)>0,{},{}};
         for(auto& n:b.keys.buttons)n=any(3)?unsigned(any(129)):0;
+        for(auto& n:b.keys.keyboard)n=any(5)?unsigned(any(256)):0;
         b.name=L"Pad \x30b0 \xe9";b.id=L"{1}";b.type=L"{2}";
     }
     return m;
@@ -171,9 +172,9 @@ void steps(){
         for(auto& c:all){c.axes.fill(true);h.move(c,-1);c.name=L"Pad "+std::to_wstring(&c-all.data());c.id=c.name;}
         h.move(all[mine],any(6)-1);                                        // something may be held when it begins
         mapper::Booster old;
-        old.keys={1+any(8),any(9),any(9),any(5),200+any(800),any(2)>0,any(2)>0,{3,4,5,6,7}};
+        old.keys={1+any(8),any(9),any(9),any(5),200+any(800),any(2)>0,any(2)>0,{3,4,5,6,7},{17,31,30,32,57}};
         mapper::Listener l;
-        l.begin(size_t(any(2)),mapper::Want::button,old,all,true);
+        l.begin(size_t(any(2)),mapper::Want::button,old,all,true,any(2)>0);
         l.feed(all);
         h.move(all[mine],-1);
         l.feed(all);
@@ -201,6 +202,8 @@ void steps(){
         const auto& b=l.result();
         check(b.keys.device==int(mine)+1&&b.id==all[mine].id,"the wrong controller");
         check(b.keys.threshold==old.keys.threshold,"the way of the stick was changed");
+        check(b.keys.keyboard==old.keys.keyboard,"a controller changed the keys");
+        check(l.key(20)==Result::waiting,"a key was taken after the end");
         for(int what=-1;what<5;++what){
             h.move(all[mine],what);
             const unsigned bits=devices::Devices::held(b.keys,all[mine].axes,all[mine].state);
@@ -209,6 +212,64 @@ void steps(){
         }
     }
     printf("4000 controllers set up in %d steps\n",asked);
+}
+/** Keys: chosen step by step and one at a time, then pressed, and what the game's class makes of them. */
+void keys(){
+    using Result=mapper::Listener::Result;
+    using mapper::Want;
+    for(int round=0;round<4000;++round){
+        std::vector<mapper::Controller> all(size_t(any(3)));
+        std::array<unsigned,5> wish{};                                     // up, down, left, right, button
+        for(auto& n:wish)do n=unsigned(any(256));while(!mapper::freeKey(n)||std::count(wish.begin(),wish.end(),n)>1);
+        mapper::Booster old;
+        old.keys={any(9),any(9),any(9),any(5),1+any(1000),false,false,{3,4,5,6,7},{17,31,30,32,57}};
+        old.id=L"id";
+        mapper::Listener l;
+        l.begin(size_t(any(2)),Want::button,old,all,true,true);
+        check(l.forEither()&&!l.forKey(),"it does not ask for either");
+        check(l.key(1)==Result::reserved&&l.forEither(),"Escape was taken");
+        for(int turn=0;l.active()&&turn<9;++turn){
+            const auto w=l.want();
+            const size_t at=w==Want::button?4:w==Want::up?0:w==Want::down?1:w==Want::left?2:3;
+            const auto r=l.key(wish[at]);
+            check(r==(at==1?Result::done:Result::next),"a key was not taken");
+            if(l.active())check(l.key(wish[at])==Result::repeated&&l.key(59)==Result::reserved,"a key was taken twice");
+            for(auto& c:all)c.state.rgbButtons[3]=128;
+            check(l.feed(all)==Result::waiting,"a controller was taken among the keys");
+        }
+        auto b=l.result();
+        check(!l.active()&&!b.keys.device&&b.id.empty()&&b.keys.keyboard==wish,"other keys than were pressed");
+        for(int i=0;i<5;++i){                                              // one at a time
+            const unsigned n=wish[size_t((i+1)%5)];
+            constexpr Want wants[]{Want::up,Want::down,Want::left,Want::right,Want::button};
+            l.begin(0,wants[i],b,all,false,true);
+            check(l.forKey()&&l.key(n)==Result::done&&!l.active(),"one key was not taken");
+            check(l.result().keys.keyboard[size_t(i)]==n,"the key went to another place");
+            for(int k=0;k<5;++k)check(k==i||l.result().keys.keyboard[size_t(k)]==b.keys.keyboard[size_t(k)],"another key was changed");
+        }
+        std::array<BYTE,256> held{};
+        unsigned expected=0;
+        for(auto& k:held)k=any(2)?BYTE(any(128)):0;                        // only the highest bit counts
+        held[0]=128;                                                       // and never the key 0, which stands for none
+        b.keys.keyboard[size_t(any(5))]=any(2)?0:b.keys.keyboard[0];
+        for(size_t i=0;i<5;++i)if(any(2))held[b.keys.keyboard[i]]|=128;
+        for(size_t i=0;i<5;++i)if(b.keys.keyboard[i]&&held[b.keys.keyboard[i]]&128)expected|=1u<<i;
+        check(devices::Devices::held(b.keys,held)==expected,"the game sees other keys");
+        devices::Devices game;
+        game.bindings={b.keys,old.keys};
+        for(unsigned n=0;n<256;++n){
+            bool bound=false;
+            for(auto& k:game.bindings)for(unsigned m:k.keyboard)bound|=m==n&&n;
+            check(game.uses(n)==bound,"uses() is wrong");
+        }
+    }
+    for(unsigned n:{17u,31u,30u,32u,57u,24u,39u})check(devices::writes(n),"a letter does not write");
+    for(unsigned n:{0u,200u,208u,203u,205u,157u,28u,42u,59u})check(!devices::writes(n),"a key without a letter writes");
+    auto m=mapper::standard(1);
+    check(mapper::conflict(m,{}).empty(),"the standard keys are used twice");
+    m[1].keys.keyboard[2]=17;
+    check(mapper::conflict(m,{}).find(L"twice")!=std::wstring::npos,"a key for both boosters was not noticed");
+    printf("4000 sets of keys\n");
 }
 /** Names, and controllers that come back with another number. */
 void rest(){
@@ -257,7 +318,7 @@ int main(int n,char** v){
         return 0;
     }
     if(n>3&&std::string(v[1])=="files"){dice.seed(unsigned(atoi(v[2])));files(atoi(v[3]));}
-    else if(n>1&&std::string(v[1])=="steps"){steps();rest();}
+    else if(n>1&&std::string(v[1])=="steps"){steps();keys();rest();}
     else return 2;
     printf("%d faults\n",faults);
     return faults?1:0;

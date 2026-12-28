@@ -1,6 +1,12 @@
 # All builds
 
-The newest is first. Each build has a tag, `pc-1` to `pc-24`, at the commit that it was made from. The songs are the arcade's in all of them.
+The newest is first. Each build has a tag, `pc-1` to `pc-25`, at the commit that it was made from. The songs are the arcade's in all of them.
+
+## PC-25, 2026-12-27
+
+- **The keys of the keyboard can be chosen**, for each booster and in every profile: Controls in the launcher, "Keyboard only", then click a key or Guided setup.
+- **Guided setup also takes keys**, so it works with controllers that act as a keyboard.
+- Two new profiles: "Keyboard", and "YuanCon keyboard mode" for YuanCon's Groove Coaster controller.
 
 ## PC-24, 2026-12-27
 

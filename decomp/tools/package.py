@@ -19,6 +19,9 @@ import sys
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+# The controller profiles of every build, and their files in config.
+PROFILES = {"Two sticks": "controls.example.ini", "Wai Wai Party": "controls-waiwai.ini", "Keyboard": "controls-keyboard.ini",
+            "YuanCon keyboard mode": "controls-yuancon-keyboard.ini"}
 README = """Groove Coaster 4MAX, PC Definitive Edition
 {name}, source {commit}
 
@@ -136,14 +139,19 @@ Playing
 
 Controls
   - Left booster: W, A, S, D and Space. Right booster: arrow keys and right Ctrl.
+    To change the keys, open the Controls tab in Play.exe, choose "Keyboard only"
+    in the list of a booster, and click a key or "Guided setup". They also work
+    beside a controller.
   - Controllers: open the Controls tab in Play.exe, click "Guided setup" for each
     booster, press what it asks for, and save. The game uses it the next time it
     starts. Anything that Windows lists as a game controller works, also arcade
-    sticks. The keys of the keyboard are fixed.
+    sticks, and controllers that act as a keyboard.
   - Profiles keep the controls for several controllers or players. Choose one in
-    Controls and save. They are files in control-profiles. Two are there:
-    "Two sticks" is one controller for both boosters, "Wai Wai Party" is for the
-    controller of that name.
+    Controls and save. They are files in control-profiles. These are there:
+    "Two sticks" is one controller for both boosters. "Wai Wai Party" is for the
+    controller of that name. "Keyboard" is the keyboard alone. "YuanCon keyboard
+    mode" is for YuanCon's controller after holding its left and middle button
+    for 2 seconds. If a booster does not answer there, use "Guided setup".
   - Controls are written to controls.ini. The keyboard always works.
   - F11 or Alt+Enter switches to full screen. Esc opens the menu, also to quit.
 
@@ -199,7 +207,7 @@ def main():
         commit += " plus uncommitted changes"
     (out / "README.txt").write_text(README.format(name=name, commit=commit), encoding="utf-8", newline="\r\n")
     (out / "control-profiles").mkdir(exist_ok=True)
-    for title, file in (("Two sticks", "controls.example.ini"), ("Wai Wai Party", "controls-waiwai.ini")):
+    for title, file in PROFILES.items():
         if not (out / "control-profiles" / f"{title}.ini").exists():
             shutil.copyfile(ROOT / "config" / file, out / "control-profiles" / f"{title}.ini")
     if not (out / "controls.ini").exists():
@@ -207,8 +215,7 @@ def main():
     ini, known = out / "game-data.ini", ROOT / "private/paths.json"
     if share:
         # Only fresh binaries, public instructions and clean templates. Never zip a played build.
-        files = ("Play.exe", "gc471_pc.exe", "README.txt", "controls.ini",
-                 "control-profiles/Two sticks.ini", "control-profiles/Wai Wai Party.ini")
+        files = ["Play.exe", "gc471_pc.exe", "README.txt", "controls.ini", *(f"control-profiles/{p}.ini" for p in PROFILES)]
         archive = out.parent / (name + ".zip")
         with zipfile.ZipFile(archive, "x", zipfile.ZIP_DEFLATED) as package:
             for item in files:

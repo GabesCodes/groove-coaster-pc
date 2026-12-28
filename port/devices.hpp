@@ -32,6 +32,7 @@ struct Binding {
     bool flipX,                    ///< Exchange left and right.
         flipY;                     ///< Exchange up and down.
     std::array<unsigned,5> buttons; ///< Buttons for up, down, left, right and the booster's button.
+    std::array<unsigned,5> keyboard; ///< Keys for the same, as DirectInput's codes 1 to 255. They count beside a controller.
 };
 /**
  * Button number for the left trigger of an Xbox controller.
@@ -41,8 +42,20 @@ struct Binding {
  */
 inline constexpr unsigned leftTrigger=101,
     rightTrigger=102;              ///< Button number for the right trigger.
-/** Scan codes for the ten bits: W, S, A, D and space, then the arrows up, down, left, right and the right Ctrl. */
-inline constexpr std::array<int,10> keyCodes{17,31,30,32,57,200,208,203,205,157};
+/** Keys of both boosters without another choice: W, S, A, D and space, then the arrows up, down, left, right and the
+ * right Ctrl. */
+inline constexpr std::array<std::array<unsigned,5>,2> standardKeys{{{17,31,30,32,57},{200,208,203,205,157}}};
+/**
+ * Whether a key writes a letter or deletes one, so that it cannot move anything on a page where the player types.
+ * @param code  Its code.
+ * @return True if so. The digits of the number pad write only with Num Lock.
+ */
+inline bool writes(unsigned code){
+    if(!code||code&128)return code==181;                               // the slash of the number pad
+    if(code>=71&&code<=83&&code!=74&&code!=78)return (GetKeyState(VK_NUMLOCK)&1)!=0;
+    const UINT letter=MapVirtualKeyW(MapVirtualKeyW(code,MAPVK_VSC_TO_VK),MAPVK_VK_TO_CHAR)&0xffff;
+    return letter>=32||letter==8;
+}
 
 /** The keyboard and up to eight controllers. Reads nothing while the window is not in front. */
 class Devices {
@@ -62,6 +75,7 @@ class Devices {
     std::array<Binding,2> bindings{}; ///< Controls of the left and the right booster.
     int count=0;                   ///< Number of controllers.
     bool active=false;             ///< The window was in front at the last read().
+    unsigned letters=0;            ///< What of the last read() came from keys that write, see writes().
     /**
      * Called by DirectInput for each axis of a controller. Sets its range to -1000 to 1000.
      * @param axis     The axis.
@@ -125,7 +139,10 @@ class Devices {
                 get(L"InvertX",0,1)!=0,get(L"InvertY",0,1)!=0,
                 {unsigned(get(L"UpButton",0,128)),unsigned(get(L"DownButton",0,128)),
                  unsigned(get(L"LeftButton",0,128)),unsigned(get(L"RightButton",0,128)),
-                 unsigned(get(L"Button",shared?2:1,128))}};
+                 unsigned(get(L"Button",shared?2:1,128))},{}};
+            constexpr const wchar_t* names[]{L"UpKey",L"DownKey",L"LeftKey",L"RightKey",L"Key"};
+            for(size_t i=0;i<5;++i)
+                bindings[size_t(side)].keyboard[i]=unsigned(get(names[i],int(standardKeys[size_t(side)][i]),255));
         }
     }
     /**
@@ -186,7 +203,32 @@ class Devices {
         const int x=value(binding.axisX,binding.flipX),y=value(binding.axisY,binding.flipY),reach=binding.threshold;
         return bits|(y<=-reach?1u:0)|(y>=reach?2u:0)|(x<=-reach?4u:0)|(x>=reach?8u:0);
     }
+    /**
+     * What the keyboard holds down for one booster.
+     * @param binding  The booster's controls.
+     * @param keys     The state of all keys.
+     * @return Five bits.
+     */
+    static unsigned held(const Binding& binding,const std::array<BYTE,256>& keys){
+        unsigned bits=0;
+        for(size_t i=0;i<5;++i)if(const auto n=binding.keyboard[i];n&&keys[n]&128)bits|=1u<<i;
+        return bits;
+    }
 public:
+    /**
+     * What came from keys that write letters.
+     * @return Ten bits, a part of those of the last read().
+     */
+    unsigned typing()const{return letters;}
+    /**
+     * Whether a key belongs to a booster.
+     * @param code  Its code.
+     * @return True if so.
+     */
+    bool uses(unsigned code)const{
+        return code&&std::any_of(bindings.begin(),bindings.end(),[&](const Binding& b){
+            return std::find(b.keyboard.begin(),b.keyboard.end(),code)!=b.keyboard.end();});
+    }
     /**
      * Opens keyboard and controllers and reads `controls.ini`.
      * @param hwnd      The program's window.
@@ -214,6 +256,7 @@ public:
      * @return Ten bits for what is held now, as in the head of this file. 0 while the window is not in front.
      */
     unsigned read(){
+        letters=0;
         if(GetForegroundWindow()!=window){
             if(active){
                 if(keyboard)keyboard->Unacquire();
@@ -226,7 +269,11 @@ public:
         unsigned bits=0;
         std::array<BYTE,256> keys{};
         if(sample(keyboard.Get(),DWORD(keys.size()),keys.data(),false))
-            for(size_t i=0;i<keyCodes.size();++i)if(keys[size_t(keyCodes[i])]&128)bits|=1u<<i;
+            for(size_t side=0;side<2;++side){
+                const unsigned now=held(bindings[side],keys);
+                bits|=now<<(side*5);
+                for(size_t i=0;i<5;++i)if(now>>i&1&&writes(bindings[side].keyboard[i]))letters|=1u<<(side*5+i);
+            }
         for(int i=0;i<count;++i){
             if(bindings[0].device!=i+1&&bindings[1].device!=i+1)continue;
             auto& stick=sticks[size_t(i)];

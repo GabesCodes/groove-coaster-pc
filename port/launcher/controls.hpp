@@ -87,6 +87,20 @@ void View::controls(){
         }
         dot(cx+103,cy,21,bits&16?accent:edge);
         g.DrawEllipse(&ring,cx+82,cy-21,42,42);
+        if(!k.device){                     // the keyboard, a key in each line
+            const Text names[]={L"Hit key",L"Up",L"Down",L"Left",L"Right"};
+            const size_t at[]={4,0,1,2,3};
+            const Want wants[]={Want::button,Want::up,Want::down,Want::left,Want::right};
+            for(int i=0;i<5;++i){
+                const int y=384+27*i;
+                const size_t n=at[i];
+                label(names[i],x,y,123,24,14);
+                button(mapper::keyName(k.keyboard[n]),x+123,y,280,23,[side,want=wants[i]]{ask(side,want,false);},false,14);
+                button(L"×",x+409,y,26,23,[side,n]{clearKey(side,n);},false,15);
+            }
+            label(L"These keys also work beside a controller.",x,519,435,30,14,muted);
+            continue;
+        }
         const Text labels[]={L"Hit button",L"Horizontal",L"Vertical",L"D-pad",L"Directions"};
         const Text values[]={mapper::buttonName(k.buttons[4],xbox),mapper::axisName(k.axisX,k.flipX),
                              mapper::axisName(k.axisY,k.flipY),k.hat?L"Direction pad "+std::to_wstring(k.hat):L"None"};
@@ -107,7 +121,8 @@ void View::controls(){
     }
     auto note=listener.active()?question():message;
     if(note.empty())note=mapper::conflict(mapping,pads.all);
-    if(note.empty())note=L"Select a binding, then press a control.    Keyboard    ·    W A S D + Space    /    Arrow keys + Right Ctrl";
+    if(note.empty())note=L"Select a binding, then press a control.    Keyboard    ·    "+mapper::keyNames(mapping[0].keys)+
+        L"    /    "+mapper::keyNames(mapping[1].keys);
     auto split=note.find(L'\n');
     label(note.substr(0,split),38,555,925,split==Text::npos?40:21,14,listener.active()?accent:muted);
     if(split!=Text::npos)label(note.substr(split+1),38,576,925,21,14,warn);

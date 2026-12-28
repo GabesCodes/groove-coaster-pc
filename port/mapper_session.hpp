@@ -152,8 +152,11 @@ std::wstring profile;              ///< Name of the profile that it shows.
 mapper::Listener listener;         ///< Asks the player for a control.
 bool touched=false,                ///< The player has changed something and not saved it.
     saved=false,                   ///< Profile and `controls.ini` are as the window shows.
-    foreign=false;                 ///< The step before was pressed on another controller.
+    foreign=false,                 ///< The step before was pressed on another controller.
+    takesKeys=false;               ///< The program lets the player choose keys too, and calls pressKey().
+std::wstring refused;              ///< Why the last key was not taken. Empty if it was.
 std::wstring message;              ///< What to tell the player until the next change. Empty for nothing.
+std::array<bool,256> keysDown{};   ///< The keys that are held, by their codes. Only while #takesKeys.
 std::array<unsigned,2> lit{};      ///< What each booster holds, as in mapper::held().
 std::array<POINT,2> stick{};       ///< Where each stick is, -1000 to 1000.
 
@@ -190,26 +193,34 @@ void complain(const std::wstring& s){MessageBoxW(window,s.c_str(),title,MB_OK|MB
 std::wstring question(){
     if(listener.letGo())return L"Good. Now let go.";
     const std::wstring who=listener.side()?L"RIGHT booster: ":L"LEFT booster: ";
-    const bool all=listener.steps();
+    const bool all=listener.steps(),key=listener.forKey();
     std::wstring what;
     switch(listener.want()){
-    case Want::button:what=all?L"press the button to hit notes with, on the controller you want.":
+    case Want::button:what=key?L"press the key to hit notes with.":listener.forEither()?
+        L"press the button to hit notes with, on the controller or keyboard you want.":all?L"press the button to hit notes with, on the controller you want.":
         L"press the button to hit notes with.";break;
     case Want::across:what=all?L"push the stick to the RIGHT, or press the button for right.":
         L"push the stick to the RIGHT.";break;
     case Want::upright:what=all?L"push it UP, or press the button for up.":L"push the stick UP.";break;
     case Want::pad:what=L"press any direction on the direction pad.";break;
-    case Want::up:what=L"press the button for UP.";break;
-    case Want::down:what=L"press the button for DOWN.";break;
-    case Want::left:what=L"press the button for LEFT.";break;
-    case Want::right:what=L"press the button for RIGHT.";break;
+    case Want::up:what=key?L"press the key for UP.":L"press the button for UP.";break;
+    case Want::down:what=key?L"press the key for DOWN.":L"press the button for DOWN.";break;
+    case Want::left:what=key?L"press the key for LEFT.":L"press the button for LEFT.";break;
+    case Want::right:what=key?L"press the key for RIGHT.":L"press the button for RIGHT.";break;
     }
+    if(!refused.empty())what+=L"\n"+refused;
     if(foreign)what+=L"\nThat was another controller. This booster uses number "+
         std::to_wstring(listener.result().keys.device)+L". Choose the other one in the list above to change that.";
     return who+what;
 }
 /** Notes that the player changed the mapping, and shows it. */
 void change(){touched=true;message.clear();showMapping();}
+/**
+ * Clears a key.
+ * @param side  The booster: 0 left, 1 right.
+ * @param at    Which one: 0 to 3 up, down, left, right, 4 the button.
+ */
+void clearKey(size_t side,size_t at){mapping[side].keys.keyboard[at]=0;change();}
 
 /** Looks for the controllers of the mapping again and tells the player if one has another number now. */
 void findAgain(){
@@ -389,14 +400,16 @@ void live(){
     for(size_t side=0;side<2;++side){
         const auto* c=controller(side);
         unsigned bits=0;
-        POINT at{};
+        for(size_t i=0;i<5;++i)if(const auto n=mapping[side].keys.keyboard[i];n&&keysDown[n])bits|=1u<<i;
+        const bool typed=(bits&15)!=0;
+        POINT at{(bits&8?1000:0)-(bits&4?1000:0),(bits&2?1000:0)-(bits&1?1000:0)};
         if(c){
             auto k=mapping[side].keys;
-            bits=mapper::held(k,*c);
+            bits|=mapper::held(k,*c);
             const auto& s=c->state;
             const LONG raw[]{s.lX,s.lY,s.lZ,s.lRx,s.lRy,s.lRz,s.rglSlider[0],s.rglSlider[1]};
             auto value=[&](int n,bool flip){return !n||!c->axes[size_t(n)-1]?0:flip?-raw[n-1]:raw[n-1];};
-            at={value(k.axisX,k.flipX),value(k.axisY,k.flipY)};
+            if(!typed)at={value(k.axisX,k.flipX),value(k.axisY,k.flipY)};
             const DWORD hat=k.hat?s.rgdwPOV[k.hat-1]:0xffffffffu;
             if(hat<36000)at={(bits&8?1000:0)-(bits&4?1000:0),(bits&2?1000:0)-(bits&1?1000:0)};
         }
@@ -409,10 +422,32 @@ void live(){
     const auto result=listener.feed(pads.all);
     if(result==mapper::Listener::Result::waiting)return;
     foreign=result==mapper::Listener::Result::elsewhere;
+    refused.clear();
     if(result!=mapper::Listener::Result::done){showStatus();return;}
     mapping[listener.side()]=listener.result();
     showControllers();
     change();
+}
+/**
+ * Notes that a key of the keyboard went down or up, and gives it to the booster that is asked for.
+ * @param code   Its scan code, with 128 added for an extended key.
+ * @param down   It is pressed.
+ * @param again  It was down already.
+ * @return Whether somebody was asked for a key, so that it must do nothing else.
+ */
+bool pressKey(unsigned code,bool down,bool again){
+    if(code<keysDown.size())keysDown[code]=down;
+    if(!listener.active()||!(listener.forKey()||listener.forEither()))return false;
+    if(!down||again)return true;
+    using Result=mapper::Listener::Result;
+    const auto result=listener.key(code);
+    refused=result==Result::reserved?L"The game or Windows needs that key. Press another one.":
+        result==Result::repeated?mapper::keyName(code)+L" is taken already. Press another key.":L"";
+    if(result!=Result::done){showStatus();return true;}
+    mapping[listener.side()]=listener.result();
+    showControllers();
+    change();
+    return true;
 }
 /**
  * Asks the player for a control.
@@ -421,7 +456,8 @@ void live(){
  * @param steps  Ask for everything, step by step.
  */
 void ask(size_t side,Want what,bool steps){
-    if(pads.all.empty()){
+    const bool keys=takesKeys&&(steps||!mapping[side].keys.device);
+    if(pads.all.empty()&&!keys){
         message=L"Plug in a controller first. The keys of the keyboard are fixed in the game.";
         showStatus();
         return;
@@ -432,8 +468,9 @@ void ask(size_t side,Want what,bool steps){
         return;
     }
     foreign=false;
+    refused.clear();
     message.clear();
-    listener.begin(side,what,mapping[side],pads.all,steps);
+    listener.begin(side,what,mapping[side],pads.all,steps,keys);
     showStatus();
 }
 /**

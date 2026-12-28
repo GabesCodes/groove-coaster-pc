@@ -242,8 +242,7 @@ void build(){
         SendMessageW(slider,TBM_SETLINESIZE,0,10);
         add(L"STATIC",L"",label,x+326,row+3,50,20,id+PERCENT);
         row+=32;
-        add(L"STATIC",side?L"Keyboard: arrow keys and right Ctrl. Always on, fixed in the game.":
-            L"Keyboard: W, A, S, D and Space. Always on, fixed in the game.",label,x+16,row+3,CARD-32,20,-1);
+        add(L"STATIC",L"The keyboard always works too. Its keys are chosen in Play.exe.",label,x+16,row+3,CARD-32,20,-1);
     }
     add(L"STATIC",L"",label,16,CARD_TOP+CARD_HEIGHT+14,WIDTH-250,54,STATUS);
     add(L"BUTTON",L"Cancel",push,WIDTH-222,CARD_TOP+CARD_HEIGHT+20,90,34,IDCANCEL);

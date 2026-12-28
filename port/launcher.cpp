@@ -270,7 +270,15 @@ LRESULT CALLBACK procedure(HWND h,UINT m,WPARAM w,LPARAM l){
         if(at>=0&&at==hit(GET_X_LPARAM(l),GET_Y_LPARAM(l)))activate(at);
         return 0;
     }
-    case WM_KEYDOWN:key(int(w));return 0;
+    case WM_KEYDOWN:case WM_SYSKEYDOWN:case WM_KEYUP:case WM_SYSKEYUP:{
+        const bool down=m==WM_KEYDOWN||m==WM_SYSKEYDOWN;
+        const unsigned code=unsigned(l>>16&127)|(l&0x1000000?128u:0u);
+        if(w!=VK_ESCAPE&&pressKey(code,down,(l&0x40000000)!=0)){refresh();return 0;}
+        if(m==WM_KEYDOWN){key(int(w));return 0;}
+        if(m==WM_KEYUP)return 0;
+        break;
+    }
+    case WM_KILLFOCUS:keysDown={};break;
     case WM_TIMER:
         if(w==1&&page==4&&IsWindowEnabled(h))live();
         if(w==2){KillTimer(h,2);devicesChanged();checkPaths();refresh();}
@@ -312,6 +320,7 @@ int run(HINSTANCE instance,int show){
     options=defaults;
     if(!controlsOnly&&!preferences()){errorBox(L"Could not read test-profile\\pc.ini. Check folder permissions.");return 1;}
     profiles=std::make_unique<mapper::Profiles>(folder/L"control-profiles");
+    takesKeys=true;
     pads.open(window);
     begin();
     if(controlsOnly)page=4;

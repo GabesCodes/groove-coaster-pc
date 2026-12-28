@@ -93,6 +93,76 @@ class Launcher:
         assert self.process.wait(8) == 0
 
 
+def keyboard(folder):
+    """Bind keys: one by one, by Guided setup, refused and repeated ones, beside a controller, and what the file says then."""
+    for file in (folder / "control-profiles").glob("*.ini"):
+        file.unlink()
+    profiles = pathlib.Path(__file__).resolve().parents[2] / "config"
+    shutil.copy2(profiles / "controls-yuancon-keyboard.ini", folder / "control-profiles/YuanCon.ini")
+    shutil.copy2(profiles / "controls-yuancon-keyboard.ini", folder / "controls.ini")
+
+    def keys():
+        """The keys of both boosters in controls.ini: up, down, left, right, button."""
+        text = (folder / "controls.ini").read_bytes().replace(b"\0", b"").decode("latin1")
+        parts = re.split(r"\[Right\]", text)
+        return [[int(re.search(rf"^{n}=(\d+)", part, re.M)[1]) for n in ("UpKey", "DownKey", "LeftKey", "RightKey", "Key")] for part in parts]
+
+    def press(vk, code, again=False):
+        """Press and release a key as Windows reports it. 128 in the code marks an extended key."""
+        where = (code & 127) << 16 | (code & 128) << 17 | 1
+        user.SendMessageW(app.window, 0x100, vk, where | (1 << 30 if again else 0))
+        user.SendMessageW(app.window, 0x101, vk, where | 3 << 30)
+
+    app = Launcher(folder, "--controls")
+    app.snapshot("keyboard")
+    assert keys() == [[17, 31, 30, 32, 57], [72, 76, 75, 77, 82]]
+    app.click(300, 396)                       # the left booster's hit key: a held key and a reserved one do not count
+    press(0x46, 33, again=True)
+    press(0x70, 59)
+    app.snapshot("keyboard-reserved")
+    press(0x46, 33)
+    app.click(785, 423)                       # the right booster's key for up
+    press(0x4F, 24)
+    app.click(902, 209)
+    assert keys() == [[17, 31, 30, 32, 33], [24, 76, 75, 77, 82]], keys()
+    app.click(896, 252)                       # Guided setup of the right booster, Enter and an arrow among the keys
+    press(0x0D, 28)
+    app.snapshot("keyboard-guided")
+    press(0x0D, 28)                           # the same again is not taken
+    for vk, code in ((0x27, 205), (0x26, 200), (0x25, 203), (0x28, 208)):
+        press(vk, code)
+    app.click(902, 209)
+    assert keys() == [[17, 31, 30, 32, 33], [200, 208, 203, 205, 28]], keys()
+    app.click(462, 396)                       # clear the left hit key, then cancel a question with Escape
+    app.click(300, 396)
+    press(0x1B, 1)
+    app.click(902, 209)
+    assert keys() == [[17, 31, 30, 32, 0], [200, 208, 203, 205, 28]], keys()
+    assert app.process.poll() is None, "Escape closed the launcher"
+    user.SendMessageW(app.window, 0x100, 0x26, (200 & 127) << 16 | 1 << 24 | 1)
+    time.sleep(.2)
+    app.snapshot("keyboard-held")
+    pad = Pad("Switch-style controller", 5, 5)
+    app.pads = [pad]
+    app.plug()
+    user.PostMessageW(app.window, 0x219, 7, 0)
+    time.sleep(1)
+    app.click(411, 252)                       # Guided setup of the left booster takes a controller as before
+    for held in ({"b": 5}, {"hat": 9000}):
+        pad.press(*([held["b"]] if "b" in held else []), hat=held.get("hat"))
+        app.plug()
+        time.sleep(.3)
+        press(0x47, 34)                       # and then no key
+        pad.press()
+        app.plug()
+        time.sleep(.3)
+    app.click(902, 209)
+    text = (folder / "controls.ini").read_bytes().replace(b"\0", b"").decode("latin1").split("[Right]")[0]
+    assert "Device=1" in text and "Button=5" in text and "POV=1" in text and "UpKey=17" in text and "\nKey=0" in text.replace("\r", ""), text
+    app.close()
+    print("ok  keys one by one and guided, reserved, repeated and cleared keys, and a controller by the same way")
+
+
 def exercise(folder):
     """Cover settings, conflict handling, simulated input capture, profiles, and real game startup."""
     ini = folder / "test-profile/pc.ini"
@@ -160,6 +230,7 @@ def exercise(folder):
         assert list((test / "control-profiles").glob("*.ini"))
         assert not (test / "test-profile/pc.ini").exists()
         app.close()
+        keyboard(test)
     print("ok  integrated controls, hot plug, simulated Xbox remap, profile save and in-game isolation")
     paths = game_data()
     app = Launcher(folder)
@@ -220,13 +291,13 @@ def exercise(folder):
 
 
 def main():
-    """Extract the exact distribution and verify its six-file allowlist before use."""
+    """Extract the exact distribution and verify its allowlist of files before use."""
     WORK.mkdir(exist_ok=True)
     archive = pathlib.Path(sys.argv[1]).resolve()
     with tempfile.TemporaryDirectory(dir=WORK, prefix="Clean player ") as tmp:
         with zipfile.ZipFile(archive) as z:
             files = ["Play.exe", "gc471_pc.exe", "README.txt", "controls.ini",
-                     "control-profiles/Two sticks.ini", "control-profiles/Wai Wai Party.ini"]
+                     *(f"control-profiles/{name}.ini" for name in ("Two sticks", "Wai Wai Party", "Keyboard", "YuanCon keyboard mode"))]
             assert sorted(z.namelist()) == sorted(archive.stem + "/" + name for name in files)
             assert z.testzip() is None
             z.extractall(tmp)
