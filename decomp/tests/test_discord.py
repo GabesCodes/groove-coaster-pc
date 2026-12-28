@@ -194,7 +194,7 @@ def others(expect):
         return there, out
     jobs = {"off": lambda: run("off", sets=lambda p: (f"discord.app={NUMBER}", f"discord.pipe={p}")), "no-number": lambda: run("no-number", sets=lambda p: ("discord.status=1", "discord.app=12x", f"discord.pipe={p}")),
             "late": lambda: run("late", after=8), "back": lambda: run("back", "hangs up"), "unknown": lambda: run("unknown", "unknown"), "old": lambda: run("old", "old"),
-            "silent": lambda: run("silent", "silent"), "nonsense": lambda: run("nonsense", "nonsense"), "good": lambda: run("good"),
+            "silent": lambda: run("silent", "silent"), "nonsense": lambda: run("nonsense", "nonsense"), "good": lambda: run("good", sets=lambda p: ("discord.status=1", f"discord.pipe={p}")),
             "nobody": lambda: (None, game("nobody", short, *on(base + "nobody-")))}
     with concurrent.futures.ThreadPoolExecutor(5) as pool:
         runs = {n: f.result() for n, f in {n: pool.submit(j) for n, j in jobs.items()}.items()}
@@ -208,6 +208,8 @@ def others(expect):
     old = runs["old"][0].shown()
     expect(len(old) > 2 and "status_display_type" in old[0][1] and all("status_display_type" not in a for _, a in old[1:] if a), "an older one gets what it knows")
     expect("connected" not in runs["silent"][1][1] and "connected" not in runs["nobody"][1][1], "one that never answers counts as not there")
+    own = re.search(r'DiscordApplication\[\]="(\d+)"', (ROOT / "port/version.hpp").read_text(encoding="utf-8"))
+    expect(own and [w["client_id"] for _, kind, w in runs["good"][0].heard if kind == 0] == [own[1]], "without a number in the settings it is the one of the build")
     expect(any(a and a["details"] == "Title screen" for _, a in runs["good"][0].shown()), f"the menus have a status too: {[a['details'] for _, a in runs['good'][0].shown() if a]}")
 
 

@@ -9,4 +9,4 @@ constexpr int BuildNumber=27;
 constexpr wchar_t UpdateRepository[]=L"GabesCodes/groove-coaster-pc";
 /** Number of the application at https://discord.com/developers/applications under whose name Discord shows the status. It is no secret. Empty:
  * this build has none, and `discord.app` in `pc.ini` can name one. */
-constexpr char DiscordApplication[]="";
+constexpr char DiscordApplication[]="1587162207022751848";
