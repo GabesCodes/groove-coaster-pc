@@ -9,6 +9,7 @@ The newest is first. Each build has a tag, `pc-1` to `pc-27`, at the commit that
 - What you typed and chose is still there when you open it again, and the song you were on stays chosen when you filter.
 - **Link Play room:** chat, room and queue use the whole width of a wide window, sharp at every size. The chat can be scrolled, a text you began stays while you look for a song, and free seats make room for the next song.
 - While you pick a song for the room, you see who is there, what waits, and what is said.
+- **Discord status:** friends on Discord see that you are in the menus, or which song you play, with its difficulty and the time since it began. Off until you switch it on, in the options or under Gameplay in the launcher.
 
 ## PC-26, 2026-12-27
 

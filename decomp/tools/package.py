@@ -108,6 +108,9 @@ What the PC edition adds
     also counts on your card as always. Clearing all songs of a ready-made course
     earns a trophy the first time. In a course a song cannot be restarted: the menu
     (Esc) begins the whole course again, or stops it.
+  - Discord status (off at first; in the options, or under Gameplay in Play.exe): your
+    friends on Discord see which song you play, its difficulty and the time since it
+    began. The game only talks to the Discord program on this computer.
   - Quick start (switch it on in the options): from the start of the program
     straight to the song list of Free Play, with your card.
   - The song list opens at the song you played last.

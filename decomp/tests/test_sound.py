@@ -22,10 +22,12 @@ import sys
 
 import numpy as np
 
+import test_link
 import test_pc
+import test_records
 from test_pc import BUILD, OUT, game_data
 
-HERTZ, SONG, BEGIN, FRAMES = 48000, "bgm_b-058_Poly", 4240, 6600      # what the test player plays first, and when
+HERTZ, SONG, CHART, FRAMES = 48000, "bgm_b-058_Poly", b"ac_poly_normal", 6600     # its music, its chart, and frames of the run
 
 
 def music(name):
@@ -103,14 +105,17 @@ def faults(found):
 
 
 def song():
-    """Plays the song in real time. Returns the exit code, the log and everything that was mixed, left channel."""
+    """Plays the song in real time, by its number: which one the list has first depends on the day. Returns the exit code, the log and
+    everything that was mixed, left channel."""
+    number = next(n for n, (_, _, charts) in test_records.catalog().items() if charts[1] == CHART)
+    start, sets = test_link.song(f"{number}:1", FRAMES)
     folder = OUT / "sound"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     shutil.copyfile(OUT / "pc/card.sav", folder / "arcade.sav")
     env = dict(game_data(), **{k: str(folder) for k in ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP")})
     tape = folder / "tape.raw"
-    code = subprocess.run([str(BUILD / "Release/gc471_pc.exe"), "--headless", "--quick", "--free", "1", "--profile", str(folder),
+    code = subprocess.run([str(BUILD / "Release/gc471_pc.exe"), "--headless", *map(str, start), "--profile", str(folder), *[x for s in sets for x in ("--set", s)],
                            "--frames", str(FRAMES), "--set", "sound.way=1", "--set", f"sound.tape={tape}", "--set", "volume.effects=0"],
                           env=env, timeout=110).returncode
     mixed = np.fromfile(tape, "<f4").reshape(-1, 2)[:, 0].astype(float)

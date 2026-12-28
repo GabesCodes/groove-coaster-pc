@@ -7,6 +7,7 @@
 #include "../../decomp/src/voice.h"
 #include "courses.hpp"
 #include "display.hpp"
+#include "discord.hpp"
 #include "finder.hpp"
 #include "flip.hpp"
 #include "free_play.hpp"
@@ -151,6 +152,15 @@ void openOptions(){
             choice(L"Countdowns",L"The arcade's time limits in the menus. Free Play never has them.","menu.limits",0),
             choice(L"Pause when I leave",L"Pauses a song when you switch to another window.","song.away",0),
             choice(L"Link Play",L"Play with friends. Off: the card is for the options again.","link.menu",1),
+            {L"Discord status",setting("discord.status",0)?L"On":L"Off",[]{
+                switch(discordState()){
+                case DISCORD_NO_NUMBER:return L"This build has no number for Discord yet.";
+                case DISCORD_AWAY:return L"Discord does not run on this computer now.";
+                case DISCORD_REFUSED:return L"Discord refuses it. The log says why.";
+                case DISCORD_ON:return L"Friends see your song and its time there.";
+                default:return L"Shows friends on Discord which song you play.";
+                }
+            }(),[]{set("discord.status",!setting("discord.status",0));},[](int){set("discord.status",!setting("discord.status",0));}},
             choice(L"Mission messages",L"Tells you after a song when a mission is done.","missions.notices",1),
             {L"Controllers…",L"",L"Opens launcher controls. Changes apply at the next start.",setUpControls,{}},
             {L"Back",L"",L"",[]{closePage();},{}}};

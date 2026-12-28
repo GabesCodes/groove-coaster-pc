@@ -160,6 +160,16 @@ Friends play the same song on their own computers and see each other. They meet 
 
 `test_room.py` plays whole matches between several games on one computer, with lag, lost packets, cut connections, over the internet with a stand-in for the router, games that are ended from outside, and a player who sends lies. For tests: `link.auto` has the test player go into a room by himself, `link.join`, `link.code` and `link.songs` say which one and what to play, `link.rounds` and `link.players` how many matches and players, `link.difficulty` his difficulty, `link.leave` the frame in which he leaves, `link.here` keeps all connections on this computer, `link.look` is another port to look for codes, `link.via` leads through a stand-in for a bad network, and `link.name` and `link.avatar` are what the others see.
 
+## The status on Discord
+
+`discord.cpp` tells the Discord program on the same computer what the player does, over the named pipe that it has for this. The game itself connects to nobody. `watchDiscord()` looks ten times less often than there are frames, and leaves a note for a thread that does everything with the pipe, with a time limit for each piece. So neither a song nor a menu waits for Discord, also when that hangs.
+
+Discord counts the seconds itself. It gets the moment in which the song would have begun if it had never been paused. During a pause there is no time, and afterwards that moment is later. Not more than one status goes out every four seconds, because Discord takes five in twenty.
+
+The status stands under the name of an application that somebody has made at https://discord.com/developers/applications. Its number is `DiscordApplication` in `port/version.hpp`, and `discord.app` in `pc.ini` names another one. It is no secret.
+
+`test_discord.py` has a stand-in for Discord and never asks the real one: `discord.pipe` is another name for the pipe.
+
 ## Updates of the launcher
 
 "Get updates" is in `port/launcher/updates.hpp`. Nothing is asked before the player presses it.

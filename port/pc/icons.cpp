@@ -102,7 +102,7 @@ void icon(Sheet& s,const std::wstring& name,float x,float y,float size){
         path.AddRectangle(Rect(-13,-3,26,19));path.StartFigure();path.AddArc(-8,-17,16,22,180,180);
     }else if(name==L"Next song"){
         line({{-15,-13},{3,0},{-15,13},{-15,-13}});line({{11,-13},{11,13}});
-    }else if(name==L"Stickers and chat"||name==L"Chat"){
+    }else if(name==L"Stickers and chat"||name==L"Chat"||name==L"Discord status"){
         line({{-17,-14},{17,-14},{17,9},{1,9},{-9,17},{-9,9},{-17,9},{-17,-14}});for(int a:{-8,0,8})round(a,-2,1);
     }else if(name==L"Call a test friend"){
         round(-4,-7,7);path.StartFigure();path.AddArc(-16,4,24,22,180,180);line({{14,-14},{14,0}});line({{7,-7},{21,-7}});

@@ -73,6 +73,8 @@ How to host and join: [Play with friends](#play-with-friends).
 
 ![Six pages of the PC edition: records of every chart, three missions for today, four courses for today, finding a song, a paused song, and the options](docs/images/menus.webp)
 
+![The song finder in a wide window: the chosen song with its jacket and charts, and the list of what was found](docs/images/wide-finder.webp)
+
 - **Pause, restart and leave** a song at any time. It goes on after a count of three.
 - **Free Play:** as many songs as you like. **Favorites** have their own tab.
 - **Find a song** by title, artist, difficulty or level, or show only your favorites or what you have not cleared. In a wide window the chosen song stands large beside the list, with your best results.
@@ -80,6 +82,7 @@ How to host and join: [Play with friends](#play-with-friends).
 - **Missions:** three new ones every day and long ones, for the game's own rewards.
 - **Courses:** four new ones every day, two for each level, and up to twelve of your own.
 - No countdowns, coins or card reader. The song list opens where you left it.
+- **Discord status**, off until you switch it on: friends on Discord see the song you play, its difficulty and the time since it began. The game only talks to the Discord program on your own PC. It never sends your player name, and of a room only how many are in it.
 - Your card is copied by itself, and a damaged one is replaced by the newest copy.
 
 ## Setup

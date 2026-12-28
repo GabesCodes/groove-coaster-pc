@@ -7,3 +7,6 @@
 constexpr int BuildNumber=27;
 /** Owner and name of the repository on GitHub that has the releases. */
 constexpr wchar_t UpdateRepository[]=L"GabesCodes/groove-coaster-pc";
+/** Number of the application at https://discord.com/developers/applications under whose name Discord shows the status. It is no secret. Empty:
+ * this build has none, and `discord.app` in `pc.ini` can name one. */
+constexpr char DiscordApplication[]="";

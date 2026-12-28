@@ -27,6 +27,7 @@
 #ifdef PC_EDITION
 #include "../pc/copy.hpp"
 #include "../pc/courses.hpp"
+#include "../pc/discord.hpp"
 #include "../pc/display.hpp"
 #include "../pc/finder.hpp"
 #include "../pc/flip.hpp"
@@ -379,6 +380,7 @@ void stop(){
 #ifdef PC_EDITION
     pc::dropPanel();
     pc::closeRoom();
+    pc::closeDiscord();
     pc::closeLink();
     pc::closeSpeakers();
     pc::closeSides();
@@ -689,6 +691,7 @@ int run(){
         if(traced&&flow::hasTask("CGameMainTask"))flow::traceTune();
 #ifdef PC_EDITION
     over:
+        pc::watchDiscord();
 #endif
 #ifdef PC_EDITION
         if(args.shotEvery&&frame&&(frame-1)%args.shotEvery==0&&pc::setting("picture.compare",0)){

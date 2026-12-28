@@ -593,7 +593,10 @@ def browse(expect):
         sets = ["picture.wide=1", "wide.width=1920", "wide.height=1080", "wide.always=1"] if wide else ["picture.wide=0", "wide.width=0", "wide.always=0"]
         host = Player(f"browse-{name}", look, 95 + wide, "link.auto=0", "link.name=HOST", *sets, host=True,
                       options=("--list", "U" * 400, "--repeat", "CSelectMusicTask+1400-1403:100000:1024", "--panel", "DDDDDB" + "DB" + "." * 60 + letters))
-        friend = Friend(look_up(look, "TESTAA", 150), "TESTAA", b"ONE")
+        port = look_up(look, "TESTAA", 150)
+        host.reach("Link: connected, seat 0")
+        time.sleep(1)                                                  # a host who is alone begins at "Add a song", with a friend at "Ready"
+        friend = Friend(port, "TESTAA", b"ONE")
         end, said, picks = time.time() + 90, 0, 0
         while time.time() < end and "the end of it" not in " ".join(d[1:].decode("utf-8", "replace") for s, c, d in friend.heard if c == "t"):
             friend.listen(.2)
