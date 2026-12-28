@@ -518,6 +518,8 @@ void giveFace(MovieData& movie,const Face& face){
         else if(c.symbol==oldSmall)c.symbol=own+"_n_anim";
     }
 }
+/** The card at the right was painted for Link Play, not for the options. */
+bool linkPainted=false;
 /**
  * Puts Free Play and the options in the places of the two cards that need other cabinets or an event.
  * @param movie  The movie `selectgame2_eng`.
@@ -525,7 +527,8 @@ void giveFace(MovieData& movie,const Face& face){
 void addCards(MovieData& movie){
     giveFace(movie,{"local",L"Free Play",L"Play as many songs as you like, without time limits.",
         [](Canvas& on,float x,float y,float w,float band,int alpha){on.endless(x,y,w,band,alpha);},true});
-    if(linkShown())giveFace(movie,{"event",L"Link Play",L"Play with friends: together, live, over the internet.",
+    linkPainted=linkShown();
+    if(linkPainted)giveFace(movie,{"event",L"Link Play",L"Play with friends: together, live, over the internet.",
         [](Canvas& on,float x,float y,float w,float,int alpha){on.linked(x,y,w*.3f,alpha);},false});
     else giveFace(movie,{"event",L"Options",L"Timing, volume, full screen, quick start.",
         [](Canvas& on,float x,float y,float w,float,int alpha){on.gear(x,y,w*.31f,alpha);},false});
@@ -699,7 +702,7 @@ void addToSongList(MovieData& movie){
     symbol(movie,row->second).timeline.frames.at(0).commands.push_back(put(20,"pc_favorite_s","imc_pc_favorite",520,16));
 }
 }
-bool linkCard(){return linkShown();}
+bool linkCard(){return linkPainted;}
 bool freePlayOffered(){return offered;}
 void addToMovie(const std::string& path,MovieData& movie){
     const std::pair<const char*,void(*)(MovieData&)> all[]={{"/selectgame2_eng.rvb",addCards},{"/selectmusic2_eng.rvb",addToSongList},

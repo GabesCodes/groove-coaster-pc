@@ -150,6 +150,7 @@ void openOptions(){
             choice(L"Go to the last song",L"The song list opens where you left it.","list.open",1),
             choice(L"Countdowns",L"The arcade's time limits in the menus. Free Play never has them.","menu.limits",0),
             choice(L"Pause when I leave",L"Pauses a song when you switch to another window.","song.away",0),
+            choice(L"Link Play",L"Play with friends. Off: the card is for the options again.","link.menu",1),
             choice(L"Mission messages",L"Tells you after a song when a mission is done.","missions.notices",1),
             {L"Controllers…",L"",L"Opens launcher controls. Changes apply at the next start.",setUpControls,{}},
             {L"Back",L"",L"",[]{closePage();},{}}};

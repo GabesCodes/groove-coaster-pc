@@ -4,7 +4,7 @@
 
 ![Groove Coaster 4MAX, PC Definitive Edition](port/launcher/banner.png)
 
-**The arcade game Groove Coaster 4MAX Diamond Galaxy, remastered for the PC.** Every song plays exactly as in the arcade. Around the songs there is what a game at home needs: a launcher, wide and sharp pictures, pause and restart, Free Play, records, missions and courses.
+**The arcade game Groove Coaster 4MAX Diamond Galaxy, remastered for the PC.** Every song plays exactly as in the arcade. Around the songs there is what a game at home needs: a launcher, wide and sharp pictures, pause and restart, Free Play, records, missions, courses, and matches with friends.
 
 ![Song select laid out for a wide screen](docs/images/wide-select.webp)
 
@@ -43,6 +43,26 @@ This is the one rule that nothing here may break: **charts, judging, timing, sco
 - **Faster display** and **Variable refresh** bring the picture to the monitor sooner, also with G-Sync and FreeSync.
 - **HD artwork:** the menus can show sharper jackets, lettering, navigators and menu graphics from a pack in the folder `HD`. No pack is included here.
 - **Beside the picture:** if you prefer the upright picture, the sides show the song, your best result and today's missions.
+
+### Link Play (beta)
+
+![A Link Play room in a wide window: chat and stickers, the players and the song, and the queue](docs/images/link-room.webp)
+
+Two to four players play the same song at the same time and see each other live, over the internet or at home. One of them hosts, right in the game. **No server, no account, nothing to pay.**
+
+![Four players in one match, each with a playfield of their own](docs/images/link-match.webp)
+
+- **Your own song never waits for the network.** It plays exactly as it does alone. A friend's play is shown a moment later instead.
+- **Everybody chooses their own difficulty.**
+- **Queue:** everybody can add songs. The host can move, remove or lock them, or have the next one drawn by lot.
+- **Chat and stickers:** more than 100 of the arcade's own, with their sounds. Both can be silent or off.
+- **Match result:** score, hits and chain side by side right after the song, and a graph of who was ahead.
+
+<p align="center">
+  <img src="docs/images/link-result.webp" width="50%" alt="The result of a match between four players, with a graph of who was ahead">
+</p>
+
+How to host and join: [Play with friends](#play-with-friends).
 
 ### Sound and timing
 
@@ -105,7 +125,6 @@ Press **Get updates** in the launcher. It asks this page for the newest build, s
 - Your card, records, settings, controls, HD artwork and game files stay as they are.
 - The download is checked before anything is replaced. If something goes wrong, the build you have stays.
 - The build before is kept in the folder `previous-build`. To go back, close everything and copy its files beside `Play.exe`.
-- As long as this repository is private, updates only reach people who may see it. The launcher then asks through [GitHub's own program](https://cli.github.com/) `gh`, if it is installed and signed in.
 
 ### Build it yourself
 
@@ -192,6 +211,35 @@ For anything else, or to change this, open **Controls** in `Play.exe`. It works 
 4. Click **Save profile**. The game uses the new controls the next time it starts.
 
 **Profiles** keep the controls of several controllers or players. "Two sticks" is the default above, "Wai Wai Party" is for the controller of that name, "Keyboard" is the keyboard alone, and "YuanCon keyboard mode" is for YuanCon's Groove Coaster controller after holding its left and middle button for 2 seconds. If a booster does not answer with that one, use **Guided setup**: YuanCon does not say which keys it sends. Everything is written to `controls.ini`, which you can also edit by hand. [config/controls.example.ini](config/controls.example.ini) explains it.
+
+## Play with friends
+
+Everybody needs PC-26 or a newer build, and their own game data. Link Play is the third card on "Select game mode". From the song list, press **F7** or open the menu with Esc.
+
+![The screen for the game mode, with the card Link Play](docs/images/link-card.webp)
+
+**The host**
+
+1. Choose **Host over the internet**. When Windows asks about the network, allow private and public networks. The question can be behind the game: Alt+Tab.
+2. Wait for "Your router lets friends in".
+3. **Copy the invitation** and send it to your friends, for example in a chat.
+
+**Friends** copy the whole invitation, choose **Join a room** and press Ctrl+V.
+
+Add songs, press **Ready**, and the match begins when everybody is ready. **T** writes in the chat, the keys **1 to 9** send stickers. In a match there is no pause; Esc twice leaves it. In one home, **Host at home** needs only a code of six letters.
+
+**What others can see:** a friend's game connects directly to the host's. So your friends can see the host's internet address (IP). The other players' addresses are only visible to the host. Over the internet everything between the players is encrypted with a key that is only in the invitation, so **give it only to people you trust**. The port on your router is open only while there is a room.
+
+| The host reads | What to do |
+|---|---|
+| Your router does not help | Forward TCP port 47147 to the host's PC in the router. Then enter the router's internet address under **My internet address** in the menu Link Play, and host again |
+| Your provider shares your internet address | Let somebody else host |
+
+If a friend reads "The host cannot be reached", it is usually Windows' firewall on the host's PC: open "Allow an app through Windows Firewall" and tick both boxes for `gc471_pc.exe`.
+
+**Too slow in a match?** The game then makes its picture simpler by itself, and at last shows friends as points only. "Friends' view" in the menu Link Play chooses this by hand.
+
+It is a beta: an earlier test build was played between two homes, but it has not met many different routers yet. A room at home is not encrypted. Link Play can be switched off under **Gameplay** in `Play.exe`.
 
 ## All builds
 

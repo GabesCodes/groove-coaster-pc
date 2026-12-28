@@ -6,7 +6,7 @@
 #include <memory>
 namespace Gdiplus { class Bitmap; }
 namespace pc {
-/** Whether the menu has Link Play: with `link.menu=1`, or in a build for testers, which has `link-play-alpha.txt` beside the EXE. In `link.cpp`. */
+/** Whether the menus have Link Play: yes, unless the player has switched it off (`link.menu=0`). In a room always. In `link.cpp`. */
 bool linkShown();
 /** Opens the page of the room. */
 void openRoom();

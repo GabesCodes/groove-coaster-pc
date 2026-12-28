@@ -478,7 +478,7 @@ def menus(expect):
         """A player who uses the menus."""
         folder = HERE / f"{name}-pictures"
         folder.mkdir()
-        return Player(name, look, 61 + host, "link.auto=0", "link.menu=1", "picture.wide=0", "wide.width=0", "wide.always=0", "test.from=3900", *sets, host=host, blind=False,
+        return Player(name, look, 61 + host, "link.auto=0", "link.test=1", "picture.wide=0", "wide.width=0", "wide.always=0", "test.from=3900", *sets, host=host, blind=False,
                       options=(*opens, folder, "--panel", "DDDDDB" + letters))
     host = one("menus-host", "DB" + "." * 90 + "BBB" + "." * 12 + "UB", "link.name=HOST", host=True)
     guest = one("menus-guest", "DDB" + "testaa" + "." * 40 + "B" + "." * 75 + "B", "link.name=GUEST", "link.avatar=3")

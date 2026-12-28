@@ -604,15 +604,7 @@ static void watchLast(){
     before=p.hProcess;
     flow::note("Shows %s",all.front().file.filename().string().c_str());
 }
-bool linkShown(){
-    static const bool testers=[]{
-        wchar_t exe[MAX_PATH]{};
-        GetModuleFileNameW(nullptr,exe,MAX_PATH);
-        std::error_code e;
-        return std::filesystem::exists(std::filesystem::path(exe).parent_path()/L"link-play-alpha.txt",e);
-    }();
-    return testers||setting("link.menu",0);
-}
+bool linkShown(){return setting("link.menu",1)||inRoom();}
 bool callTestFriend(){
     static HANDLE guests[kFriendsMost]{};
     int n=0;

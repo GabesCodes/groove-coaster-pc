@@ -57,8 +57,10 @@ What the PC edition adds
       item back.
       Elsewhere: options (F1), records (F2), missions (F4), courses (F6), find a song (F3, in
       the song list), quit.
-  - Options are also a card on "Select game mode": timing, volumes, full screen,
-    quick start and more. They are kept in test-profile\\pc.ini.
+  - Options (F1): timing, volumes, full screen, quick start and more. They are kept
+    in test-profile\\pc.ini.
+  - Link Play (beta): two to four players play the same song at the same time and see
+    each other. See "Play with friends" below.
   - Picture, in the options: "Sharpness" draws tracks and scenery with 2 or 3
     times the pixels. "Smooth motion" shows as many pictures a second as your
     monitor can, such as 120 or 144, while a song is played. The game and its judging stay at 60 frames a
@@ -121,6 +123,32 @@ What the PC edition adds
   - The menus have no countdowns. Options, "Countdowns" brings the arcade's back.
     Free Play never has them.
   - The songs themselves are the arcade's: same code, judging and score.
+
+Play with friends
+  Everybody needs PC-26 or a newer build, and their own game data. Link Play is the
+  third card on "Select game mode". From the song list, F7 opens it, or the menu (Esc).
+  The host
+    1. "Host over the internet". When Windows asks about the network, allow private
+       and public networks. The question can be behind the game: Alt+Tab.
+    2. Wait for "Your router lets friends in".
+    3. "Copy the invitation" and send it only to your friends: whoever has it can
+       join and can see your IP address.
+  Friends copy the whole invitation, choose "Join a room" and press Ctrl+V.
+  In the room
+    - Add songs, then Ready. The song begins when all are ready. Everybody picks
+      their own difficulty. In a match there is no pause. Esc twice leaves it.
+    - T writes in the chat, Enter sends. The keys 1 to 9 send stickers. In a wide
+      window chat, room and queue are side by side, otherwise they are tabs.
+  If the host reads
+    - "Your router does not help": forward TCP port 47147 to the host's PC in the
+      router. Then type the router's internet address under "My internet address" in
+      the menu Link Play, and host again.
+    - "Your provider shares your internet address": let another one host.
+  If a friend reads "The host cannot be reached": usually Windows' firewall on the
+  host's PC. Start, "Allow an app through Windows Firewall", gc471_pc.exe, both boxes.
+  "Host at home" is for one home network, with a code of six letters.
+  Too slow in a match? "Friends' view" in the menu Link Play shows points only.
+  Play.exe, Gameplay, switches Link Play off. The options then have their card again.
 
 Playing
   - Press a button at the title, then again to play with your card. To play as a

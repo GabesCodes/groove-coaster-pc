@@ -1,6 +1,15 @@
 # All builds
 
-The newest is first. Each build has a tag, `pc-1` to `pc-25`, at the commit that it was made from. The songs are the arcade's in all of them.
+The newest is first. Each build has a tag, `pc-1` to `pc-26`, at the commit that it was made from. The songs are the arcade's in all of them.
+
+## PC-26, 2026-12-27
+
+- **Link Play (beta):** two to four players play the same song at the same time and see each other live, over the internet or at home. One hosts in the game and sends an invitation, the others paste it. No server, no account, and nothing to pay. Over the internet everything between the players is encrypted.
+- **The room** has a chat, more than 100 of the arcade's stickers with their sounds, and a queue of songs that everybody can add to. In a wide window all of it is there at once.
+- **Match result:** scores, hits and chains side by side right after the song, and a graph of who was ahead.
+- Link Play is a card on "Select game mode", a line in the menu, and F7 in the song list. It takes the place of the card for the options, which stay on F1 and in the menu (Esc). Gameplay in the launcher, or the options, switch it off and bring that card back.
+- F7 cannot be a key of a booster any more.
+- **Everybody in a room needs this build or a newer one that says so.** The host's friends can see the host's internet address. How to host, and what to do if it does not work, is in the README.
 
 ## PC-25, 2026-12-27
 

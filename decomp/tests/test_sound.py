@@ -120,7 +120,7 @@ def song():
 
 def main():
     """Returns 1 when something is wrong."""
-    walk = "DDDDDB" "DDDDDB" "DB" "DBB" "BDB" "UB" "UB" "MMM"
+    walk = "DDDDDDB" "DDDDDB" "DB" "DBB" "BDB" "UB" "UB" "MMM"
     menu = ("sound-menu", str(BUILD / "Release/gc471_pc.exe"), 6000, ["--quick", "--auto", "--list", "U" * 60, "--repeat",
             "CSelectMusicTask+30-33:9000:1024", "--panel", walk], OUT / "pc/card.sav")
     wrong = []

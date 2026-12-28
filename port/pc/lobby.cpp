@@ -92,7 +92,7 @@ class RoomPage:public Hall {
         std::vector<Press> all;
         if(roomOpen()&&isHost()&&roomIsInternet())all.push_back(PRESS_COPY);
         if(roomOpen())all.insert(all.end(),{PRESS_READY,PRESS_SONG});
-        if(roomOpen()&&setting("link.menu",0)&&roomPlayers()<kSeats)all.push_back(PRESS_FRIEND);
+        if(roomOpen()&&setting("link.test",0)&&roomPlayers()<kSeats)all.push_back(PRESS_FRIEND);
         all.push_back(PRESS_LEAVE);
         return all;
     }
