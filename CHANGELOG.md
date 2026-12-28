@@ -10,6 +10,7 @@ The newest is first. Each build has a tag, `pc-1` to `pc-28`, at the commit that
 - **Nothing of it counts:** no score, no mission, no trophy, and you get your item back. "Play the whole song" begins it again from the start, and that counts as always. Songs that you do not practice are the arcade's, as ever.
 - Your part is kept for every chart. How many beats the game plays before it can be chosen on the page, or under Gameplay in the launcher.
 - Closing a menu or the pause no longer shows a black picture for a moment.
+- Closing the window in the very first moment of the start no longer ends in a crash report.
 - The page "Practice" of Link Play is called "Play with recordings" now.
 
 ## PC-27, 2026-12-28

@@ -389,6 +389,9 @@ void stop(){
     pc::closeHd();
 #endif
     flow::endTasks();
+#ifdef PC_EDITION
+    if(boot)                       // before that there is no sound, which it wants to stop
+#endif
     flow::closeTune();
     DropItemPictures();
     Avatars()->Free();

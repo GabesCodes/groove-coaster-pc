@@ -57,6 +57,16 @@ What the PC edition adds
       item back.
       Elsewhere: options (F1), records (F2), missions (F4), courses (F6), find a song (F3, in
       the song list), quit.
+  - Practice: a part of a song again and again. "Practice this part" in the menu of a
+    running song, or "Practice" in the menu of the song list to choose a song first.
+      Left and right skim through the song: a tap goes to the next beat, holding the
+      stick goes on, faster and faster. The left button sets where your part begins,
+      the right one where it ends (keyboard: the buttons of the two boosters). Up plays
+      the song from there, down leads to "Practice this part".
+      The game plays some beats by itself, then it is your turn, and at the end of the
+      part it all begins again. Esc or Start leads back to the page, F5 begins the
+      round again. Nothing of it counts. "Play the whole song" begins it from the
+      start, and that counts as always.
   - Options (F1): timing, volumes, full screen, quick start and more. They are kept
     in test-profile\\pc.ini.
   - Link Play (beta): two to four players play the same song at the same time and see
