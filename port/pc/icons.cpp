@@ -114,9 +114,9 @@ void icon(Sheet& s,const std::wstring& name,float x,float y,float size){
         for(int a:{-18,1})path.AddRectangle(Rect(a,-15,17,30));
     }else if(name==L"Friends' sharpness"){
         path.AddRectangle(Rect(-18,-14,36,24));line({{0,10},{0,16}});line({{-9,16},{9,16}});
-    }else if(name==L"Record my plays"){
+    }else if(name==L"Record my plays"||name==L"Recordings"){
         round(0,0,16);round(0,0,7);
-    }else if(name==L"Watch my last play"){
+    }else if(name==L"Watch my last play"||name==L"Play with recordings"){
         round(0,0,17);line({{-5,-8},{9,0},{-5,8},{-5,-8}});
     }else if(name==L"Move up"||name==L"Move down"){
         const float a=name==L"Move up"?-1.f:1.f;

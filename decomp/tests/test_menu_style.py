@@ -12,10 +12,11 @@ from test_pc import BUILD, OUT, game_data
 def check(name, image):
     """Check the heading and the focused row at the destination of each walk."""
     assert image.size == (720, 1280), (name, image.size)
-    title = (510, 450, 650, 498) if name == "pause" else (480, 40, 710, 80)
+    # The pause has four lines, with "Practice this part".
+    title = {"pause": (510, 405, 650, 453), "practice": (520, 852, 705, 884)}.get(name, (480, 40, 710, 80))
     assert np.count_nonzero(np.asarray(image.crop(title).convert("RGB")).min(axis=2) > 215) > 70, (name, "missing heading")
     # The cursor is orange. The clear count in Records sits on a pink strip.
-    targets = {"options": (535, 368, 580, 388), "pause": (515, 510, 575, 538),
+    targets = {"options": (535, 368, 580, 388), "pause": (515, 465, 575, 493),
                "picture": (535, 230, 580, 250), "finder": (30, 700, 72, 748),
                "courses": (30, 240, 72, 290), "missions": (30, 260, 72, 320),
                "records": (165, 330, 215, 355)}
@@ -41,7 +42,7 @@ def capture(name, commands):
     shutil.copyfile(OUT / "pc/card.sav", folder / "arcade.sav")
     (folder / "pc.ini").write_text("picture.scale=1\n")
     env = dict(game_data(), **{k: str(folder) for k in ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP")})
-    if name == "pause":
+    if name in ("pause", "practice"):
         frame, play = 5000, ["--free", "1", "--repeat", "CGameMainTask+600-603:900:1024"]
     else:
         frame, play = 3650, ["--auto", "--list", "U" * 60, "--repeat", "CSelectMusicTask+30-33:100:1024"]
@@ -56,7 +57,7 @@ def capture(name, commands):
 
 
 if __name__ == "__main__":
-    menus = {"options": "DDDDDDDBDDD", "pause": "", "records": "DDB", "finder": "DBDDDD",
+    menus = {"options": "DDDDDDDBDDD", "pause": "", "practice": "DDB", "records": "DDB", "finder": "DBDDDD",
              "missions": "DDDBD", "courses": "DDDDBD", "picture": "DDDDDDDBDDDB", "timing": "DDDDDDDBBB",
              "sound": "DDDDDDDBDDDDBDD", "exclusive": "DDDDDDDBDDDDBDDB",
              "display": "DDDDDDDBDDDBDDDDD", "link": "DDDDDB"}
