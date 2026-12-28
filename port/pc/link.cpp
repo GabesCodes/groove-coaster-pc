@@ -64,6 +64,8 @@ int count=0;                       ///< How many the player wants.
 HANDLE job=nullptr;                ///< Ends the copies with this program, however that ends.
 bool song=false,                   ///< A song with friends is there, from its loading to its end.
     begun=false;                   ///< Its first frame has come.
+LinkView viewOfSong=LINK_SPLIT;    ///< linkView() when #song began. It stays, so that nothing moves in the middle of a song.
+bool simpler=false;                ///< See simplerFriends(). For this song.
 int last=0,                        ///< The song's frame that was seen last.
     orders=0;                      ///< Counts the songs for the boards.
 double took=0,                     ///< Milliseconds for drawFriends().
@@ -286,8 +288,9 @@ constexpr int kLost=90;            ///< Frames after which a friend's last pictu
 std::unique_ptr<Gdiplus::Bitmap> avatarOf(const Friend& f);
 /** Makes the pictures for this song and this window. */
 void makePlates(float unit){
-    if(tagUnit==unit&&tagView==linkView()&&tagOrder==orders&&tags[0].texture)return;
-    tagUnit=unit;tagView=linkView();tagOrder=orders;
+    const auto view=simpler?LINK_RIVAL:linkView();
+    if(tagUnit==unit&&tagView==view&&tagOrder==orders&&tags[0].texture)return;
+    tagUnit=unit;tagView=view;tagOrder=orders;
     for(int n=0;n<count;++n){
         const auto& f=friends[size_t(n)];
         if(tagView==LINK_SPLIT)paint(tags[n],int(84*unit)+2,int(44*unit)+2,[&](Gdiplus::Graphics& g){sign(g,n+1,1,1,82*unit,42*unit);});
@@ -468,7 +471,7 @@ void testLayout(){
 }
 bool linkOn(){return setting("link.play",0)!=0&&!copying();}
 void setLink(bool on){set("link.play",on);}
-LinkView linkView(){return setting("link.view",0)==LINK_RIVAL?LINK_RIVAL:LINK_SPLIT;}
+LinkView linkView(){return song?viewOfSong:setting("link.view",0)==LINK_RIVAL||setting("link.slow",0)?LINK_RIVAL:LINK_SPLIT;}
 void linkFrame(){
     if(!song)count=friendsNow();
     if(!song&&!count&&!friends[0].board)return;
@@ -484,7 +487,8 @@ void linkFrame(){
     const bool playing=t->Step()==STEP_PLAY;
     if(!song||(begun&&(!playing||t->frame<last)&&t->Step()!=STEP_DONE)){ // a new song, or the same one from its beginning
         ++orders;
-        song=true;begun=false;last=0;
+        song=false;viewOfSong=linkView();
+        song=true;begun=simpler=false;last=0;
         choose();
         for(int n=0;n<count;++n)order(friends[size_t(n)]);
         std::string who;
@@ -511,7 +515,7 @@ void drawFriends(IDirect3DSurface9* to,SIZE size){
     if(layout.friends.empty())return;
     const float unit=std::max(.4f,float(size.cy)/1080);
     makePlates(unit);
-    const bool split=linkView()==LINK_SPLIT;
+    const bool split=linkView()==LINK_SPLIT&&!simpler;
     std::array<bool,kFriendsMost> has{};
     if(split)for(int n=0;n<count;++n){
         auto& f=friends[size_t(n)];
@@ -638,27 +642,55 @@ bool callTestFriend(){
     flow::note("Link: test friend %d comes",n+1);
     return true;
 }
+bool simplerFriends(){
+    if(!matchOn()||!song||simpler||linkView()!=LINK_SPLIT)return false;
+    flow::note("Link: too slow for the pictures of friends, so their points are shown");
+    simpler=true;
+    for(auto& f:friends)if(f.board)InterlockedExchange(&f.board->stop,orders);
+    set("link.slow",1);
+    return true;
+}
+/** The page with what is only for one player: recorded plays. */
+static void openPractice(){
+    openPage(std::make_unique<Menu>(L"Practice",[]{
+        const auto turn=[](const char* name,int usual){return [name,usual](int=0){set(name,!setting(name,usual));};};
+        return std::vector<Row>{
+            {L"Practice",linkOn()?L"On":L"Off",L"Without a room: your recorded plays of a song beside you.",[]{setLink(!linkOn());},[](int){setLink(!linkOn());}},
+            {L"Recorded friends",std::to_wstring(wantedFriends()),L"How many of them, for practice.",{},[](int to){set("link.friends",(wantedFriends()-1+to+kFriendsMost)%kFriendsMost+1);}},
+            {L"Record my plays",recordsPlays()?L"On":L"Off",linkOn()?L"Always on with practice.":L"5 KB a song, in the folder plays.",turn("link.record",0),turn("link.record",0)},
+            {L"Watch my last play",keptPlays().empty()?L"None yet":L"",L"Plays it again in a window of its own. Esc closes that.",watchLast,{}},
+            {L"Back",L"",L"",[]{closePage();},{}}};
+    }));
+}
+void openLinkOrRoom(){
+    if(!linkShown()||matchOn()||flow::hasTask("CGameMainTask"))return;
+    if(inRoom())openRoom();else openLink();
+}
 void openLink(){
     openPage(std::make_unique<Menu>(L"Link Play",[]{
-        const bool split=linkView()==LINK_SPLIT;
+        const bool split=setting("link.view",0)!=LINK_RIVAL,slow=setting("link.slow",0)!=0;
         const auto turn=[](const char* name,int usual){return [name,usual](int=0){set(name,!setting(name,usual));};};
         std::vector<Row> rows;
-        if(inRoom())rows.push_back({L"Your room…",roomIsInternet()?L"Internet":std::wstring(roomCode().begin(),roomCode().end()),L"Players, song, and ready.",openRoom,{}});
+        if(inRoom())rows.push_back({L"Your room…",roomIsInternet()?L"Internet":std::wstring(roomCode().begin(),roomCode().end()),L"Players, chat, songs, and ready.",openRoom,{}});
         else{
             rows.push_back({L"Host over the internet…",L"",L"For friends you send an invitation. They can see your IP address.",[]{hostInternet();openRoom();},{}});
             rows.push_back({L"Host at home…",L"",L"For friends on the same network, with a short code.",[]{hostRoom();openRoom();},{}});
             rows.push_back({L"Join a room…",L"",L"With an invitation, or the code of a room at home.",openJoin,{}});
-            rows.push_back({L"My internet address",settingText("link.address","").empty()?L"Automatic":L"Typed in",L"Only if your router does not let friends in.",openAddress,{}});
         }
+        // Whoever chooses again wants to try the pictures again too.
+        const auto view=[](int=0){
+            const bool was=linkView()==LINK_SPLIT;
+            set("link.slow",0);set("link.view",was?LINK_RIVAL:LINK_SPLIT);
+        };
+        static const wchar_t* const talks[]={L"On",L"Silent",L"Off"};
         rows.insert(rows.end(),{
-            {L"Friends' view",split?L"Split view":L"Rival view",split?L"Their whole picture. Needs a good graphics card.":L"Their name, score and chain only.",
-                turn("link.view",0),turn("link.view",0)},
-            {L"Practice",linkOn()?L"On":L"Off",L"Without a room: your recorded plays of a song beside you.",[]{setLink(!linkOn());},[](int){setLink(!linkOn());}},
-            {L"Recorded friends",std::to_wstring(wantedFriends()),L"How many of them, for practice.",{},[](int to){set("link.friends",(wantedFriends()-1+to+kFriendsMost)%kFriendsMost+1);}},
+            {L"Friends' view",split&&!slow?L"Split view":slow&&split?L"Rival, automatic":L"Rival view",split&&slow?L"Your computer was too slow for Split view. Press to try it again.":
+                split?L"Their whole picture. Needs a good graphics card.":L"Their name, score and chain only.",view,view},
             {L"Friends' sharpness",setting("link.sharp",0)?overCard()?L"Full":L"Needs Faster display":L"Lower",L"Lower: 720 x 1280 pixels, as in the arcade.",turn("link.sharp",0),turn("link.sharp",0)},
-            {L"Record my plays",recordsPlays()?L"On":L"Off",linkOn()?L"Always on with Link Play.":L"5 KB a song, in the folder plays.",turn("link.record",0),turn("link.record",0)},
-            {L"Watch my last play",keptPlays().empty()?L"None yet":L"",L"Plays it again in a window of its own. Esc closes that.",watchLast,{}},
-            {L"Back",L"",L"Nobody's picture is ever drawn on yours.",[]{closePage();},{}}});
+            {L"Stickers and chat",talks[talkMode()],L"Silent: you see them, but hear nothing. Off: nothing from others.",{},[](int to){set("link.talk",(talkMode()+to+3)%3);}},
+            {L"My internet address",settingText("link.address","").empty()?L"Automatic":L"Typed in",L"Only if your router does not let friends in.",openAddress,{}},
+            {L"Practice…",linkOn()?L"On":L"",L"Alone, beside your own recorded plays.",openPractice,{}},
+            {L"Back",L"",L"F7 opens this page, or your room, from the song list.",[]{closePage();},{}}});
         return rows;
     }));
 }

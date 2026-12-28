@@ -7,11 +7,15 @@
 #include "../../decomp/src/selectmusic.h"
 #include "../../decomp/src/soundtasks.h"
 #include "../../decomp/src/tune.h"
+#include "../../decomp/src/voice.h"
 #include "board.hpp"
+#include "cast.hpp"
 #include "courses.hpp"
 #include "finder.hpp"
 #include "free_play.hpp"
+#include "link.hpp"
 #include "lobby.hpp"
+#include "missions.hpp"
 #include "numbers.hpp"
 #include "pages.hpp"
 #include "plays.hpp"
@@ -41,7 +45,11 @@ enum Say : std::uint8_t {
     SAY_PLAY='p',                  ///< Number of the match, place in the stream, and bytes from there.
     SAY_RESULT='r',                ///< Number of the match, and a RoomResult.
     SAY_PING='?',                  ///< To the host: the sender's clock.
-    SAY_PONG='!'                   ///< The answer: the same number, and the host's clock.
+    SAY_PONG='!',                  ///< The answer: the same number, and the host's clock.
+    SAY_TEXT='t',                  ///< A text in UTF-8.
+    SAY_STICKER='e',               ///< A sticker and 0, or 0 and the number of a line of the navigator plus 1.
+    SAY_QUEUE='q',                 ///< From the host: 1 for locked and 2 for drawn, then number of songs, and song and seat of each.
+    SAY_WISH='w'                   ///< To the host: 0 to add a song and 1 to take one out, the song, and its place.
 };
 using Bytes=std::vector<std::uint8_t>; ///< A message.
 constexpr int kPiece=8000,                   ///< Bytes of a piece at most.
@@ -89,6 +97,18 @@ ULONGLONG began=0,                 ///< When the match has begun.
     apart=0;                       ///< Since when the connection is lost. 0 while it is there.
 unsigned trip=0,                   ///< ms for the fastest message to the host and back in this match, 0 for none yet.
     ahead=0;                       ///< So many ms the host's clock is ahead of the own one, as that message has shown. May wrap around.
+std::deque<TalkLine> lines;        ///< See talk().
+unsigned changes=0;                ///< See talkCount().
+std::vector<Queued> queue;         ///< See roomQueue().
+bool locked=false,                 ///< See queueLocked().
+    draws=false,                   ///< See queueDraws().
+    played=false,                  ///< The room's song was played.
+    linkAsked=false,               ///< See askLink().
+    told_=false;                   ///< The result of this match was sent.
+Whereabouts looks=WHERE_ELSE;      ///< See lookingAt().
+ULONGLONG lookedAt=0;              ///< When that was said last.
+double breath=8;                   ///< How many texts and stickers the player may still send now.
+ULONGLONG breathed=0;              ///< When #breath was filled last.
 size_t sent=0;                     ///< Bytes of the own play that the others have.
 int sentPlay=0;                    ///< Which of the recorder's plays that is.
 RoomResult myResult;               ///< The own result.
@@ -125,10 +145,16 @@ void sayCard(int to=-1){
 }
 /** How far he is. */
 void sayState(int to=-1){
-    say(words(SAY_STATE,{unsigned(mine.ready)|unsigned(mine.playable)<<1,unsigned(mine.phase),unsigned(mine.round),unsigned(mine.difficulty),mine.files}),to);
+    say(words(SAY_STATE,{unsigned(mine.ready)|unsigned(mine.playable)<<1,unsigned(mine.phase),unsigned(mine.round),unsigned(mine.difficulty),mine.files,unsigned(mine.where)}),to);
 }
 /** The song. */
 void saySong(int to=-1){say(words(SAY_SONG,{unsigned(song+1),unsigned(lastRound)}),to);}
+/** The queue. */
+void sayQueue(int to=-1){
+    auto m=words(SAY_QUEUE,{unsigned(locked)|unsigned(draws)<<1,unsigned(queue.size())});
+    for(auto& q:queue){putNumber(m,unsigned(q.song));putNumber(m,unsigned(q.seat));}
+    say(m,to);
+}
 /** The match. */
 void sayBegin(int to=-1){say(words(SAY_BEGIN,{unsigned(round_),unsigned(matchSong),unsigned(mask)}),to);}
 /** His result. */
@@ -150,7 +176,7 @@ void sayPlay(const Bytes& all,size_t from,int to=-1){
 void sayAll(int to=-1){
     sayCard(to);sayState(to);
     if(isHost()){
-        saySong(to);
+        saySong(to);sayQueue(to);
         if(match!=MATCH_NONE&&match!=MATCH_OVER&&(to<0||mask>>to&1)){
             sayBegin(to);
             if(goAt)say(words(SAY_GO,{unsigned(round_),unsigned(goAt)}),to);
@@ -164,6 +190,52 @@ void sayAll(int to=-1){
         sayPlay(Bytes(play->stream().begin(),play->stream().begin()+ptrdiff_t(known)),0,to);
     }
     if(myResult.there)sayResult(to);
+}
+/** A player's name. */
+std::wstring nameOf(int seat){
+    const auto& p=players[size_t(seat)];
+    wchar_t out[40]{};
+    MultiByteToWideChar(932,0,p.name.data(),int(p.name.size()),out,39);
+    return *out?out:L"Guest";
+}
+/** Title of a song. */
+std::wstring titleOf(int id){const auto* s=id>=0&&id<=Avatars()->lastSong?Avatars()->Song(id):nullptr;return s?gameText(s->title):L"A song you do not have";}
+/** Whether something may be heard now: not in a song, and not while it is about to begin. */
+bool mayBeep(){return talkMode()==TALK_ALL&&!flow::hasTask("CGameMainTask");}
+/** Adds a line to the talk. */
+void note(TalkLine line){
+    // In the song list a message at the top says what was missed.
+    if(line.seat!=me&&!panelOpen()&&flow::hasTask("CSelectMusicTask"))
+        tellPlayer(line.seat<0?L"Link Play":line.name,line.sticker?line.sticker==kVoice?L"♪":stickerText(line.sticker):line.text);
+    lines.push_back(std::move(line));
+    if(lines.size()>60)lines.pop_front();
+    ++changes;
+}
+/** The room itself says something. */
+void announce(const std::wstring& text){note({-1,0,1,{},text});}
+/** Somebody, also the player himself, has sent a sticker. */
+void stick(int seat,int id,int voice){
+    auto& p=players[size_t(seat)];
+    const auto now=clock_();
+    p.stickers=p.sticker==id&&now-p.stuck<3000?p.stickers+1:1;
+    p.sticker=id;p.stuck=now;
+    if(!lines.empty()&&lines.back().seat==seat&&lines.back().sticker==id&&p.stickers>1){++lines.back().times;++changes;}
+    else note({seat,id,1,nameOf(seat),{}});
+    if(!mayBeep())return;
+    if(id==kVoice)VoiceTask()->Say(VOICE_NAVIGATOR,p.navigator,18,voice,0,true,-1,nullptr); // 18 is "matching", the arcade's own lines for this
+    else beep(seat==me?"SE_MES_SEND":"SE_MES_SEL");
+}
+/** The host has changed the queue. */
+void queueChanged(){++changes;sayQueue();}
+/** Whether everybody is back from the last match, so that the host can go on. */
+void nextSong();
+/** The host adds a song for somebody. */
+void enqueue(int id,int seat){
+    if(id<0||id>Avatars()->lastSong||!chartThere(id,0)||int(queue.size())>=kQueueMost)return;
+    queue.push_back({id,seat});
+    announce(nameOf(seat)+L" adds "+titleOf(id));
+    queueChanged();
+    nextSong();
 }
 /** A sum of the chart files of a song, 0 when they are not there. The same files give the same play. */
 unsigned chartFiles(int id){
@@ -199,6 +271,7 @@ void beginMatch(int number,int id,int who){
     myResult={};
     sent=0;sentPlay=0;trip=0;pinged=0;
     mine.ready=false;mine.round=number;
+    played=true;told_=false;
     if(!canBegin()||!(who>>me&1)){
         mine.phase=PHASE_LEFT;
         flow::note("Link: match %d begins without this player",number);
@@ -221,8 +294,10 @@ void hear(int seat,const Bytes& m){
         const int avatar=t.either(),title=t.either(),navigator=t.either();
         p.other=version!=unsigned(kRoomVersion)||plays!=unsigned(kPlayVersion);
         if(!p.other&&!t.fine())return;
-        if(!p.known)flow::note("Link: seat %d is a player%s",seat,p.other?" with another version":"");
+        const bool first=!p.known;
+        if(first)flow::note("Link: seat %d is a player%s",seat,p.other?" with another version":"");
         p.known=true;p.name=name;p.avatar=avatar;p.title=title;p.navigator=navigator;
+        if(first){announce(nameOf(seat)+(p.other?L" has another version of the game":L" is here"));if(mayBeep())beep("SE_WIN_OPEN");}
         return;
     }
     if(p.other)return;             // his messages may mean something else
@@ -232,8 +307,9 @@ void hear(int seat,const Bytes& m){
         RoomState s;
         const unsigned flags=t.number(),phase=t.number(),number=t.number(),difficulty=t.number();
         s.files=t.number();
-        if(!t.fine()||phase>=PHASE_COUNT||difficulty>3||number>0xffffff)return;
-        s.ready=flags&1;s.playable=flags&2;s.phase=int(phase);s.round=int(number);s.difficulty=int(difficulty);
+        const unsigned where=t.number();
+        if(where>=WHERE_COUNT||!t.fine()||phase>=PHASE_COUNT||difficulty>3||number>0xffffff)return;
+        s.ready=flags&1;s.playable=flags&2;s.phase=int(phase);s.round=int(number);s.difficulty=int(difficulty);s.where=int(where);
         p.state=s;
         lastRound=std::max(lastRound,s.round);
         break;
@@ -243,7 +319,49 @@ void hear(int seat,const Bytes& m){
         if(!host||!t.fine()||id>unsigned(Avatars()->lastSong)+1||number>0xffffff)return;
         lastRound=std::max(lastRound,int(number));
         // An id that this game does not know stays chosen, so that the page can say what is wrong.
+        if(int(id)-1!=song&&id){announce(L"Next song: "+titleOf(int(id)-1));if(mayBeep())beep("SE_VS_INFO");}
         takeSong(int(id)-1);
+        break;
+    }
+    case SAY_TEXT:{
+        if(talkMode()==TALK_OFF)return;
+        const auto text=t.text(kSayMost*4);
+        if(!t.fine()||text.empty())return;
+        std::wstring wide(text.size()+1,0);
+        wide.resize(size_t(std::max(0,MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,text.data(),int(text.size()),wide.data(),int(wide.size())))));
+        // Nothing that could mix up the lines of the page.
+        std::erase_if(wide,[](wchar_t c){return c<32||(c>=0x7f&&c<0xa0)||(c>=0x200b&&c<=0x200f)||(c>=0x2028&&c<=0x202e)||(c>=0x2066&&c<=0x2069)||c==0xfeff;});
+        if(wide.size()>kSayMost)wide.resize(kSayMost);
+        if(wide.empty())return;
+        note({seat,0,1,nameOf(seat),wide});
+        if(mayBeep())beep("SE_MES_SEL");
+        break;
+    }
+    case SAY_STICKER:{
+        const unsigned id=t.number(),voice=t.number();
+        if(talkMode()==TALK_OFF||!t.fine()||(id?!stickerThere(int(id)):voice<1||voice>2))return;
+        stick(seat,id?int(id):kVoice,int(voice)-1);
+        break;
+    }
+    case SAY_QUEUE:{
+        const unsigned flags=t.number(),many=t.number();
+        if(!host||!t.fine()||many>unsigned(kQueueMost))return;
+        std::vector<Queued> all;
+        for(unsigned n=0;n<many;++n){
+            const unsigned id=t.number(),who=t.number();
+            if(!t.fine()||id>0xffff||who>=unsigned(kSeats))return;
+            all.push_back({int(id),int(who)});
+        }
+        if(all.size()>queue.size()&&!all.empty())announce(nameOf(all.back().seat)+L" adds "+titleOf(all.back().song));
+        locked=flags&1;draws=flags&2;queue=std::move(all);
+        ++changes;
+        break;
+    }
+    case SAY_WISH:{
+        const unsigned what=t.number(),id=t.number(),at=t.number();
+        if(!isHost()||!t.fine()||id>unsigned(Avatars()->lastSong))return;
+        if(!what){if(!locked)enqueue(int(id),seat);}
+        else if(what==1&&at<queue.size()&&queue[at]==Queued{int(id),seat}){queue.erase(queue.begin()+ptrdiff_t(at));queueChanged();}
         break;
     }
     case SAY_BEGIN:{
@@ -323,8 +441,9 @@ void read(const Bytes& m){
         flow::note("Link: seat %d is connected",seat);
         sayAll(seat);
         break;
-    case 'L':lose(p);flow::note("Link: seat %d has lost its connection",seat);break;
+    case 'L':if(p.known&&p.linked)announce(nameOf(seat)+L" has lost the connection");lose(p);flow::note("Link: seat %d has lost its connection",seat);break;
     case 'G':
+        if(p.known&&seat!=me)announce(nameOf(seat)+L" has left");
         lose(p);p.here=p.known=p.other=false;p.state=RoomState();
         flow::note("Link: seat %d has left",seat);
         break;
@@ -351,6 +470,39 @@ void sendPlay(){
     sayPlay(Bytes(play->stream().begin(),play->stream().begin()+ptrdiff_t(ready)),sent);
     sent=ready;
 }
+void nextSong(){
+    if(!isHost()||match!=MATCH_NONE||queue.empty()||(song>=0&&!played))return;
+    // Nobody may miss his own result, or be asked about the next song before he is back.
+    for(int n=0;n<kSeats;++n)if(const auto& p=players[size_t(n)];n!=me&&p.here&&p.linked&&p.known&&!p.other&&p.state.phase>PHASE_ROOM&&p.state.phase<PHASE_DONE)return;
+    const size_t at=draws?size_t(clock_()/7%queue.size()):0;
+    const auto next=queue[at];
+    queue.erase(queue.begin()+ptrdiff_t(at));
+    announce((draws?L"Drawn by lot: ":L"Next song: ")+titleOf(next.song));
+    if(mayBeep())beep(draws?"SE_VS_STAR":"SE_VS_INFO");
+    if(next.song==song)song=-1;    // once more the same one
+    played=false;
+    takeSong(next.song);
+    saySong();
+    queueChanged();
+}
+/** What the player does while no match runs. */
+Whereabouts whereNow(){
+    if(!flow::noPicture&&GetForegroundWindow()!=flow::window&&!setting("link.auto",0))return WHERE_AWAY;
+    if(clock_()-lookedAt<500||(looks==WHERE_PICKING&&panelOpen()))return looks;
+    if(flow::hasTask("CSelectMusicTask"))return WHERE_SONGS;
+    return flow::hasTask("CResultTask")?WHERE_RESULT:WHERE_ELSE;
+}
+/** The own result, as soon as the game knows it. */
+void ownResult(const PlayResult& r){
+    if(std::exchange(told_,true))return;
+    myResult={true,r.clear,r.fullChain,r.perfect,r.base+r.chainBonus+r.clearBonus,r.maxChain,{}};
+    for(int i=0;i<4;++i)myResult.hits[i]=unsigned(r.counts[i]);
+    mine.phase=PHASE_DONE;
+    auto& own=players[size_t(matchSeat)];
+    own.result=myResult;own.resultRound=round_;own.state=mine;
+    sayResult();
+    flow::note("Link: match %d, own result %u points",round_,myResult.score);
+}
 /** What the host's game does for all, and what the others ask him. */
 void hostDuties(){
     if(!roomOpen())return;
@@ -367,7 +519,7 @@ void hostDuties(){
             if(!p.linked||!p.known||p.other||!s.ready||!s.playable||s.files!=mine.files||(n!=me&&s.phase>PHASE_ROOM&&s.phase<PHASE_DONE))return;
             ++many;who|=1<<n;
         }
-        if(many<2||song<0||!canBegin())return;
+        if(many<2||song<0||played||!canBegin())return;
         ++lastRound;
         beginMatch(lastRound,song,who);
         sayBegin();
@@ -421,6 +573,7 @@ void playAlone(){
 void enter(const std::vector<WirePlace>& places,const std::string& name,bool host,const std::string& key=newKey(),const std::string& secret={}){
     code=name;in=true;trouble.clear();
     secretOf=secret;strange=0;
+    lines.clear();queue.clear();locked=draws=played=false;++changes;
     seal.begin(secret);
     me=-1;song=-1;lastRound=round_;
     players={};mine={};mine.round=round_;
@@ -553,20 +706,92 @@ const RoomPlayer& roomPlayer(int seat){
 int roomPlayers(){int n=0;for(auto& p:players)n+=p.here&&p.known;return n;}
 int roomSong(){return song;}
 void setRoomSong(int id){
-    if(!isHost()||id==song||id<0||id>Avatars()->lastSong)return;
+    if(!isHost()||(id==song&&!played)||id<0||id>Avatars()->lastSong)return;
+    if(id==song)song=-1;           // the same one once more
+    played=false;
     takeSong(id);
     saySong();
+    announce(L"Next song: "+titleOf(id));
 }
 std::wstring whyNotReady(){
     if(!roomOpen())return roomTrouble();
     if(roomPlayers()<2)return L"Waiting for a friend to join.";
     for(auto& p:players)if(p.here&&p.other)return L"Somebody here has another version of the game.";
-    if(song<0)return isHost()?L"Choose a song first.":L"The host chooses a song.";
+    if(song<0||(played&&isHost()))return isHost()?L"Choose the next song, or add one to the queue.":L"The host chooses a song.";
     if(!mine.playable)return L"Your game data does not have this song.";
     const auto& host=players[size_t(hostSeat())];
     if(!isHost()&&host.state.files&&host.state.files!=mine.files)return L"Your files of this song are not the same as the host's.";
     if(!canBegin())return L"Open the song list of Free Play first.";
     return {};
+}
+const std::deque<TalkLine>& talk(){return lines;}
+unsigned talkCount(){return changes;}
+TalkMode talkMode(){return TalkMode(std::clamp(setting("link.talk",TALK_ALL),0,2));}
+/** Whether the player may say something more now. Four in a second, a few more at once. */
+static bool mayTalk(){
+    const auto now=clock_();
+    breath=std::min(8.,breath+double(now-breathed)*.004);breathed=now;
+    if(!roomOpen()||breath<1)return false;
+    breath-=1;
+    return true;
+}
+void sayText(const std::wstring& what){
+    auto text=what.substr(0,kSayMost);
+    while(!text.empty()&&text.back()==L' ')text.pop_back();
+    if(!text.empty()&&text.back()>=0xd800&&text.back()<0xdc00)text.pop_back(); // half a letter
+    if(text.find_first_not_of(L' ')==text.npos||!mayTalk())return;
+    std::string plain(text.size()*3+1,0);
+    plain.resize(size_t(std::max(0,WideCharToMultiByte(CP_UTF8,0,text.data(),int(text.size()),plain.data(),int(plain.size()),nullptr,nullptr))));
+    auto m=words(SAY_TEXT);
+    putText(m,plain);
+    say(m);
+    note({me,0,1,nameOf(me),text});
+    if(mayBeep())beep("SE_MES_SEND");
+}
+bool sendSticker(int id){
+    if((id!=kVoice&&!stickerThere(id))||!mayTalk())return false;
+    static int line=0;
+    line=!line;                    // a navigator has two of them
+    say(words(SAY_STICKER,{unsigned(id==kVoice?0:id),unsigned(id==kVoice?line+1:0)}));
+    stick(me,id,line);
+    return true;
+}
+const std::vector<Queued>& roomQueue(){return queue;}
+bool queueLocked(){return locked;}
+bool queueDraws(){return draws;}
+bool canQueue(){return roomOpen()&&(isHost()||!locked)&&int(queue.size())<kQueueMost;}
+void queueSong(int id){
+    if(!canQueue())return;
+    if(isHost())enqueue(id,me);
+    else say(words(SAY_WISH,{0,unsigned(id),0}),hostSeat());
+}
+void unqueue(int at){
+    if(at<0||at>=int(queue.size()))return;
+    if(isHost()){queue.erase(queue.begin()+at);queueChanged();}
+    else if(queue[size_t(at)].seat==me)say(words(SAY_WISH,{1,unsigned(queue[size_t(at)].song),unsigned(at)}),hostSeat());
+}
+void moveQueued(int from,int to){
+    const int many=int(queue.size());
+    if(!isHost()||from<0||to<0||from>=many||to>=many||from==to)return;
+    const auto q=queue[size_t(from)];
+    queue.erase(queue.begin()+from);
+    queue.insert(queue.begin()+to,q);
+    queueChanged();
+}
+void playQueued(int at){
+    if(!isHost()||at<0||at>=int(queue.size())||match!=MATCH_NONE)return;
+    const int id=queue[size_t(at)].song;
+    queue.erase(queue.begin()+at);
+    setRoomSong(id);
+    queueChanged();
+}
+void lockQueue(bool to){if(isHost()&&locked!=to){locked=to;queueChanged();}}
+void drawQueue(bool to){if(isHost()&&draws!=to){draws=to;queueChanged();}}
+void lookingAt(Whereabouts where){looks=where;lookedAt=clock_();}
+void askLink(){linkAsked=true;}
+bool allResults(){
+    for(const int n:lastMatch())if(const auto& p=players[size_t(n)];n!=matchSeat&&stillThere(n)&&p.state.phase!=PHASE_LEFT&&!(p.result.there&&p.resultRound==round_))return false;
+    return true;
 }
 bool amReady(){return mine.ready;}
 void setReady(bool ready){mine.ready=ready&&whyNotReady().empty();}
@@ -622,13 +847,7 @@ bool matchStopped(){return match==MATCH_STOPPED;}
 void matchResult(const PlayResult& r){
     if(match!=MATCH_RUNNING)return;
     match=MATCH_OVER;
-    myResult={true,r.clear,r.fullChain,r.perfect,r.base+r.chainBonus+r.clearBonus,r.maxChain,{}};
-    for(int i=0;i<4;++i)myResult.hits[i]=unsigned(r.counts[i]);
-    mine.phase=PHASE_DONE;
-    auto& own=players[size_t(matchSeat)];
-    own.result=myResult;own.resultRound=round_;own.state=mine;
-    sayResult();
-    flow::note("Link: match %d, own result %u points",round_,myResult.score);
+    ownResult(r);
 }
 void roomFrame(){
     if(setting("link.auto",0))playAlone();
@@ -653,6 +872,8 @@ void roomFrame(){
     else if(!apart)apart=clock_();
     if(wire.state()==WIRE_LOST)for(int n=0;n<kSeats;++n)if(auto& p=players[size_t(n)];n!=me&&p.linked){p.linked=false;p.lost=clock_();}
     if(mine.ready&&!whyNotReady().empty())mine.ready=false;
+    mine.where=whereNow();
+    nextSong();
     sendPlay();
     hostDuties();
     if(!(mine==told)){told=mine;sayState();}
@@ -678,15 +899,29 @@ void watchMatch(){
         pages=true;
         if(const int at=setting("link.leave",0);at&&!leaves&&songRuns()&&Tune()->frame>=at){matchEscape();matchEscape();} // for tests
         if(leaves&&songRuns()){match=MATCH_OVER;leaveSong();}
+        // The score is final when the game's result screen begins. The others get it now, and the comparison comes first.
+        if(!leaves&&!there&&gone&&!told_&&flow::hasTask("CResultTask")){
+            PlayResult r;
+            if(PlayerOf(Options()->localPlayer)->GetLast(&r)){
+                ownResult(r);
+                openMatchResult();
+                pages=false;
+            }
+        }
     }
     if(waiting&&!panelOpen())waiting=false;
     if(match==MATCH_OVER&&listThere&&canFind()&&!panelOpen()){
         match=MATCH_NONE;
         mine.phase=PHASE_ROOM;
-        if(std::exchange(pages,false)&&!leaves)openMatchResult();
-        else if(in&&!setting("link.auto",0))openRoom();
+        pages=false;
+        if(in&&!setting("link.auto",0))openRoom();
+    }
+    if(linkAsked&&listThere&&canFind()&&!panelOpen()){
+        linkAsked=false;
+        if(in)openRoom();else openLink();
     }
     if(match==MATCH_NONE&&mine.phase!=PHASE_ROOM&&canFind())mine.phase=PHASE_ROOM;
 }
+bool testerWaits(){return in&&match==MATCH_NONE&&setting("link.auto",0)&&flow::hasTask("CSelectMusicTask");}
 void closeRoom(){leaveRoom();}
 }

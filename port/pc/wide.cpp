@@ -28,7 +28,9 @@ constexpr int kLeast=24;           ///< Pixels that there have to be beside the 
 ComPtr<IDirect3DSurface9> beside,  ///< What is around the game's picture. Smooth edges, if the graphics card can do that.
     depth,                         ///< Its depth buffer.
     whole;                         ///< The picture for the window.
-ComPtr<IDirect3DTexture9> navigator; ///< Seine, for drawPage(). Empty until she is needed.
+ComPtr<IDirect3DTexture9> navigator, ///< Seine, for drawPage(). Empty until she is needed.
+    besidePage[2];                 ///< What a page has at its left and right, see pageSide().
+unsigned besideVersion[2]{};       ///< Which version of that they have.
 SIZE made{};                       ///< Size of all three.
 bool composed=false;               ///< See wideShown().
 bool broken=false,                 ///< Something has failed. The game's picture alone is shown from now on.
@@ -86,6 +88,44 @@ Lens lensFor(const RECT& place,const RECT& from,SIZE size){
     l.moveY=1-2*(place.top+(640*scale+.5)/y-.5)/size.cy;
     return l;
 }
+/** Draws what the page itself has for one side of the window, see Page::drawSide(). */
+void drawBesidePage(const SceneRoom& room,bool right){
+    unsigned version=0;
+    const auto* sheet=pageSide(right,version);
+    if(!sheet)return;
+    auto* d=realDevice();
+    auto& t=besidePage[right];
+    if(!t){
+        D3DPOOL pool=D3DPOOL_MANAGED;
+        DWORD usage=0;
+        flipMemory(pool,usage,true);
+        if(FAILED(d->CreateTexture(720,1280,1,usage,D3DFMT_A8R8G8B8,pool,&t,nullptr)))return;
+        besideVersion[right]=version-1;
+    }
+    if(besideVersion[right]!=version){
+        D3DLOCKED_RECT r{};
+        if(FAILED(t->LockRect(0,&r,nullptr,D3DLOCK_DISCARD))&&FAILED(t->LockRect(0,&r,nullptr,0)))return;
+        for(int y=0;y<1280;++y)memcpy(static_cast<char*>(r.pBits)+y*r.Pitch,sheet->pixels()+ptrdiff_t(y)*720,720*4);
+        t->UnlockRect(0);
+        besideVersion[right]=version;
+    }
+    // As large as the page, or as there is room for, in the middle of its side.
+    const float side=float(right?room.size.cx-room.place.right:room.place.left),by=std::min(float(room.place.bottom-room.place.top)/1280,side/720),
+        w=720*by,h=1280*by,x=(right?float(room.place.right):0.f)+(side-w)/2-.5f,y=float(room.place.top)-.5f;
+    struct Corner {float x,y,z,w,u,v;};
+    const Corner corners[4]={{x,y,0,1,0,0},{x+w,y,0,1,1,0},{x,y+h,0,1,0,1},{x+w,y+h,0,1,1,1}};
+    d->SetTexture(0,t.Get());
+    d->SetRenderState(D3DRS_ALPHABLENDENABLE,TRUE);
+    d->SetRenderState(D3DRS_SRCBLEND,D3DBLEND_SRCALPHA);
+    d->SetRenderState(D3DRS_DESTBLEND,D3DBLEND_INVSRCALPHA);
+    for(const auto s:{D3DTSS_COLOROP,D3DTSS_ALPHAOP})d->SetTextureStageState(0,s,D3DTOP_SELECTARG1);
+    for(const auto s:{D3DTSS_COLORARG1,D3DTSS_ALPHAARG1})d->SetTextureStageState(0,s,D3DTA_TEXTURE);
+    for(const auto s:{D3DSAMP_MINFILTER,D3DSAMP_MAGFILTER})d->SetSamplerState(0,s,D3DTEXF_LINEAR);
+    for(const auto s:{D3DSAMP_ADDRESSU,D3DSAMP_ADDRESSV})d->SetSamplerState(0,s,D3DTADDRESS_CLAMP);
+    d->SetFVF(D3DFVF_XYZRHW|D3DFVF_TEX1);
+    d->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP,2,corners,sizeof(Corner));
+    d->SetTexture(0,nullptr);
+}
 /** Draws what is beside a page of the PC edition: its background goes on, and the navigator stands at the edge of the window. */
 void drawPage(const SceneRoom& room){
     auto* d=realDevice();
@@ -126,6 +166,7 @@ void drawPage(const SceneRoom& room){
         d->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP,2,corners,sizeof(Corner));
         d->SetTexture(0,nullptr);
     }
+    for(const bool right:{false,true})drawBesidePage(room,right);
     d->EndScene();
 }
 /**
@@ -284,7 +325,7 @@ IDirect3DSurface9* composeWide(IDirect3DSurface9* game,const RECT& from,float pa
     composed=true;
     return whole.Get();
 }
-void dropWide(){dropMenus();composed=false;beside.Reset();depth.Reset();whole.Reset();navigator.Reset();made={};painted=false;menuShown=-1;}
+void dropWide(){dropMenus();composed=false;beside.Reset();depth.Reset();whole.Reset();navigator.Reset();for(auto& t:besidePage)t.Reset();made={};painted=false;menuShown=-1;}
 bool captureWide(const char* file){return save(whole.Get(),file);}
 bool captureUsual(IDirect3DSurface9* game,const RECT& from,const char* file){
     const RECT place=widePlace(wideWindow());

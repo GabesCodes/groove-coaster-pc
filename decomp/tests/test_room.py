@@ -21,7 +21,9 @@ does what a bad network does.
 10. strangers: a wrong code, a fifth player, another version, noise and lies from a player who does not follow the rules.
 11. internet: three players in a room for the internet. One comes over a slow line on which somebody listens, one finds the host among several
     addresses. The router is `fake_router.py`.
-12. doors: strangers at the open port of such a room: silent ones, wrong rooms, noise, floods, and one who knows the room but not its secret.
+12. talk: two players who are only this test use the talk and the queue of a real host: texts, stickers, songs that are added, taken out,
+    too many, not theirs, and everything in a form that is wrong.
+13. doors: strangers at the open port of such a room: silent ones, wrong rooms, noise, floods, and one who knows the room but not its secret.
 
 In every match the friend's play, as his hidden copy shows it, has to be his own: a sum over all that judge and score know is compared every
 half a second. What a player pressed himself is recorded as always, and gives the same song in every frame again.
@@ -49,6 +51,7 @@ from test_link import OUT, ROOT, compare, game_data, presses, songs, watch  # no
 
 HERE = OUT / f"room-{os.getpid()}"
 EXE = ROOT / "build/Win32/Release/gc471_pc.exe"
+VERSION = 2                                                            # kRoomVersion
 SONGS = "411"                                                          # a short one
 ports = iter(range(47200 + os.getpid() % 90 * 20, 49150))               # below those that Windows gives away by itself
 
@@ -477,7 +480,7 @@ def menus(expect):
         folder.mkdir()
         return Player(name, look, 61 + host, "link.auto=0", "link.menu=1", "picture.wide=0", "wide.width=0", "wide.always=0", "test.from=3900", *sets, host=host, blind=False,
                       options=(*opens, folder, "--panel", "DDDDDB" + letters))
-    host = one("menus-host", "DB" + "." * 90 + "DBBBB" + "." * 12 + "UB", "link.name=HOST", host=True)
+    host = one("menus-host", "DB" + "." * 90 + "BBB" + "." * 12 + "UB", "link.name=HOST", host=True)
     guest = one("menus-guest", "DDB" + "testaa" + "." * 40 + "B" + "." * 75 + "B", "link.name=GUEST", "link.avatar=3")
     ran = [p.reach("the song of match 1 runs") for p in (host, guest)]
     for p in (host, guest):
@@ -533,6 +536,126 @@ def number(value):
     return bytes(out + bytes([value]))
 
 
+class Friend(Stranger):
+    """A player who follows the rules of the messages, without a game."""
+
+    def __init__(self, port, code, name):
+        """Comes in and says who he is."""
+        super().__init__(port, code)
+        self.heard, self.pinged, self.name = [], 0, name
+        self.introduce()
+
+    def introduce(self):
+        """Says who he is, and that he is not ready. Also whenever somebody else comes, as the game does."""
+        self.send(b"Ac" + number(VERSION) + number(1) + number(len(self.name)) + self.name + number(6) + number(2) + number(2))
+        self.send(b"As" + b"".join(map(number, (0, 0, 0, 0, 0, 0))))
+
+    def listen(self, seconds):
+        """Collects messages: seat of the sender, letter, and the numbers behind it."""
+        end, new = time.time() + seconds, []
+        self.s.settimeout(.1)
+        while time.time() < end:
+            try:
+                more = self.s.recv(65536)
+                if not more:
+                    break
+                self.got += more
+            except OSError:
+                pass
+            if time.time() - self.pinged > 2:
+                self.pinged = time.time()
+                self.send(b"ping", 1)
+            while len(self.got) >= 2:
+                size, head = self.got[1] & 127, 2
+                if size == 126:
+                    size, head = int.from_bytes(self.got[2:4], "big"), 4
+                if len(self.got) < head + size:
+                    break
+                data, self.got = self.got[head:head + size], self.got[head + size:]
+                if data[:1] == b"J":
+                    self.introduce()
+                if data[:1] == b"M" and len(data) > 2:
+                    new.append((data[1], chr(data[2]), data[3:]))
+        self.heard += new
+        return new
+
+
+def numbers(data):
+    """All numbers in a message."""
+    out, value, shift = [], 0, 0
+    for b in data:
+        value |= (b & 127) << shift
+        shift += 7
+        if b < 128:
+            out.append(value)
+            value = shift = 0
+    return out
+
+
+def talk(expect):
+    """Part 12."""
+    look = next(ports)
+    host = Player("talk-host", look, 91, "link.players=4", "link.songs=", host=True)
+    port = look_up(look, "TESTAA")
+    one, two = Friend(port, "TESTAA", b"ONE"), Friend(port, "TESTAA", b"TWO")
+    end = time.time() + 60
+    while "seat 2 is a player" not in host.log() and time.time() < end:
+        one.listen(.1), two.listen(.1)
+
+    def told(who, wanted, wait=20.0):
+        """What the host has told about the queue, as soon as `wanted` is true for it: songs and seats, and the song of the room."""
+        end = time.time() + wait
+        while True:
+            for other in (one, two):
+                other.listen(.15)
+            queues, picked = ([numbers(d) for s, c, d in who.heard if c == letter and s == 0] for letter in "qg")
+            now = ([tuple(queues[-1][i:i + 2]) for i in range(2, len(queues[-1]), 2)] if queues else [], picked[-1][0] - 1 if picked else None)
+            if wanted(*now) or time.time() > end:
+                return now
+
+    def wish(who, what, song, at=0):
+        """Asks the host to add a song (0) or to take one out (1)."""
+        who.send(b"T\0w" + number(what) + number(song) + number(at))
+    told(one, lambda q, s: s == -1)
+    wish(one, 0, 411)
+    first = told(two, lambda q, s: s == 411 and not q)
+    for n, (who, song) in enumerate(((one, 889), (two, 501), (one, 761))):
+        wish(who, 0, song)
+        more = told(two, lambda q, s: len(q) == n + 1)  # noqa: B023
+    wish(two, 1, 889, 0), wish(two, 1, 501, 0), wish(two, 1, 761, 2), wish(one, 1, 60000, 0)
+    time.sleep(1)
+    wish(two, 1, 501, 1)
+    less = told(one, lambda q, s: len(q) == 2)
+    for _ in range(30):
+        wish(two, 0, 411)
+    full = told(one, lambda q, s: len(q) == 20)
+    more_than = told(one, lambda q, s: len(q) > 20, 2)
+    expect(first == ([], 411) and more == ([(889, 1), (501, 2), (761, 1)], 411) and less[0] == [(889, 1), (761, 1)] and len(full[0]) == len(more_than[0]) == 20,
+           f"talk: the first song is chosen at once {first}, others wait {more[0]}, only their own can be taken out {less[0]}, and {len(more_than[0])} fit")
+    # What the players say goes to everybody. The host shows it, and nothing of it can harm him.
+    for text in (b"hello", "\u3053\u3093\u306b\u3061\u306f \U0001f600".encode(), b"x" * 480, b"a\nb\x07\xe2\x80\xae", b"\xff\xff", b""):
+        one.send(b"At" + number(len(text)) + text)
+    for sticker, voice in ((1, 0), (88, 0), (0, 1), (0, 2), (125, 0), (99999, 0), (0, 3)):
+        for _ in range(5):
+            two.send(b"Ae" + number(sticker) + number(voice))
+    end = time.time() + 15
+    while sum(c == "t" and s == 1 for s, c, d in two.heard) < 6 and time.time() < end:
+        two.listen(.2)
+    texts = [d for s, c, d in two.heard if c == "t" and s == 1]
+    dice = random.Random(12)
+    for who in (one, two):
+        for _ in range(120):
+            who.send(b"A" + dice.choice([b"t", b"e", b"q", b"w", b"g", b"c", b"s"]) + bytes(dice.randrange(256) for _ in range(dice.randrange(90))))
+            time.sleep(.01)
+    one.listen(1)
+    log = host.log()
+    expect(len(texts) == 6 and host.process.poll() is None and "Stopped" not in log and "Failed" not in log and "sends too much" not in log,
+           f"talk: {len(texts)} texts and 35 stickers arrive, and with 240 messages in a wrong form the host goes on")
+    host.process.kill()
+    host.process.wait()
+    one.close(), two.close()
+
+
 def strangers(expect):
     """Part 10."""
     look = next(ports)
@@ -549,10 +672,12 @@ def strangers(expect):
     dice = random.Random(9)
     # Lies in the form of messages: strange numbers, places far away, a play that is none.
     huge = 0xffffffff
-    lies = [b"As" + b"".join(map(number, n)) for n in ((3, 99, 1, 1, 1), (3, 1, huge, 1, 1), (3, 1, 1, 77, 1), (1,), (3, 0, 0, 2, 5))]
+    lies = [b"As" + b"".join(map(number, n)) for n in ((3, 99, 1, 1, 1, 0), (3, 1, huge, 1, 1, 0), (3, 1, 1, 77, 1, 0), (1,), (3, 0, 0, 2, 5, 99), (3, 0, 0, 2, 5, 1))]
+    lies += [b"At" + number(huge) + b"x", b"At" + number(4) + b"\xff\xfe\xfd\xfc", b"Ae" + number(huge) + number(0), b"Ae" + number(0) + number(9), b"Aq" + number(3) + number(20), b"Aq" + number(0) + number(huge),
+             b"Aw" + number(0) + number(huge) + number(0), b"Aw" + number(1) + number(411) + number(huge), b"Aw" + number(9)]
     lies += [b"Ap" + number(n) + number(at) + bytes(dice.randrange(256) for _ in range(300)) for n in (0, 1, huge) for at in (0, 5, 300000, huge)]
     lies += [b"Ag" + number(5) + number(1), b"Ab" + number(7) + number(411) + number(15), b"Ao" + number(1) + number(0), b"Ar" + number(1) + number(7) + number(huge) * 6, b"A!" + number(huge), b"A?", b"A", b"T", b"T\x09x"]
-    seats[1].send(b"Ac" + number(1) + number(1) + number(8) + b"\xff\x81ABCDEF" + number(huge) * 3)
+    seats[1].send(b"Ac" + number(VERSION) + number(1) + number(8) + b"\xff\x81ABCDEF" + number(huge) * 3)
     for lie in lies:
         seats[1].send(lie)
     for _ in range(150):
@@ -581,7 +706,7 @@ def strangers(expect):
 
 def main():
     """Runs the test. Exit code 1 with a fault."""
-    parts = {"plain": plain, "four": four, "lag": lag, "loss": loss, "cut": cut, "guest": guest_ends, "host": host_ends, "leave": leave, "menus": menus, "strangers": strangers, "internet": internet, "doors": doors}
+    parts = {"plain": plain, "four": four, "lag": lag, "loss": loss, "cut": cut, "guest": guest_ends, "host": host_ends, "leave": leave, "menus": menus, "strangers": strangers, "internet": internet, "talk": talk, "doors": doors}
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--only", nargs="*", choices=parts, default=list(parts))
     parser.add_argument("--exe", default=str(EXE))

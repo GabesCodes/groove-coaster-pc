@@ -85,13 +85,30 @@ void icon(Sheet& s,const std::wstring& name,float x,float y,float size){
         }
     }else if(name==L"Link Play"||name==L"Recorded friends"||name==L"Your room"){
         for(int a:{-9,9}){round(a,-7,6);path.StartFigure();path.AddArc(a-10,4,20,22,180,180);}
-    }else if(name==L"Host a room"){
+    }else if(name==L"Host a room"||name==L"Host at home"){
         line({{-16,2},{0,-15},{16,2}});line({{-11,-2},{-11,15},{11,15},{11,-2}});line({{0,2},{0,10}});line({{-4,6},{4,6}});
     }else if(name==L"Join a room"){
         line({{-2,-15},{14,-15},{14,15},{-2,15}});line({{-17,0},{5,0}});line({{-2,-7},{5,0},{-2,7}});
+    }else if(name==L"Host over the internet"||name==L"My internet address"){
+        round(0,0,17);path.AddEllipse(-8,-17,16,34);line({{-17,0},{17,0}});
+    }else if(name==L"Copy the invitation"||name==L"Copied. Send it to your friends"||name==L"Paste the invitation"){
+        path.AddRectangle(Rect(-15,-10,20,26));line({{-6,-10},{-6,-17},{14,-17},{14,9},{5,9}});
+    }else if(name==L"Ready"||name==L"Not ready yet"||name==L"Play it now"){
+        round(0,0,17);
+        if(name==L"Not ready yet")line({{-7,0},{7,0}});else line({{-8,0},{-2,7},{9,-6}});
+    }else if(name==L"Add a song"||name==L"Choose the song"){
+        line({{-12,9},{-12,-11},{5,-16},{5,3}});path.AddEllipse(-20,5,8,8);path.AddEllipse(-3,-1,8,8);line({{13,4},{13,18}});line({{6,11},{20,11}});
+    }else if(name==L"Others can add songs"){
+        path.AddRectangle(Rect(-13,-3,26,19));path.StartFigure();path.AddArc(-8,-17,16,22,180,180);
+    }else if(name==L"Next song"){
+        line({{-15,-13},{3,0},{-15,13},{-15,-13}});line({{11,-13},{11,13}});
+    }else if(name==L"Stickers and chat"||name==L"Chat"){
+        line({{-17,-14},{17,-14},{17,9},{1,9},{-9,17},{-9,9},{-17,9},{-17,-14}});for(int a:{-8,0,8})round(a,-2,1);
+    }else if(name==L"Call a test friend"){
+        round(-4,-7,7);path.StartFigure();path.AddArc(-16,4,24,22,180,180);line({{14,-14},{14,0}});line({{7,-7},{21,-7}});
     }else if(name==L"Practice"){
         path.AddArc(-15,-15,30,30,-60,300);line({{0,-9},{0,0},{7,5}});
-    }else if(name==L"Leave the match"){
+    }else if(name==L"Leave the match"||name==L"Leave the room"||name==L"Remove"){
         path.AddArc(-15,-15,30,30,-55,290);line({{0,-18},{0,-2}});
     }else if(name==L"Friends' view"){
         for(int a:{-18,1})path.AddRectangle(Rect(a,-15,17,30));

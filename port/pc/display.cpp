@@ -2,6 +2,7 @@
  * @file
  * The larger and the smoother picture, see `display.hpp`.
  */
+#include "../../decomp/src/tune.h"
 #include "display.hpp"
 #include "copy.hpp"
 #include "flip.hpp"
@@ -10,6 +11,8 @@
 #include "link.hpp"
 #include "menus.hpp"
 #include "pace.hpp"
+#include "room.hpp"
+#include "song.hpp"
 #include "store.hpp"
 #include "tape.hpp"
 #include "wide.hpp"
@@ -76,14 +79,20 @@ void watchSpeed(){
     const double ms=double(now-lastFrame)*1000/double(rate);
     lastFrame=now;
     if(!paced||ms>100)return;
+    // In a match only the running song counts, and not its first ten seconds, in which the copies of the friends' games catch up.
+    // Friends must not lose their picture for that.
+    const bool match=matchOn();
+    if(match&&(!songRuns()||Tune()->frame<600)){watched=slowFrames=0;return;}
     slowFrames+=ms>1000./60*1.35;
-    if(++watched<kWatch)return;
-    const bool slow=slowFrames>kWatch/4;
+    // Beside a friend nobody can wait so long, and less of it can be felt.
+    if(++watched<(match?std::min(kWatch,150):kWatch))return;
+    const bool slow=slowFrames>watched/(match?6:4);
     watched=slowFrames=0;
-    if(!slow)return;
+    static int again=0;            // how many times one after the other
+    if(!slow){again=0;return;}
     if(scaleNow()>1)mostScale=scaleNow()-1;
     else if(smoothMotion()&&!tooSmooth)tooSmooth=true;
-    else return;
+    else{if(++again>2&&simplerFriends())again=0;return;}
     flow::note("The graphics card is too slow for this picture: now %d times the size, %s",scaleNow(),tooSmooth?"60 a second":"smooth if wanted");
     dropDisplay();
 }

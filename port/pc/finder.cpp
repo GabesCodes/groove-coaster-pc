@@ -36,6 +36,7 @@ class Finder:public Page {
         level=0;                   ///< Their level, 0 for any.
     const std::function<void(int,int)> pick; ///< Gets what was chosen. Empty: the song list goes there.
     const int reachedBefore=reached; ///< #reached for the song list, while a chart is picked.
+    const bool withChart;          ///< #pick wants a difficulty too.
     bool picked=false;             ///< A chart was picked, so the page closes.
     std::vector<Entry> all;        ///< All songs of the list, sorted.
     std::vector<const Entry*> shown; ///< Those that fit.
@@ -92,7 +93,7 @@ class Finder:public Page {
     }
 public:
     /** Collects the songs of the list, or every song when `p` wants one. */
-    explicit Finder(std::function<void(int,int)> p={}):pick(std::move(p)){
+    explicit Finder(std::function<void(int,int)> p={},bool wantsChart=true):pick(std::move(p)),withChart(wantsChart){
         for(int id:pick?everySong():songs){
             const auto* s=Avatars()->Song(id);
             if(!s||s->kind==3)continue;
@@ -142,7 +143,8 @@ public:
         const int id=shown[size_t(at-4)]->id;
         beep("SE_KETTEI");
         if(pick){
-            if(difficulty<0||!chartThere(id,difficulty))askDifficulty(id);
+            if(!withChart){pick(id,-1);closePage();}
+            else if(difficulty<0||!chartThere(id,difficulty))askDifficulty(id);
             else{pick(id,difficulty);closePage();}
             return true;
         }
@@ -214,7 +216,7 @@ void listOpened(const std::vector<int>& ids){songs=ids;found=-1;}
 void listClosed(){songs.clear();found=-1;}
 bool canFind(){return !songs.empty()&&flow::hasTask("CSelectMusicTask");}
 void openFinder(){if(canFind())openPage(std::make_unique<Finder>());}
-void openPicker(std::function<void(int,int)> pick){openPage(std::make_unique<Finder>(std::move(pick)));}
+void openPicker(std::function<void(int,int)> pick,bool charts){openPage(std::make_unique<Finder>(std::move(pick),charts));}
 void rememberPlace(int tab,int song,int difficulty){
     if(canMark())set("list.place",std::to_string(tab)+" "+std::to_string(song)+" "+std::to_string(difficulty));
 }

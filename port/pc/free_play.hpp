@@ -7,6 +7,10 @@
  */
 #pragma once
 namespace pc {
+/** Whether the third card is Link Play instead of the options, see `cards.cpp`. */
+bool linkCard();
+/** Link Play was chosen: its page opens as soon as the song list is there, see `room.cpp`. */
+void askLink();
 /** Whether the card for Free Play could be added to the menu, see `cards.cpp`. Without it nobody can choose it. */
 bool freePlayOffered();
 /**

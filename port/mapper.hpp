@@ -256,10 +256,10 @@ inline std::wstring keyNames(const Binding& b){
 /**
  * Whether a key can belong to a booster.
  * @param code  Its code.
- * @return False for those that the game or Windows need: Escape, F1 to F6, F11, Alt, the Windows keys and the like.
+ * @return False for those that the game or Windows need: Escape, F1 to F7, F11, Alt, the Windows keys and the like.
  */
 inline bool freeKey(unsigned code){
-    if(!code||code>255||code==1||(code>=59&&code<=64)||code==87)return false;
+    if(!code||code>255||code==1||(code>=59&&code<=65)||code==87)return false;
     for(unsigned n:{56,69,183,184,197,219,220,221})if(n==code)return false; // Alt, Num Lock, Print, Pause, Windows, menu
     return true;
 }

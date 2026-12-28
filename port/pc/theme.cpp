@@ -258,6 +258,22 @@ void tag(Sheet& s,float x,float y,float width,const std::wstring& text,unsigned 
     band(s,x,y,width,36,color,color,false,{{x+19,y},{x+width+16,y},{x+width-3,y+36},{x,y+36}});
     label(s,capitals(text),x+width/2+8,y+18,18,width-23,ink,SIDE_MIDDLE);
 }
+void button(Sheet& s,float x,float y,float width,const std::wstring& text,const std::wstring& value,bool focus,bool possible,const std::wstring& symbol){
+    const float grow=focus?10.f:0.f,h=buttonHeight+(focus?6.f:0.f),left=x-grow,w=width+2*grow,top=y-(focus?3.f:0.f);
+    ribbon(s,left,top,w,h,focus);
+    auto name=text;
+    if(!name.empty()&&name.back()==L'…')name.pop_back();
+    icon(s,symbol.empty()?name:symbol,left+46,top+h/2,focus?40.f:36.f);
+    const unsigned color=possible?ink:0x99241348;
+    label(s,name,left+86,top+h/2,focus?26.f:24.f,w-(value.empty()?125.f:270.f),color);
+    label(s,value,left+w-(focus?36.f:18.f),top+h/2,focus?24.f:22.f,150,possible?pink:0x99ff2199,SIDE_RIGHT,2);
+}
+void lettering(Sheet& s,const std::wstring& text,float x,float middle,float size,float width,unsigned color,Side side,float stroke){label(s,text,x,middle,size,width,color,side,stroke);}
+void score(Sheet& s,const std::wstring& value,float x,float middle,float size,float width,unsigned color,Side side){
+    static Numerals numbers;
+    const bool plain=value.find_first_not_of(L"0123456789,")==std::wstring::npos;
+    label(s,value,x,middle,size,width,color,side,0,false,plain&&numbers.face.IsAvailable()?&numbers.face:nullptr);
+}
 void digits(Sheet& s,const std::wstring& value,float x,float middle){
     static Numerals numbers;
     const bool plain=value.find_first_not_of(L"0123456789,")==std::wstring::npos;

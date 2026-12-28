@@ -43,6 +43,12 @@ struct MissionLine {
 };
 /** The missions of the day. Empty for a guest, and before they were chosen. Chooses none itself. */
 std::vector<MissionLine> missionLines();
+/**
+ * Shows a message of another kind at the same place. Left out when others wait already.
+ * @param heading  What it is about.
+ * @param text     More about it.
+ */
+void tellPlayer(const std::wstring& heading,const std::wstring& text);
 /** Draws the message about a mission that is done, in the menus after a song. After the game's own drawing. */
 void showMissionNotice();
 }

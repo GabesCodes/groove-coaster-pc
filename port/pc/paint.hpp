@@ -6,6 +6,7 @@
 #include "../flow/flow.hpp"
 #include <memory>
 #include <string>
+#include <vector>
 namespace Gdiplus { class Graphics; }
 namespace pc {
 /** Colors of the panels, ARGB. */
@@ -79,6 +80,22 @@ void showPicture(float dim);
  * @param changed  Whether it has changed since the last time.
  */
 void showSheet(const Sheet& sheet,bool changed);
+/** A small picture that moves. */
+struct Sprite {
+    int width=0,                   ///< Width in pixels.
+        height=0;                  ///< Height.
+    std::vector<unsigned> dots;    ///< The pixels, ARGB with straight alpha.
+};
+/**
+ * Draws one, on top of the sheet. Between `flow::beginFrame()` and `flow::endFrame()`.
+ * @param sprite  The picture. It has to stay where it is as long as a panel is open.
+ * @param x       Its middle.
+ * @param y       The same downwards.
+ * @param w       Width.
+ * @param h       Height.
+ * @param alpha   0 invisible to 1 solid.
+ */
+void showSprite(const Sprite* sprite,float x,float y,float w,float h,float alpha=1);
 /** Draws a rectangle of one color. */
 void showBar(float x,float y,float w,float h,unsigned color);
 }

@@ -30,6 +30,35 @@ void tabs(Sheet& s,std::initializer_list<const wchar_t*> names,int current,bool 
  */
 void strip(Sheet& s,float y,float height,bool focus=false,float left=60,float width=600);
 /**
+ * A command in the arcade's menu style, the same ribbon, symbol and lettering as the lines of menu().
+ * @param s  Sheet to draw on.
+ * @param x  Left edge in pixels.
+ * @param y  Vertical position in pixels.
+ * @param width  Width in pixels. A selected one grows a little to both sides.
+ * @param name  The command. Its symbol goes by this name, see icon().
+ * @param value  What stands at the right, or empty.
+ * @param focus  Whether the selection is here.
+ * @param possible  Whether it can be pressed. Else it is paler.
+ * @param symbol  Another name for the symbol, or empty.
+ */
+void button(Sheet& s,float x,float y,float width,const std::wstring& name,const std::wstring& value,bool focus,bool possible=true,const std::wstring& symbol={});
+constexpr float buttonHeight=50;   ///< Height of button().
+/**
+ * Lettering of the menus: heavy, compressed when it is too long, with a white line around it if wanted.
+ * @param s  Sheet to draw on.
+ * @param text  What to write.
+ * @param x  Its left end, middle or right end.
+ * @param middle  Vertical center of the capitals.
+ * @param size  Height of the letters in pixels.
+ * @param width  Available width in pixels.
+ * @param color  ARGB tint.
+ * @param side  What `x` means.
+ * @param stroke  Width of the white line, 0 for none.
+ */
+void lettering(Sheet& s,const std::wstring& text,float x,float middle,float size,float width,unsigned color,Side side=SIDE_LEFT,float stroke=0);
+/** Numbers in the game's own score letters, as in Records, in any size. The parameters are those of lettering(). */
+void score(Sheet& s,const std::wstring& value,float x,float middle,float size,float width,unsigned color,Side side=SIDE_RIGHT);
+/**
  * A slanting tab with centered text.
  * @param s  Sheet to draw on.
  * @param x  Horizontal position in pixels.

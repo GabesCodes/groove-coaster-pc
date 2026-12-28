@@ -34,6 +34,18 @@ public:
     virtual void draw(Sheet& sheet)=0;
     /** Draws what moves in every frame, on top of the sheet. */
     virtual void drawLive(){}
+    /** Whether drawSide() has something for the left and the right of a wide window. */
+    virtual bool sides()const{return false;}
+    /**
+     * Draws what is beside the page in a wide window, into an empty sheet. It is shown in the middle of that side, as large as the page.
+     * @param sheet  The sheet.
+     * @param right  The right side, else the left one.
+     */
+    virtual void drawSide(Sheet&,bool){}
+    /** Everything that a side shows, as a text. It is only drawn again when that has changed: a side takes about 15 ms. */
+    virtual std::wstring sideShows(bool)const{return {};}
+    /** Whether the page stays in sight until the game goes on, because the picture of the game behind it is of no use. */
+    virtual bool lasts()const{return false;}
     /** Whether the keyboard types here. Its keys then move nothing, apart from the arrows and Enter. */
     virtual bool types()const{return false;}
 };
@@ -83,6 +95,13 @@ bool panelOpen();
 void panelFrame(bool key);
 /** Draws the panel over the game's picture. Between `flow::beginFrame()` and `flow::endFrame()`. */
 void showPanel();
+/**
+ * What is beside the uppermost page, see Page::drawSide(). For `wide.cpp`.
+ * @param right         The right side, else the left one.
+ * @param[out] version  Changes whenever the sheet does.
+ * @return NULL when the page has nothing there.
+ */
+const Sheet* pageSide(bool right,unsigned& version);
 /** Frees all pages and pictures at the end of the program, while sound and graphics are still there. */
 void dropPanel();
 /** Plays a sound of the menus. */
@@ -97,7 +116,7 @@ bool toClipboard(const std::string& text);
 void watchWindow();
 /** Whether the key for the menu was pressed since the last question: Escape, or Start or Back of an Xbox controller. */
 bool menuKey();
-/** The window's key for a function, once for each press: `VK_F1` to `VK_F6`. 0 for none. */
+/** The window's key for a function, once for each press: `VK_F1` to `VK_F7`. 0 for none. */
 int shortKey();
 /** For tests: what menuKey() answers next. */
 void pressMenuKey();

@@ -5,6 +5,7 @@
 #include "paint.hpp"
 #include "display.hpp"
 #include <objidl.h>
+#include <map>
 #include <wrl/client.h>
 namespace Gdiplus{using std::max;using std::min;}
 #include <gdiplus.h>
@@ -16,6 +17,7 @@ constexpr int kWidth=720,          ///< Width of the screen.
     kHeight=1280;                  ///< Its height.
 ComPtr<IDirect3DTexture9> game,    ///< The kept picture of the game. Empty without one.
     panel;                         ///< The sheet that is shown.
+std::map<const Sprite*,ComPtr<IDirect3DTexture9>> moving; ///< Textures of the sprites.
 float gameRight=1,                 ///< Where the kept picture ends in its texture, 0 to 1.
     gameBottom=1;                  ///< The same downwards.
 /** A corner of a rectangle, already in pixels of the screen. */
@@ -35,13 +37,14 @@ struct Corner {
  * @param solid    The picture's own alpha means nothing.
  * @param right    Where it ends in the texture, 0 to 1.
  * @param bottom   The same downwards.
+ * @param smooth   Mix the pixels, for a picture in another size.
  */
-void draw(IDirect3DTexture9* texture,float x,float y,float w,float h,D3DCOLOR color,bool solid=false,float right=1,float bottom=1){
+void draw(IDirect3DTexture9* texture,float x,float y,float w,float h,D3DCOLOR color,bool solid=false,float right=1,float bottom=1,bool smooth=false){
     auto* d=flow::device;
     flow::defaultStates();
     if(solid)d->SetRenderState(D3DRS_ALPHABLENDENABLE,FALSE);
     if(solid)d->SetRenderState(D3DRS_ALPHATESTENABLE,FALSE);
-    for(DWORD s:{D3DSAMP_MINFILTER,D3DSAMP_MAGFILTER})d->SetSamplerState(0,D3DSAMPLERSTATETYPE(s),D3DTEXF_POINT);
+    for(DWORD s:{D3DSAMP_MINFILTER,D3DSAMP_MAGFILTER})d->SetSamplerState(0,D3DSAMPLERSTATETYPE(s),smooth?D3DTEXF_LINEAR:D3DTEXF_POINT);
     if(!texture){
         d->SetTextureStageState(0,D3DTSS_COLOROP,D3DTOP_SELECTARG2);
         d->SetTextureStageState(0,D3DTSS_ALPHAOP,D3DTOP_SELECTARG2);
@@ -132,7 +135,7 @@ void keepPicture(){
     fill(game,D3DFMT_X8R8G8B8,from.pBits,from.Pitch);
     copy->UnlockRect();
 }
-void dropPictures(){game.Reset();panel.Reset();}
+void dropPictures(){game.Reset();panel.Reset();moving.clear();}
 void showPicture(float dim){
     if(flow::noPicture)return;
     if(game)draw(game.Get(),0,0,kWidth,kHeight,0xffffffff,true,gameRight,gameBottom);
@@ -142,6 +145,17 @@ void showSheet(const Sheet& sheet,bool changed){
     if(flow::noPicture)return;
     if(changed||!panel)fill(panel,D3DFMT_A8R8G8B8,sheet.pixels(),kWidth*4);
     if(panel)draw(panel.Get(),0,0,kWidth,kHeight,0xffffffff);
+}
+void showSprite(const Sprite* sprite,float x,float y,float w,float h,float alpha){
+    if(!sprite||flow::noPicture||alpha<=0||sprite->dots.empty())return;
+    auto& t=moving[sprite];
+    if(!t){
+        D3DLOCKED_RECT room{};
+        if(FAILED(flow::device->CreateTexture(UINT(sprite->width),UINT(sprite->height),1,0,D3DFMT_A8R8G8B8,D3DPOOL_MANAGED,&t,nullptr))||FAILED(t->LockRect(0,&room,nullptr,0)))return;
+        for(int row=0;row<sprite->height;++row)memcpy(static_cast<char*>(room.pBits)+row*room.Pitch,&sprite->dots[size_t(row)*size_t(sprite->width)],size_t(sprite->width)*4);
+        t->UnlockRect(0);
+    }
+    draw(t.Get(),x-w/2,y-h/2,w,h,D3DCOLOR_ARGB(int(std::min(1.f,alpha)*255),255,255,255),false,1,1,true);
 }
 void showBar(float x,float y,float w,float h,unsigned color){if(!flow::noPicture)draw(nullptr,x,y,w,h,color);}
 }

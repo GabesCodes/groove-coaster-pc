@@ -468,6 +468,7 @@ void openPanels(){
     else if(key==VK_F3)pc::openFinder();
     else if(key==VK_F4)pc::openMissions();
     else if(key==VK_F6)pc::openCourses();
+    else if(key==VK_F7)pc::openLinkOrRoom();
 }
 }
 #endif
@@ -571,7 +572,7 @@ int run(){
         openPanels();
         const bool rush=pc::rushing()&&!pc::panelOpen();
         if(rush)flow::pressForTest(boot==7?pc::rushButtons():0);
-        else if(pc::panelOpen()&&!args.wild){if(args.headless||args.automatic)flow::pressForTest(0);}
+        else if((pc::panelOpen()&&!args.wild)||pc::testerWaits()){if(args.headless||args.automatic)flow::pressForTest(0);}
         else
 #endif
         if(!args.presses.empty()||args.headless||args.automatic){

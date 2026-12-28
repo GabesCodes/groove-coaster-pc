@@ -9,6 +9,7 @@
 #include "../flow/flow.hpp"
 #include "cards.hpp"
 #include "free_play.hpp"
+#include "lobby.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -198,6 +199,25 @@ public:
         Gdiplus::Pen pen(Gdiplus::Color(BYTE(alpha),237,81,45),std::max(1.5f,radius*.07f));
         pen.SetLineJoin(Gdiplus::LineJoinRound);
         on.DrawPath(&pen,&path);
+    }
+    /**
+     * Draws two rings that hold each other, the sign for Link Play, in the same colors.
+     * @param x       Middle.
+     * @param y       Middle.
+     * @param radius  Of a ring.
+     * @param alpha   0 invisible to 255 solid.
+     */
+    void linked(float x,float y,float radius,int alpha){
+        const float away=radius*.62f;
+        const auto ring=[&](float cx,float from,float sweep){
+            const std::pair<Gdiplus::Color,float> bands[]={{Gdiplus::Color(BYTE(alpha),237,81,45),radius*.42f},{Gdiplus::Color(BYTE(alpha),231,181,60),radius*.3f},
+                                                           {Gdiplus::Color(BYTE(alpha),251,214,172),radius*.1f}};
+            for(auto& [color,thick]:bands){Gdiplus::Pen pen(color,thick);on.DrawArc(&pen,cx-radius,y-radius,radius*2,radius*2,from,sweep);}
+        };
+        // The left one lies over the right one above, and under it below.
+        ring(x-away,0,360);
+        ring(x+away,0,360);
+        ring(x-away,-75,60);
     }
     /**
      * Limits drawing to a rectangle.
@@ -505,7 +525,9 @@ void giveFace(MovieData& movie,const Face& face){
 void addCards(MovieData& movie){
     giveFace(movie,{"local",L"Free Play",L"Play as many songs as you like, without time limits.",
         [](Canvas& on,float x,float y,float w,float band,int alpha){on.endless(x,y,w,band,alpha);},true});
-    giveFace(movie,{"event",L"Options",L"Timing, volume, full screen, quick start.",
+    if(linkShown())giveFace(movie,{"event",L"Link Play",L"Play with friends: together, live, over the internet.",
+        [](Canvas& on,float x,float y,float w,float,int alpha){on.linked(x,y,w*.3f,alpha);},false});
+    else giveFace(movie,{"event",L"Options",L"Timing, volume, full screen, quick start.",
         [](Canvas& on,float x,float y,float w,float,int alpha){on.gear(x,y,w*.31f,alpha);},false});
 }
 /** Makes the picture of a shape transparent, or a part of it. */
@@ -677,6 +699,7 @@ void addToSongList(MovieData& movie){
     symbol(movie,row->second).timeline.frames.at(0).commands.push_back(put(20,"pc_favorite_s","imc_pc_favorite",520,16));
 }
 }
+bool linkCard(){return linkShown();}
 bool freePlayOffered(){return offered;}
 void addToMovie(const std::string& path,MovieData& movie){
     const std::pair<const char*,void(*)(MovieData&)> all[]={{"/selectgame2_eng.rvb",addCards},{"/selectmusic2_eng.rvb",addToSongList},

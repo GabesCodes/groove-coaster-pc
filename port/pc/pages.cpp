@@ -6,6 +6,8 @@
 #include "pages.hpp"
 #include "hold.hpp"
 #include "sides.hpp"
+#include "wide.hpp"
+#include "cast.hpp"
 #include "../../decomp/src/input.h"
 #include "../../decomp/src/tune.h"
 #include "../../decomp/src/sound.h"
@@ -16,7 +18,16 @@
 namespace pc {
 namespace {
 std::vector<std::unique_ptr<Page>> pages; ///< The open pages, the uppermost one last.
-std::unique_ptr<Sheet> sheet;      ///< What they are drawn into. Made with the first page.
+std::unique_ptr<Sheet> sheet,      ///< What they are drawn into. Made with the first page.
+    besides[2];                    ///< What is at the left and the right of a page in a wide window. Made when a page wants that.
+unsigned drawing=0,                ///< Counts the times that the page was drawn.
+    drawn[2]{};                    ///< The same for #besides.
+std::wstring shown[2];             ///< What they show, see Page::sideShows().
+const Page* shownOf=nullptr;       ///< Of which page.
+bool wasWide=false,                ///< See wideNow(), at that time.
+    stays=false;                   ///< The last page is closed, but still shown, see Page::lasts().
+double took=0,                     ///< Milliseconds for drawing pages.
+    longest=0;                     ///< The most for one.
 bool changed=false,                ///< #sheet is new and not yet on the graphics card.
     closing=false,                 ///< The uppermost page closes after this frame.
     leaving=false,                 ///< All pages are closed. The player has to let go of the buttons, then the game goes on.
@@ -37,7 +48,7 @@ bool arrows[5]{};                  ///< Up, down, left, right and Enter since th
 LRESULT CALLBACK listen(HWND h,UINT m,WPARAM w,LPARAM l){
     if(m==WM_KEYDOWN){
         if(w==VK_ESCAPE){if(!(l&0x40000000))menu=true;return 0;}
-        if(w>=VK_F1&&w<=VK_F6&&!(l&0x40000000))function=int(w);
+        if(w>=VK_F1&&w<=VK_F7&&!(l&0x40000000))function=int(w);
         const WPARAM keys[]={VK_UP,VK_DOWN,VK_LEFT,VK_RIGHT,VK_RETURN};
         const bool booster=flow::boosterKey(unsigned(l>>16&255)|(l&0x1000000?128u:0u)); // those count in moves() already
         for(int i=0;i<5;++i)if(!booster&&w==keys[i]&&(i<4||!(l&0x40000000)))arrows[i]=true;
@@ -112,17 +123,35 @@ Moves moves(bool key){
 /** Draws the uppermost page again. */
 void redraw(){
     if(flow::noPicture)return;
+    LARGE_INTEGER rate,from,to;
+    QueryPerformanceFrequency(&rate);QueryPerformanceCounter(&from);
     sheet->clear();
+    ++drawing;
+    wasWide=wideNow();
+    if(!pages.empty()&&wasWide&&pages.back()->sides())for(const bool right:{false,true}){
+        auto& s=besides[right];
+        auto now=pages.back()->sideShows(right);
+        if(s&&shownOf==pages.back().get()&&shown[right]==now)continue;
+        shown[right]=std::move(now);
+        if(!s)s=std::make_unique<Sheet>();
+        ++drawn[right];
+        s->clear();
+        pages.back()->drawSide(*s,right);
+    }
+    shownOf=pages.empty()?nullptr:pages.back().get();
     if(!pages.empty())pages.back()->draw(*sheet);
     else if(counting){
         const auto number=std::to_wstring((count+kStep-1)/kStep);
         theme::count(*sheet,number);
     }
     changed=true;
+    QueryPerformanceCounter(&to);
+    const double ms=double(to.QuadPart-from.QuadPart)*1000/double(rate.QuadPart);
+    took+=ms;longest=std::max(longest,ms);
 }
 /** Lets the game go on. */
 void resume(){
-    held=leaving=counting=false;
+    held=leaving=counting=stays=false;
     dropPictures();
     runSound();
     runClock();
@@ -152,7 +181,7 @@ void Menu::draw(Sheet& s){
 void openPage(std::unique_ptr<Page> page){
     if(!held){
         held=true;
-        leaving=counting=closing=false;
+        leaving=counting=closing=stays=false;
         stopClock();
         // A menu may go on playing its music. A song has to stand still.
         if(Tune()&&Tune()->Step()==STEP_PLAY)stopSound();
@@ -175,14 +204,15 @@ bool panelOpen(){return held;}
 void panelFrame(bool key){
     if(!leaving){
         const auto m=moves(key);
-        if(!pages.empty()&&pages.back()->update(m)&&!closing&&!leaving)redraw();
+        if(!pages.empty()&&(pages.back()->update(m)||(pages.back()->sides()&&wasWide!=wideNow()))&&!closing&&!leaving)redraw();
         if(closing){
             closing=false;
+            const bool last=!pages.empty()&&pages.back()->lasts();
             if(!pages.empty())pages.pop_back();
-            if(pages.empty())closePanel({},flow::hasTask("CGameMainTask"));
-            redraw();
+            if(pages.empty()){closePanel({},flow::hasTask("CGameMainTask"));stays=last;}
+            if(!stays)redraw();
         }
-        if(leaving){pages.clear();redraw();}
+        if(leaving){pages.clear();if(!stays)redraw();}
     }else if(counting){
         moves(false);
         if(--count%kStep==0)redraw();
@@ -191,13 +221,19 @@ void panelFrame(bool key){
     if(held)SoundDevice()->Update();   // refills the preview of the song list
 }
 void showPanel(){
-    showPicture(pages.empty()?0.f:.35f);
-    if(!pages.empty()||counting)showSheet(*sheet,changed);
+    showPicture(pages.empty()&&!stays?0.f:.35f);
+    if(!pages.empty()||counting||stays)showSheet(*sheet,changed);
     changed=false;
     if(!pages.empty())pages.back()->drawLive();
 }
 
-void dropPanel(){pages.clear();sheet.reset();dropPictures();held=false;}
+const Sheet* pageSide(bool right,unsigned& version){
+    version=drawn[right];
+    return stays||(!pages.empty()&&!leaving&&pages.back()->sides())?besides[right].get():nullptr;
+}
+void dropPanel(){
+    if(drawing)flow::note("Pages were drawn %u times, %.1f ms each, %.1f at most",drawing,took/drawing,longest);
+    pages.clear();sheet.reset();for(auto& s:besides)s.reset();dropCast();dropPictures();held=false;}
 
 std::wstring clipboardText(){
     std::wstring out;

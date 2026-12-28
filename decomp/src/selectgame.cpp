@@ -170,7 +170,7 @@ enum Choice {
     // Two cards have no use without other cabinets and events. They have other pictures here, see `port/pc/cards.cpp`.
     ,
     CHOICE_FREE = CHOICE_LINKED,   ///< Free Play, see `port/pc/free_play.hpp`. For the game #KIND_SOLO.
-    CHOICE_OPTIONS = CHOICE_EVENT  ///< The options. Opens them and stays on the screen.
+    CHOICE_OPTIONS = CHOICE_EVENT  ///< The options. Opens them and stays on the screen. Or Link Play, see pc::linkCard().
 #endif
 };
 /** Value of CGameData::controllers for each #Choice. An event for one player is changed in Leave(). */
@@ -617,7 +617,9 @@ static int Choose(CSeq_Base* script)
         decided = true;
     }
 #ifdef PC_EDITION
-    if (decided && choice == CHOICE_OPTIONS) {
+    if (decided && choice == CHOICE_OPTIONS && pc::linkCard()) {   // the song list of Free Play, where its page opens
+        pc::askLink();
+    } else if (decided && choice == CHOICE_OPTIONS) {
         if (Rule()->alternate == 0 && timeLeft <= 0.0f) {
             choice = CHOICE_SOLO;      // nobody is there to choose an option
             script->Movie()->GotoAt(EVON, "jf_s_solo");
@@ -782,8 +784,9 @@ static int Leave(CSeq_Base* script)
 {
     Options()->controllers = choiceKinds[choice];
 #ifdef PC_EDITION
-    pc::chooseFreePlay(choice == CHOICE_FREE);
-    if (choice == CHOICE_FREE) {
+    bool linkNo = choice == CHOICE_OPTIONS && pc::linkCard();
+    pc::chooseFreePlay(choice == CHOICE_FREE || linkNo);
+    if (choice == CHOICE_FREE || linkNo) {
         Options()->controllers = KIND_SOLO;
     }
 #endif

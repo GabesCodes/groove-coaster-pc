@@ -40,6 +40,10 @@ enum LinkView {LINK_SPLIT,         ///< His whole picture.
 LinkView linkView();
 /** Opens the page with the choices. */
 void openLink();
+/** Opens the room if the player is in one, else openLink(). Nothing happens while Link Play is hidden, or in a match. */
+void openLinkOrRoom();
+/** The graphics card does not keep up in a match, although the picture is as simple as it gets: friends are shown as cards from now on. */
+bool simplerFriends();
 /** Once a frame, after the tasks: starts the copies, tells them which song it is, and how far it has gone. */
 void linkFrame();
 /** Whether friends are beside the song that runs now. Then the window's picture is put together as for the wide picture. */

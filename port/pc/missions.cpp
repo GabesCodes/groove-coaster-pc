@@ -483,6 +483,7 @@ void watchMissions(){
     for(int k=0;k<COUNT_KINDS;++k)steps[k]=t.done(k);
     changed=false;
 }
+void tellPlayer(const std::wstring& heading,const std::wstring& text){if(notices.size()<2)notices.push_back({heading,text});}
 void showMissionNotice(){
     static std::unique_ptr<Sheet> sheet;
     if(notices.empty())return;

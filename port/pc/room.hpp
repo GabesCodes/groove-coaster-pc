@@ -16,11 +16,12 @@
 #include "relay.hpp"
 #include "wire.hpp"
 #include <array>
+#include <deque>
 #include <string>
 #include <vector>
 struct PlayResult;
 namespace pc {
-constexpr int kRoomVersion=1,      ///< Of the messages. Players with another one cannot play together.
+constexpr int kRoomVersion=2,      ///< Of the messages. Players with another one cannot play together.
     kCodeSize=6;                   ///< Letters of a code.
 constexpr const char* kCodeLetters="ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; ///< Those of a code. None looks like another.
 /** How far a player is. */
@@ -32,6 +33,15 @@ enum Phase {PHASE_ROOM,            ///< Not in a match.
     PHASE_DONE,                    ///< He has a result.
     PHASE_LEFT,                    ///< He has left the match, or could not begin.
     PHASE_COUNT                    ///< Number of these.
+};
+/** Where a player is while no match runs. */
+enum Whereabouts {WHERE_ROOM,      ///< Looks at the page of the room.
+    WHERE_SONGS,                   ///< In the song list, or in another menu there.
+    WHERE_PICKING,                 ///< Chooses a song for the room.
+    WHERE_RESULT,                  ///< Looks at his result.
+    WHERE_ELSE,                    ///< On another screen, or in a song of his own.
+    WHERE_AWAY,                    ///< Another window is in front.
+    WHERE_COUNT                    ///< Number of these.
 };
 /** The result of a player. */
 struct RoomResult {
@@ -49,7 +59,8 @@ struct RoomState {
         playable=false;            ///< He has the files of the song.
     int phase=PHASE_ROOM,          ///< A #Phase.
         round=0,                   ///< The match that #phase is about.
-        difficulty=0;              ///< His difficulty in it.
+        difficulty=0,              ///< His difficulty in it.
+        where=WHERE_ELSE;          ///< One of #Whereabouts.
     unsigned files=0;              ///< A sum of the chart files of the song that is chosen. The same for all who can play together.
     /** The same. */
     bool operator==(const RoomState&)const=default;
@@ -70,6 +81,9 @@ struct RoomPlayer {
     std::vector<std::uint8_t> stream; ///< What he has pressed in it so far.
     int resultRound=0;             ///< The match that #result belongs to.
     RoomResult result;             ///< His result.
+    int sticker=0,                 ///< The last sticker that he has sent, 0 for none, #kVoice for his navigator's voice.
+        stickers=0;                ///< How many times in a row he has sent it.
+    unsigned long long stuck=0;    ///< When that was, in ms of the computer's clock.
 };
 
 // ---- The room
@@ -118,6 +132,62 @@ bool amReady();
 /** Says that he is ready, or not any more. The match begins as soon as all are. */
 void setReady(bool ready);
 
+// ---- Talking
+constexpr int kVoice=-1;           ///< In the place of a sticker: the navigator of the sender says something.
+/** A line of the talk in the room. */
+struct TalkLine {
+    int seat=-1,                   ///< Who, or -1 for the room itself.
+        sticker=0,                 ///< The sticker. 0 for a line with #text.
+        times=1;                   ///< How many times in a row.
+    std::wstring name,             ///< His name at that time.
+        text;                      ///< What he says.
+};
+/** What was said, the newest last. 60 lines at most. */
+const std::deque<TalkLine>& talk();
+/** Counts everything that changes in talk(). */
+unsigned talkCount();
+/** Says something to all, #kSayMost letters at most. Nothing happens for an empty text, or when it is too much at once. */
+void sayText(const std::wstring& text);
+constexpr size_t kSayMost=120;     ///< Letters of a text.
+/** Sends a sticker, or #kVoice. False when there were too many in a moment. */
+bool sendSticker(int id);
+/** Whether stickers and texts of others are shown, and whether they are heard. */
+enum TalkMode {TALK_ALL,TALK_SILENT,TALK_OFF};
+/** The player's choice. */
+TalkMode talkMode();
+
+// ---- The queue
+/** A song that waits. */
+struct Queued {
+    int song=0,                    ///< Its id.
+        seat=0;                    ///< Who has added it.
+    /** The same. */
+    bool operator==(const Queued&)const=default;
+};
+constexpr int kQueueMost=20;       ///< Songs that can wait.
+/** What comes next, the next one first. */
+const std::vector<Queued>& roomQueue();
+/** Whether only the host can add songs. */
+bool queueLocked();
+/** Whether the next song is drawn by lot instead of the first one. */
+bool queueDraws();
+/** Whether this player can add a song now. */
+bool canQueue();
+/** Adds a song. When the room has none, or has played the one that it has, it becomes the room's song at once. */
+void queueSong(int song);
+/** Takes one out. Only the host, or whoever has added it. */
+void unqueue(int at);
+/** The host moves one to another place. */
+void moveQueued(int from,int to);
+/** The host makes it the room's song at once. */
+void playQueued(int at);
+/** The host allows or forbids others to add songs. */
+void lockQueue(bool locked);
+/** The host has the next song drawn by lot, or takes them in order. */
+void drawQueue(bool draw);
+/** The page of the room, or the one that picks a song, is open: for the others, see #Whereabouts. */
+void lookingAt(Whereabouts where);
+
 // ---- A match
 /** Whether a match runs, from its beginning until the song list is back. */
 bool matchOn();
@@ -155,14 +225,18 @@ bool matchBegins();
 bool nextMatchSong();
 /** Whether the player has left the match and the song list has not come yet. */
 bool matchStopped();
-/** The song has a result. */
+/** The song has a result, and the game's own result screen is over. */
 void matchResult(const PlayResult& result);
+/** Whether everybody who still counts has a result of the last match. */
+bool allResults();
 
 // ---- For the main loop
 /** Once a pass, also while a menu is open: takes and sends messages. */
 void roomFrame();
 /** Once a frame of the game, after its tasks: follows the match and opens its pages. */
 void watchMatch();
+/** For tests: whether the test player has to leave the song list alone, because he waits there for a match. */
+bool testerWaits();
 /** Leaves the room at the end of the program. */
 void closeRoom();
 }
