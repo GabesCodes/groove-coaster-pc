@@ -14,8 +14,7 @@ The newest is first. Each build has a tag, `pc-1` to `pc-25`, at the commit that
 
 ## PC-23, 2026-12-27
 
-- **Link Play over the network, experimental:** two to four players in a room with a code of six letters play the same song at the same time and see each other live, with one shared result. On a local network only, and hidden until `link.menu=1` is in `pc.ini`.
-- A recorded play could count one tap too many now and then. The score was always right.
+- Groundwork for a later feature, switched off.
 
 ## PC-22, 2026-12-27
 
@@ -23,7 +22,7 @@ The newest is first. Each build has a tag, `pc-1` to `pc-25`, at the commit that
 
 ## PC-21, 2026-12-27
 
-- **Link Play, first stage, hidden:** recorded plays beside your own song.
+- Groundwork for a later feature, switched off.
 
 ## PC-20, 2026-12-27
 

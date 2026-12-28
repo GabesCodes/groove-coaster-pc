@@ -4,7 +4,7 @@
 
 ![Groove Coaster 4MAX, PC Definitive Edition](port/launcher/banner.png)
 
-**The arcade game Groove Coaster 4MAX Diamond Galaxy, remastered for the PC.** Every song plays exactly as in the arcade. Around the songs there is what a game at home needs: a launcher, wide and sharp pictures, pause and restart, Free Play, records, missions, courses, and matches with friends.
+**The arcade game Groove Coaster 4MAX Diamond Galaxy, remastered for the PC.** Every song plays exactly as in the arcade. Around the songs there is what a game at home needs: a launcher, wide and sharp pictures, pause and restart, Free Play, records, missions and courses.
 
 ![Song select laid out for a wide screen](docs/images/wide-select.webp)
 
@@ -51,14 +51,7 @@ This is the one rule that nothing here may break: **charts, judging, timing, sco
 
 ### Menus
 
-<p align="center">
-  <img src="docs/images/menu-records.webp" width="16%" alt="Records of every chart">
-  <img src="docs/images/menu-missions.webp" width="16%" alt="Three missions for today">
-  <img src="docs/images/menu-courses.webp" width="16%" alt="Four courses for today">
-  <img src="docs/images/menu-finder.webp" width="16%" alt="Finding a song">
-  <img src="docs/images/menu-pause.webp" width="16%" alt="A paused song">
-  <img src="docs/images/menu-options.webp" width="16%" alt="The options">
-</p>
+![Six pages of the PC edition: records of every chart, three missions for today, four courses for today, finding a song, a paused song, and the options](docs/images/menus.webp)
 
 - **Pause, restart and leave** a song at any time. It goes on after a count of three.
 - **Free Play:** as many songs as you like. **Favorites** have their own tab.
@@ -68,21 +61,6 @@ This is the one rule that nothing here may break: **charts, judging, timing, sco
 - **Courses:** four new ones every day, two for each level, and up to twelve of your own.
 - No countdowns, coins or card reader. The song list opens where you left it.
 - Your card is copied by itself, and a damaged one is replaced by the newest copy.
-
-### Link Play, experimental
-
-![Four players in one match, each with a playfield of their own](docs/images/link-match.webp)
-
-Two to four players play the same song at the same time and see each other live. One hosts, the others type a code of six letters. No server, no account, nothing to pay.
-
-<p align="center">
-  <img src="docs/images/link-room.webp" width="24%" alt="A room with its code and two players">
-  <img src="docs/images/link-result.webp" width="24%" alt="The result of a match">
-</p>
-
-- Your own song never waits for the network. A friend's play is shown a moment later instead.
-- Everybody chooses their own difficulty.
-- It works **on a local network only** so far, and it was only tested with several games on one PC. That is why it is hidden: write `link.menu=1` into `test-profile\pc.ini`, then open the menu with Esc in the song list of Free Play.
 
 ## Setup
 
