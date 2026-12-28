@@ -41,12 +41,15 @@ class Launcher:
         """Make sure all button hit boxes are current. The launcher draws itself into a file, which can be kept."""
         picture = self.folder / "launcher.png"
         user.SendMessageW(self.window, 0x8008, 0, 0)            # WM_PICTURE, only with GC4MAX_UPDATE_TEST
+        if not picture.exists() and not user.IsWindow(wintypes.HWND(self.window)):
+            return              # "Play" has closed the launcher
         if keep:
             shutil.copyfile(picture, keep)
         picture.unlink()
 
     def click(self, x, y):
         """Click at a logical coordinate and flush the repaint."""
+        self.redraw()           # without a display Windows never asks for a repaint
         loc = round(x * self.w / 1000) | round(y * self.h / 686) << 16
         for message in (0x201, 0x202):
             user.SendMessageW(self.window, message, int(message == 0x201), loc)
@@ -54,6 +57,7 @@ class Launcher:
 
     def pick(self, y, path):
         """Use the Windows folder dialog and wait for the launcher's validation."""
+        self.redraw()
         loc = round(.42 * self.w) | round(y * self.h / 686) << 16
         user.PostMessageW(self.window, 0x201, 1, loc)
         user.PostMessageW(self.window, 0x202, 0, loc)
