@@ -15,6 +15,7 @@
 #include "choices.hpp"
 #include "lobby.hpp"
 #include "pages.hpp"
+#include "practice.hpp"
 #include "records.hpp"
 #include "sides.hpp"
 #include "speakers.hpp"
@@ -178,6 +179,7 @@ void openGameMenu(){
         if(hasCourses())rows.push_back({L"Courses…",L"",L"Several songs in a row with one total. Also F6.",openCourses,{}});
         if(canLeaveMatch())rows.push_back({L"Leave the match",L"",L"Back to the song list. The others go on without you.",[]{closePanel(leaveMatch);},{}});
         if(linkShown()&&!flow::hasTask("CGameMainTask")&&!matchOn())rows.push_back({L"Link Play…",inRoom()?L"In a room":linkOn()?L"On":L"",L"Play the same song together with friends.",openLink,{}});
+        if(canChoosePractice())rows.push_back({L"Practice…",L"",L"A part of a song again and again. Nothing of it counts.",choosePractice,{}});
         rows.push_back({L"Options…",L"",L"Timing, volume, full screen, quick start. Also F1.",openOptions,{}});
         rows.push_back({L"Quit the game",L"",L"Finished songs are saved.",[]{closePanel([]{if(!stays)DestroyWindow(flow::window);});},{}});
         return rows;

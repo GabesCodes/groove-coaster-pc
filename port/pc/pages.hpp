@@ -16,7 +16,9 @@ struct Moves {
         left,                      ///< Left, in the same way.
         right,                     ///< Right, in the same way.
         button,                    ///< One of the two big buttons has gone down.
-        back;                      ///< The key for this menu: Escape, or Start of a controller.
+        back,                      ///< The key for this menu: Escape, or Start of a controller.
+        second;                    ///< With #button: it was that of the right booster.
+    int held;                      ///< A stick is held to the left (-1) or to the right (1). 0 for none, or for both ways.
     std::wstring typed;            ///< Letters from the keyboard. 8 is the backspace.
 };
 /**
@@ -56,6 +58,8 @@ public:
     virtual std::wstring wideHeading()const{return {};}
     /** Whether the page stays in sight until the game goes on, because the picture of the game behind it is of no use. */
     virtual bool lasts()const{return false;}
+    /** Whether the running song is drawn behind the page in every frame, and not the picture that the game had before. */
+    virtual bool overSong()const{return false;}
     /** Whether the keyboard types here. Its keys then move nothing, apart from the arrows and Enter. */
     virtual bool types()const{return false;}
 };
@@ -103,6 +107,11 @@ bool panelOpen();
  * @param key  The key for this menu was pressed.
  */
 void panelFrame(bool key);
+/**
+ * Whether there is something to draw after panelFrame(). Not in the frame in which the panel has closed, unless a song has already moved
+ * on: the last picture then stays until the game draws its next one.
+ */
+bool panelShows();
 /** Draws the panel over the game's picture. Between `flow::beginFrame()` and `flow::endFrame()`. */
 void showPanel();
 /** A drawn part of the uppermost page, for `wide.cpp`. */
@@ -139,7 +148,7 @@ int shortKey();
 void pressMenuKey();
 /**
  * For tests: what the test player does in the next panel, a letter each time: `U` `D` `L` `R`, `B` the button, `M` the
- * key for the menu, anything else is typed in small letters.
+ * key for the menu, `E` the right button, `<` and `>` hold a stick to a side for 40 frames, anything else is typed in small letters.
  * @param letters  The letters.
  */
 void setPanelOrders(const std::string& letters);

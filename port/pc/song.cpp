@@ -8,6 +8,7 @@
 #include "../../decomp/src/session.h"
 #include "courses.hpp"
 #include "pages.hpp"
+#include "practice.hpp"
 #include "song.hpp"
 #include "store.hpp"
 #include <utility>
@@ -81,6 +82,7 @@ void leaveForFirst(){leaveCourse(true);leave();}
 bool songRuns(){return flow::hasTask("CGameMainTask")&&Tune()->Step()==STEP_PLAY&&Tune()->endFrame<0;}
 void openSongMenu(){
     if(!songRuns())return;
+    if(practiceOn()){openPractice();return;}
     const bool tutorial=flow::hasTask("CTutorial2DTask");
     flow::note("Pause in song %d, frame %d",Options()->stageId,Tune()->frame);
     openPage(std::make_unique<Menu>(L"Pause",[tutorial]{
@@ -92,6 +94,7 @@ void openSongMenu(){
             return rows;
         }
         if(!tutorial)rows.push_back({L"Restart",L"",L"Begins this song again. The one you are playing does not count.",[]{closePanel(restartSong);},{}});
+        if(canPractice())rows.push_back({L"Practice this part…",L"",L"Repeats it. Then this play does not count.",openPractice,{}});
         rows.push_back({tutorial?L"Leave the tutorial":L"Back to the song list",L"",
             tutorial?L"Back to the choice of game.":L"The song does not count, and you get the item back.",[]{closePanel(leave);},{}});
         return rows;
@@ -99,6 +102,7 @@ void openSongMenu(){
 }
 void restartSong(){
     if(!songRuns()||flow::hasTask("CTutorial2DTask")||courseRuns())return; // a song of a course has only one try
+    if(practiceOn()){repeatRound();return;}
     flow::note("Song %d begins again after frame %d",Options()->stageId,Tune()->frame);
     forget();
     quick=true;
@@ -107,6 +111,8 @@ void restartSong(){
     Tune()->Start();
 }
 void leaveSong(){leave();}
+void skipIntroduction(){quick=true;}
+void takeBackHits(){forget();}
 void watchSong(){
     const bool now=flow::hasTask("CGameMainTask");
     if(now&&!there){memcpy(hits,CurrentSession()->extra.hits,sizeof hits);left=false;}

@@ -204,6 +204,8 @@ def exercise(folder):
     app.click(928, 438)
     assert "discord.status=1" in ini.read_text()
     app.click(928, 481)
+    app.click(850, 522)
+    assert "practice.lead=2" in ini.read_text()
     app.snapshot("gameplay")
     assert "missions.notices=0" in ini.read_text() and "other.future=abc 123" in ini.read_text()
     assert "delay.sound=13" in ini.read_text()

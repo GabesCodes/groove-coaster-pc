@@ -67,6 +67,20 @@ Track, notes, avatar, hits, effects and display are never drawn beside the game.
 
 **The PC edition's own pages** keep their size. Their header, colors and footer go on to the sides, and the navigator stands at the edge of the window. A page may have a layout for a wide window instead: `Page::panes()` says which parts it has, where they stand and, as a text, what each of them shows. A part is drawn with GDI+ at the size of the window's pixels, and only when nothing of the same size showed the same before. So a list that moves on draws one new line and moves the others. The song finder and the pages of a Link Play room have such a layout; `drawParts()` in `wide.cpp` shows it. Loading, and the page before a song, go on with the outermost pixels of the picture.
 
+## Practice
+
+A part of a song again and again. `practice.hpp` has the rounds, `skim.cpp` the page on which the player sets his part, and `jump.hpp` moves a song to another place. Nothing of this runs in a song that is not practiced.
+
+**Going to another place.** Camera, track, scenery and notes only depend on the song's time, so the game can draw any moment at once. What remembers something is set to what it would be there: all notes are opened again, and those before the place count as hit; chain, points and gauge begin anew; the history of the switches is emptied, because the game adds to what it has noted under the same number of a frame; and the avatar's trail, the sprites, the sparks and the music go along. Then the game's own step goes on from there. That takes about a tenth of a millisecond, so while the player skims every frame can be another place, and the page lies over the real song (`Page::overSong()`).
+
+**A round.** The game plays the beats before the part by itself, with the switch that its tutorial has for that. When the player can hit his first note, he takes over. Notes before the part that are still open then are hit at their time. The judge is never touched while he plays. Behind the last note of the part, when all grades are known, sound and picture go for eight frames, and the next round begins.
+
+**Nothing counts.** A song only gets to a result shortly behind the last frame that practice may reach. What a song changes on the card while it runs, the counts of notes hit, is taken back in every frame. The rest goes the way of a song that the player leaves: the item comes back, and the song list follows. "Play the whole song" frees the song and loads it again, so nothing of practice is left in it.
+
+A part is kept as `practice.<song>-<difficulty>` in `pc.ini`, in milliseconds. `practice.lead` is the number of beats before it: 0 to 3 for 2, 4, 8 or 16.
+
+`test_practice.py` gives the game the same switches in the same frames, once in a whole song and once in practice: every note of the part has to get the same grade at the same time, in every round. For tests: `test.song` has the song list take a chart, `test.practice=1` practices it, `test.part` has the log tell how a part of a whole song went, and `test.input` is a file with the switches of each frame.
+
 ## Finding a song
 
 `finder.cpp` is one page for three purposes: the song list goes to the song, a room gets it for its queue, or a course gets a song and a difficulty. `openFinder()` and `openPicker()` open it. Each purpose keeps its own letters, choices and song for the next time, those of a room as long as the player is in it.

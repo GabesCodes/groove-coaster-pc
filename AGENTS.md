@@ -7,7 +7,7 @@ This branch is the PC edition: the finished arcade decompilation, tag `arcade-1.
 Whatever happens in a song stays exactly as in the arcade game: charts, judging, timing, score, gauge, chain, camera, scenery, notes, effects, sound. Additions go around the songs, never into them.
 
 - **Files of the songs are not changed.** Decompiled files may only differ between `#ifdef PC_EDITION` and `#endif`, and only those in `MENUS` in `decomp/tests/test_pc.py`. The test compares the machine code of all others in both programs, function by function. A file only joins `MENUS` or `PORT` if nothing in it runs during a song.
-- The owner has given that yes for three things, on 2026-12-23: the timing delays, restarting a song, and leaving it. Pause belongs to them. On 2026-12-24 also for a sharper picture and for more than 60 pictures a second, with the judge at 60 as always. On 2026-12-25 for scenery beside the game's picture in a wide window. All are without effect until the player uses them.
+- The owner has given that yes for three things, on 2026-12-23: the timing delays, restarting a song, and leaving it. Pause belongs to them. On 2026-12-24 also for a sharper picture and for more than 60 pictures a second, with the judge at 60 as always. On 2026-12-25 for scenery beside the game's picture in a wide window. On 2026-12-28 for practice: a part of a song again and again, of which nothing counts. All are without effect until the player uses them.
 - Another feature that has to touch a song (displays over the song, vibration) needs the owner's yes for exactly that, must be off or without effect at first, and needs a test that judge and score stay the same in every frame.
 - **Build on this code.** The home version before it (tag `home-version-final`, not public) is only a list of ideas. Its code is not taken over.
 - The original's game files are never changed or shipped. New pictures are made while the game runs, see `port/pc/cards.cpp`.
@@ -124,6 +124,7 @@ py decomp\tools\hd_pack.py <artwork> <HD>  # a pack of HD pictures, never part o
 | `test_credit.py`, `test_frame.py`, `test_buttons.py` | Order of the screens, of one frame, and held buttons | 10 s each |
 | `test_settings.py`, `test_config.py` | Settings files | 35 s each |
 | `test_pc.py`, `--code` | The PC edition: songs have the same machine code as in the arcade program, and everything it adds works | 60 s |
+| `test_practice.py`, `grades` `card` `pages` `wild` `sound` | The PC edition's practice: every round has the same grades as the whole song, nothing of it counts, and the music is at its place. Each part can run by itself; `sound` needs a quiet computer. After `test_whole.py` and `test_pc.py` | 3 min |
 | `test_records.py` | The PC edition's records page shows what the card says, and does not change the card | 40 s |
 | `test_missions.py` | The PC edition's missions count what was played, by the card before and after, and their trophies become the game's own rewards | 60 s |
 | `test_courses.py` | The PC edition's courses have the right songs, follow each other with the right total, and take nothing from the card when they are stopped | 60 s |

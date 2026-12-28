@@ -1,6 +1,16 @@
 # All builds
 
-The newest is first. Each build has a tag, `pc-1` to `pc-27`, at the commit that it was made from. The songs are the arcade's in all of them.
+The newest is first. Each build has a tag, `pc-1` to `pc-28`, at the commit that it was made from. The songs are the arcade's in all of them.
+
+## PC-28, 2026-12-28
+
+- **Practice:** a part of a song again and again, without loading and without a stop. "Practice this part" in the pause menu takes the place where you are. "Practice" in the menu of the song list lets you choose a song first.
+- **Skim through the song** with a stick and see it move at once. The left button sets where your part begins, the right one where it ends. Stick up plays the song from there, so that you can listen, and set both while it plays. The columns show where there is much to do.
+- **Rounds:** the game plays a few beats by itself, then it is your turn. A strip at the lower edge shows the round, your hits, and your last and best round. Esc or Start leads back to the page, F5 begins the round again.
+- **Nothing of it counts:** no score, no mission, no trophy, and you get your item back. "Play the whole song" begins it again from the start, and that counts as always. Songs that you do not practice are the arcade's, as ever.
+- Your part is kept for every chart. How many beats the game plays before it can be chosen on the page, or under Gameplay in the launcher.
+- Closing a menu or the pause no longer shows a black picture for a moment.
+- The page "Practice" of Link Play is called "Play with recordings" now.
 
 ## PC-27, 2026-12-28
 

@@ -47,7 +47,7 @@ void listShows(int tab,int row,int rows);
 /**
  * The orders of the option `--list`: a letter for each push, given one after the other whenever the list is ready.
  *
- * `U` up, `D` down, `L` and `R` the tabs, `B` the button, `T` both sticks together. After each one the log says what the
+ * `U` up, `D` down, `L` and `R` the tabs, `B` the button, `T` both sticks together, `.` waits half a second. After each one the log says what the
  * list shows.
  * @param letters  The letters.
  */

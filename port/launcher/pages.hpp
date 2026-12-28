@@ -121,8 +121,11 @@ void View::gameplay(){
     option(372,L"Link Play",L"Play with friends over the internet or at home. F7 in the song list.","link.menu");
     option(415,L"Discord status",L"Show friends on Discord which song you play.","discord.status");
     option(458,L"Mission messages",L"Show completed missions after a song.","missions.notices");
-    box(40,505,920,1,edge);
-    label(L"Quick Start uses your existing card. Create one in game first. Rewards still appear as usual.",40,530,921,43,16,muted);
+    label(L"Practice lead-in",40,501,250,42,17,text,true);
+    label(L"Beats that the game plays before your part.",334,501,300,42,15,muted);
+    segments(640,503,323,38,{L"2",L"4",L"8",L"16"},std::clamp(options["practice.lead"],0,3),[](int i){setOption("practice.lead",i);});
+    box(40,552,920,1,edge);
+    label(L"Quick Start uses your existing card. Create one in game first. Rewards still appear as usual.",40,561,921,36,16,muted);
 }
 void View::draw(){
     targets.clear();

@@ -12,6 +12,7 @@
 #include "finder.hpp"
 #include "free_play.hpp"
 #include "pages.hpp"
+#include "practice.hpp"
 #include "records.hpp"
 #include "room.hpp"
 #include "store.hpp"
@@ -249,6 +250,7 @@ Status look(){
         if(ready)how=L"Getting ready";
         else if(result)add(L"Result");
         else if(matchWaits())how=L"Waiting for friends";
+        else if(practiceOn()){add(L"Practice");runs=false;}            // it goes back and forth, so there is no time
         else if(runs&&panelOpen()){add(L"Paused");runs=false;}
         if(matchOn())add(L"Link Play");
         else if(!courseView().name.empty())add(L"Course");

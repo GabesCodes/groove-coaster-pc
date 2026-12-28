@@ -8,6 +8,7 @@
 #include "sides.hpp"
 #include "wide.hpp"
 #include "cast.hpp"
+#include "jump.hpp"
 #include "../../decomp/src/input.h"
 #include "../../decomp/src/tune.h"
 #include "../../decomp/src/sound.h"
@@ -34,10 +35,12 @@ bool changed=false,                ///< #sheet is new and not yet on the graphic
     counting=false;                ///< It counts down before that.
 int count=0;                       ///< Frames left of the countdown.
 std::function<void()> after;       ///< What closePanel() was given.
-bool held=false;                   ///< The game is held.
+bool held=false,                   ///< The game is held.
+    alive=false;                   ///< The song is drawn in every frame, see Page::overSong().
 constexpr int kStep=40;            ///< Frames for each number of the countdown.
 std::string orders;                ///< What is left of setPanelOrders().
-int wait=0;                        ///< Frames until the next of them.
+int wait=0,                        ///< Frames until the next of them.
+    holds=0;                       ///< A stick is held by them, see Moves::held.
 
 WNDPROC before=nullptr;            ///< What handled the window's messages until now.
 bool menu=false;                   ///< The key for the menu was pressed.
@@ -100,10 +103,16 @@ Moves moves(bool key){
     m.down=by(1);
     m.left=by(2);
     m.right=by(3);
-    m.button=(SwitchPressed(SWITCH_LEFT+4)&&may(4))||(SwitchPressed(SWITCH_LEFT+9)&&may(9))||arrows[4];
+    const bool one=SwitchPressed(SWITCH_LEFT+4)&&may(4),two=SwitchPressed(SWITCH_LEFT+9)&&may(9);
+    m.button=one||two||arrows[4];
+    m.second=two&&!one;
+    const auto down=[&](int n){return (SwitchDown(SWITCH_LEFT+n)&&may(n))||(SwitchDown(SWITCH_LEFT+5+n)&&may(5+n));};
+    m.held=int(down(3))-int(down(2));
     m.back=key;
     m.typed.swap(typed);
     std::fill(std::begin(arrows),std::end(arrows),false);
+    if(wait>1&&holds)m.held=holds;
+    else holds=0;
     if(!orders.empty()&&--wait<=0){
         const char c=orders[0];
         orders.erase(0,1);
@@ -114,6 +123,9 @@ Moves moves(bool key){
         case 'L':m.left=true;break;
         case 'R':m.right=true;break;
         case 'B':m.button=true;break;
+        case 'E':m.button=m.second=true;break;
+        case '<':m.left=true;holds=m.held=-1;wait=40;break;
+        case '>':m.right=true;holds=m.held=1;wait=40;break;
         case 'M':m.back=true;break;
         default:m.typed+=wchar_t(c);
         }
@@ -214,6 +226,7 @@ void Menu::draw(Sheet& s){
 }
 
 void openPage(std::unique_ptr<Page> page){
+    alive=page->overSong();
     if(!held){
         held=true;
         leaving=counting=closing=stays=false;
@@ -257,8 +270,13 @@ void panelFrame(bool key){
     }else if(!anyDown())resume();      // the game must not see the press that closed the menu
     if(held)SoundDevice()->Update();   // refills the preview of the song list
 }
+bool panelShows(){return held||alive;}
 void showPanel(){
-    showPicture(pages.empty()&&!stays?0.f:.35f);
+    if(alive){
+        drawSongAgain();
+        flow::drawTasks();
+        if(!held)alive=false;
+    }else showPicture(pages.empty()&&!stays?0.f:.35f);
     if(!pages.empty()||counting||stays)showSheet(*sheet,changed);
     changed=false;
     spritesLater(!parts.empty());

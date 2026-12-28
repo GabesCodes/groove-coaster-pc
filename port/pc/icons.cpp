@@ -106,7 +106,7 @@ void icon(Sheet& s,const std::wstring& name,float x,float y,float size){
         line({{-17,-14},{17,-14},{17,9},{1,9},{-9,17},{-9,9},{-17,9},{-17,-14}});for(int a:{-8,0,8})round(a,-2,1);
     }else if(name==L"Call a test friend"){
         round(-4,-7,7);path.StartFigure();path.AddArc(-16,4,24,22,180,180);line({{14,-14},{14,0}});line({{7,-7},{21,-7}});
-    }else if(name==L"Practice"){
+    }else if(name==L"Practice"||name==L"Practice this part"||name==L"Lead-in"){
         path.AddArc(-15,-15,30,30,-60,300);line({{0,-9},{0,0},{7,5}});
     }else if(name==L"Leave the match"||name==L"Leave the room"||name==L"Remove"){
         path.AddArc(-15,-15,30,30,-55,290);line({{0,-18},{0,-2}});

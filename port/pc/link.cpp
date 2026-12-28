@@ -10,6 +10,7 @@
 #include "handover.hpp"
 #include "lobby.hpp"
 #include "pages.hpp"
+#include "practice.hpp"
 #include "recorder.hpp"
 #include "room.hpp"
 #include "store.hpp"
@@ -453,7 +454,8 @@ void linkFrame(){
     if(!song&&!count&&!friends[0].board)return;
     auto* t=Tune();
     // Whoever is in a room and plays a song by himself meanwhile has nobody beside it.
-    const bool there=count&&(matchOn()||!inRoom()||song)&&flow::hasTask("CGameMainTask")&&Options()->controllers<5;
+    // A song that is practiced goes back and forth, which a recording cannot.
+    const bool there=count&&!practiceOn()&&(matchOn()||!inRoom()||song)&&flow::hasTask("CGameMainTask")&&Options()->controllers<5;
     if(!there){
         if(song)for(auto& f:friends)if(f.board)InterlockedExchange(&f.board->stop,orders);
         song=begun=false;
@@ -625,13 +627,13 @@ bool simplerFriends(){
     return true;
 }
 /** The page with what is only for one player: recorded plays. */
-static void openPractice(){
-    openPage(std::make_unique<Menu>(L"Practice",[]{
+static void openRecordings(){
+    openPage(std::make_unique<Menu>(L"Play with recordings",[]{
         const auto turn=[](const char* name,int usual){return [name,usual](int=0){set(name,!setting(name,usual));};};
         return std::vector<Row>{
-            {L"Practice",linkOn()?L"On":L"Off",L"Without a room: your recorded plays of a song beside you.",[]{setLink(!linkOn());},[](int){setLink(!linkOn());}},
-            {L"Recorded friends",std::to_wstring(wantedFriends()),L"How many of them, for practice.",{},[](int to){set("link.friends",(wantedFriends()-1+to+kFriendsMost)%kFriendsMost+1);}},
-            {L"Record my plays",recordsPlays()?L"On":L"Off",linkOn()?L"Always on with practice.":L"5 KB a song, in the folder plays.",turn("link.record",0),turn("link.record",0)},
+            {L"Recordings",linkOn()?L"On":L"Off",L"Without a room: your recorded plays of a song beside you.",[]{setLink(!linkOn());},[](int){setLink(!linkOn());}},
+            {L"Recorded friends",std::to_wstring(wantedFriends()),L"How many of them.",{},[](int to){set("link.friends",(wantedFriends()-1+to+kFriendsMost)%kFriendsMost+1);}},
+            {L"Record my plays",recordsPlays()?L"On":L"Off",linkOn()?L"Always on with recordings.":L"5 KB a song, in the folder plays.",turn("link.record",0),turn("link.record",0)},
             {L"Watch my last play",keptPlays().empty()?L"None yet":L"",L"Plays it again in a window of its own. Esc closes that.",watchLast,{}},
             {L"Back",L"",L"",[]{closePage();},{}}};
     }));
@@ -664,7 +666,7 @@ void openLink(){
             {L"Friends' sharpness",setting("link.sharp",0)?overCard()?L"Full":L"Needs Faster display":L"Lower",L"Lower: 720 x 1280 pixels, as in the arcade.",turn("link.sharp",0),turn("link.sharp",0)},
             {L"Stickers and chat",talks[talkMode()],L"Silent: you see them, but hear nothing. Off: nothing from others.",{},[](int to){set("link.talk",(talkMode()+to+3)%3);}},
             {L"My internet address",settingText("link.address","").empty()?L"Automatic":L"Typed in",L"Only if your router does not let friends in.",openAddress,{}},
-            {L"Practice…",linkOn()?L"On":L"",L"Alone, beside your own recorded plays.",openPractice,{}},
+            {L"Play with recordings…",linkOn()?L"On":L"",L"Alone, beside your own recorded plays.",openRecordings,{}},
             {L"Back",L"",L"F7 opens this page, or your room, from the song list.",[]{closePage();},{}}});
         return rows;
     }));

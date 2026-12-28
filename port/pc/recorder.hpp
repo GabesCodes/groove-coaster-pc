@@ -8,6 +8,12 @@
 #include "plays.hpp"
 #include <filesystem>
 namespace pc {
+/**
+ * For tests: a recorded play presses the switches, in the same frames of the song. `test.input` is its file.
+ * @param[out] bits  The switches, as for `flow::pressForTest()`.
+ * @return False without such a file, or outside of a song.
+ */
+bool testInput(unsigned& bits);
 /** Whether songs are recorded: the player wants it, or Link Play is on, which needs it. */
 bool recordsPlays();
 /**
@@ -47,4 +53,10 @@ unsigned judgeSum();
 void traceFrame(unsigned held);
 /** The points of the running song, as its display shows them. */
 unsigned pointsNow();
+/**
+ * For tests: the switches of a play that `test_practice.py` has written, a number for each frame of the song. `test.input` is its file.
+ * @param[in,out] bits  The switches, as for `flow::pressForTest()`. They stay as they are without such a file, or outside of a song.
+ * @return Whether they have changed.
+ */
+bool testInput(unsigned& bits);
 }

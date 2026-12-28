@@ -54,7 +54,7 @@ bool followListOrders(unsigned& bits){
     last=seen;
     if(!pressed&&ready<30)return true;                                 // moves and sounds of the last one are over
     // Left booster: up 1, down 2, left 4, right 8, button 16. Right booster: 32 times that.
-    const struct {char letter;unsigned bits;int frames;} known[]={{'U',1,3},{'D',2,3},{'L',4,3},{'R',8,3},{'B',16,3},{'T',8|4<<5,15}};
+    const struct {char letter;unsigned bits;int frames;} known[]={{'U',1,3},{'D',2,3},{'L',4,3},{'R',8,3},{'B',16,3},{'T',8|4<<5,15},{'.',0,30}};     // the last one only waits
     for(auto& k:known)if(k.letter==orders[0]){
         if(!pressed)flow::note("List: tab %d, row %d, %s, %d rows of favorites",shownTab,shownRow,
                                shownRow<FIRST_FOLDER&&isFavorite(shownRow)?"favorite":"no favorite",shownRows);

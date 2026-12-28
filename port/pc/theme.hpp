@@ -13,6 +13,16 @@ constexpr unsigned ink=0xff241348, ///< Dark type on pale strips.
  */
 void page(Sheet& s,const std::wstring& title,bool wide=false);
 /**
+ * A smaller title band with its text at the right, for what lies over a song.
+ * @param s  Sheet to draw on.
+ * @param x  Left edge in pixels.
+ * @param y  Upper edge in pixels.
+ * @param width  Width in pixels.
+ * @param height  Height in pixels.
+ * @param title  The text.
+ */
+void heading(Sheet& s,float x,float y,float width,float height,const std::wstring& title);
+/**
  * The title band across a wide window, in one piece.
  * @param s  Sheet to draw on.
  * @param width  Width of the window in pixels of a page.

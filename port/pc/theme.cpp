@@ -251,6 +251,10 @@ void header(Sheet& s,float width,const std::wstring& title){
     label(s,capitals(title),width/2,59,34,665,PAINT_WHITE,SIDE_MIDDLE,0,true);
 }
 void footer(Sheet& s,float width){base(s,width+4);}
+void heading(Sheet& s,float x,float y,float width,float height,const std::wstring& title){
+    stripes(s,x,y,width,height);
+    label(s,title,x+width-26,y+height/2,height*.62f,width-52,PAINT_WHITE,SIDE_RIGHT,0,true);
+}
 void rosette(Sheet& s,float x,float y,float size){orbit(s,x,y,size);}
 unsigned difficulty(int n){
     static constexpr unsigned colors[]={0xff6fd3ff,0xffffe27a,0xffff7a6b,0xffc08bff};

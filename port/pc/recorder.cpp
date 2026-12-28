@@ -21,6 +21,7 @@
 #include "../../decomp/src/session.h"
 #include "../../decomp/tests/judge_state.hpp"
 #include "copy.hpp"
+#include "practice.hpp"
 #include "recorder.hpp"
 #include "room.hpp"
 #include "store.hpp"
@@ -111,7 +112,7 @@ unsigned chartSum(){
 unsigned judgeSum(){const auto& s=state();return playSum(s.data(),s.size());}
 unsigned pointsNow(){auto* s=Tune()->Score(0);return unsigned(s->Base())+unsigned(s->ChainBonus());}
 void recordFrame(){
-    const bool wanted=recordsPlays();
+    const bool wanted=recordsPlays()&&!practiceOn();
     if(!wanted&&!play)return;
     auto* t=Tune();
     const bool song=flow::hasTask("CGameMainTask")&&Options()->controllers<MODE_TUTORIAL&&t->judges.size()==1;
@@ -154,6 +155,19 @@ void recordFrame(){
     if(!live)return;
     live->input(t->frame+1,heldNow());
     if(t->frame%kMarkEvery==0){live->known(t->frame+1);liveReady=live->stream().size();}
+}
+bool testInput(unsigned& bits){
+    static std::vector<unsigned> all;
+    static bool read=false;
+    if(!std::exchange(read,true)){
+        std::ifstream in(settingText("test.input",""));
+        for(unsigned n;in>>n;)all.push_back(n);
+    }
+    if(all.empty()||!flow::hasTask("CGameMainTask")||Tune()->step_!=STEP_PLAY)return false;
+    // The song goes on by a frame before they are filed, and then for the frame after that.
+    const size_t frame=size_t(Tune()->frame)+2;
+    bits=frame<all.size()?all[frame]:0;
+    return true;
 }
 void endPlays(){
     if(play&&setting("link.keep",0)){play->end(end);keep(*play);}

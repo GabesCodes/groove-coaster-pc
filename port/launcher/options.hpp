@@ -10,6 +10,7 @@ const Values defaults{
     {"picture.modern",0},{"picture.waits",0},{"hd.mode",0},{"hd.cache",0},{"sound.way",0},
     {"delay.sound",0},{"delay.picture",0},{"volume.music",100},{"volume.effects",100},
     {"start.quick",0},{"list.open",1},{"menu.limits",0},{"song.away",0},{"missions.notices",1},{"link.menu",1},{"discord.status",0},
+    {"practice.lead",1},
     {"hd.jackets",0},{"hd.typography",0},{"hd.navigators",0},{"hd.avatars",0},{"hd.menus",0},{"hd.titles",0}
 };
 /** Presets leave personal calibration, controls, card, launch destination and volumes alone. */

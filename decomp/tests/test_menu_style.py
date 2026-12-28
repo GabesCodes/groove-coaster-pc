@@ -56,9 +56,9 @@ def capture(name, commands):
 
 
 if __name__ == "__main__":
-    menus = {"options": "DDDDDDBDDD", "pause": "", "records": "DDB", "finder": "DBDDDD",
-             "missions": "DDDBD", "courses": "DDDDBD", "picture": "DDDDDDBDDDB", "timing": "DDDDDDBBB",
-             "sound": "DDDDDDBDDDDBDD", "exclusive": "DDDDDDBDDDDBDDB",
-             "display": "DDDDDDBDDDBDDDDD", "link": "DDDDDB"}
+    menus = {"options": "DDDDDDDBDDD", "pause": "", "records": "DDB", "finder": "DBDDDD",
+             "missions": "DDDBD", "courses": "DDDDBD", "picture": "DDDDDDDBDDDB", "timing": "DDDDDDDBBB",
+             "sound": "DDDDDDDBDDDDBDD", "exclusive": "DDDDDDDBDDDDBDDB",
+             "display": "DDDDDDDBDDDBDDDDD", "link": "DDDDDB"}
     for menu in sys.argv[1:] or menus:
         capture(menu, menus[menu])

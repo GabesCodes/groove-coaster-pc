@@ -40,6 +40,7 @@
 #include "../pc/recorder.hpp"
 #include "../pc/records.hpp"
 #include "../pc/pages.hpp"
+#include "../pc/practice.hpp"
 #include "../pc/preview.hpp"
 #include "../pc/sides.hpp"
 #include "../pc/speakers.hpp"
@@ -454,7 +455,7 @@ void openPanels(){
         pc::setPanelOrders("DB");
         pc::openSongMenu();
     }
-    if(song&&args.leave&&pc::songRuns()&&Tune()->frame==args.leave){args.leave=0;pc::setPanelOrders("DDB");pc::openSongMenu();}
+    if(song&&args.leave&&pc::songRuns()&&Tune()->frame==args.leave){args.leave=0;pc::setPanelOrders("UB");pc::openSongMenu();}
     const bool menu=pc::menuKey(),options=pc::optionsAsked();
     if(boot<7||pc::rushing()){
         if(menu&&boot<7&&!pc::rushing())DestroyWindow(flow::window);
@@ -583,6 +584,9 @@ int run(){
                 if(flow::hasTask(p.screen.c_str())){p.opened=main;p.from=p.until?0:p.from+main;p.to=p.until?-1:p.to+main;}
                 else if(p.until&&main%p.period<3)bits|=p.bits;
             }else if(main>=p.from&&main<=p.to&&(!p.period||(main-p.from)%p.period<3))bits|=p.bits;
+#ifdef PC_EDITION
+            pc::testInput(bits);
+#endif
             flow::pressForTest(bits);
         }
 #ifdef PC_EDITION
@@ -591,7 +595,7 @@ int run(){
             pc::panelFrame(pc::menuKey());
             pc::watchSides();                  // the window can change its size meanwhile
             pc::expectShot(shotDue());
-            if(flow::beginFrame(0xff000000)){pc::showPanel();flow::endFrame();}
+            if(pc::panelShows()&&flow::beginFrame(0xff000000)){pc::showPanel();flow::endFrame();}
             ++main;
             goto over;
         }
@@ -644,6 +648,7 @@ int run(){
         }
 #ifdef PC_EDITION
         pc::watchSong();
+        pc::watchPractice();
         pc::watchMissions();
         pc::watchCourses();
         pc::watchMatch();
@@ -681,6 +686,7 @@ int run(){
 #ifdef PC_EDITION
             pc::showMissionNotice();
             pc::showCourseStrip();
+            pc::showPracticeStrip();
 #endif
             order("draw");
             flow::endFrame();

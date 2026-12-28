@@ -3631,12 +3631,11 @@ static int Browse(CSeq_Base* script)
     if (pc::favoriteSign() && moving == MOVE_NONE) {
         ToggleFavorite(script);
     }
-    if (pc::freePlay()) {              // no time limit, but a sign to stop
-        if (pc::watchForStop() || pc::courseBegins()) {
-            result = LIST_DECIDED;     // for the script the same as a song, see Decide()
-            return 1;
-        }
-    } else
+    if (pc::courseBegins() || (pc::freePlay() && pc::watchForStop())) {
+        result = LIST_DECIDED;         // for the script the same as a song, see Decide()
+        return 1;
+    }
+    if (!pc::freePlay())               // that has no time limit
 #endif
     if (Rule()->alternate == 0 && timeLeft > 0.0f) {
         timeLeft = max(timeLeft - LIMIT_SECONDS(), 0.0f);

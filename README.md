@@ -79,6 +79,7 @@ How to host and join: [Play with friends](#play-with-friends).
 ![The song finder in a wide window: the chosen song with its jacket and charts, and the list of what was found](docs/images/wide-finder.webp)
 
 - **Pause, restart and leave** a song at any time. It goes on after a count of three.
+- **Practice** a part of a song: skim to it, set its start and end, and repeat it without a stop. Nothing of it counts.
 - **Free Play:** as many songs as you like. **Favorites** have their own tab.
 - **Find a song** by title, artist, difficulty or level, or show only your favorites or what you have not cleared. In a wide window the chosen song stands large beside the list, with your best results.
 - **Records** of all 2,867 charts: best scores, ranks, progress by level.

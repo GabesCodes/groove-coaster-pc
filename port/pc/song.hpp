@@ -12,6 +12,10 @@ bool songRuns();
 void openSongMenu();
 /** Begins the running song again, at once. Nothing happens unless a song runs. */
 void restartSong();
+/** The song that is loading begins without its page with the controls. */
+void skipIntroduction();
+/** Takes back what the running song has counted on the card so far, for practice. The rest is only counted at its end. */
+void takeBackHits();
 /** Goes back to the song list at once. The song counts for nothing. Nothing happens unless a song runs. */
 void leaveSong();
 /** Watches the songs: once a frame, after the game's tasks. */
