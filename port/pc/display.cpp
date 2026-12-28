@@ -86,13 +86,14 @@ void watchSpeed(){
     slowFrames+=ms>1000./60*1.35;
     // Beside a friend nobody can wait so long, and less of it can be felt.
     if(++watched<(match?std::min(kWatch,150):kWatch))return;
-    const bool slow=slowFrames>watched/(match?6:4);
+    const bool slow=slowFrames>watched/(match?6:4),bad=slowFrames>watched/4;
     watched=slowFrames=0;
-    static int again=0;            // how many times one after the other
-    if(!slow){again=0;return;}
+    static int again=0;            // how many times one after the other it was bad
+    again=bad?again+1:0;
+    if(!slow)return;
     if(scaleNow()>1)mostScale=scaleNow()-1;
     else if(smoothMotion()&&!tooSmooth)tooSmooth=true;
-    else{if(++again>2&&simplerFriends())again=0;return;}
+    else{if(again>2&&simplerFriends())again=0;return;} // the last thing to go is a friend's picture
     flow::note("The graphics card is too slow for this picture: now %d times the size, %s",scaleNow(),tooSmooth?"60 a second":"smooth if wanted");
     dropDisplay();
 }
