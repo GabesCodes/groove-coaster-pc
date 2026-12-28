@@ -3,9 +3,9 @@
     python decomp/tests/test_update.py [folder with Play.exe] [--github] [--only=<case>]
 
 Every case has a small folder of its own with the real launcher in it. The game in
-it is a stand-in, because only its file matters here. With --github the launcher
-asks the real repository instead, which needs `gh` with a sign-in as long as the
-repository is private. Works without a display.
+it is a stand-in, because only its file matters here. With --github an older
+launcher updates itself from the real repository instead, which needs `gh` with a
+sign-in as long as the repository is private. Works without a display.
 """
 import concurrent.futures
 import ctypes
@@ -332,15 +332,37 @@ def nobody(play):
 
 
 def github(play):
-    """Asks the real repository, as a build that is one older. That is this program with another number in it."""
+    """A whole update from the real repository. `play` has to be a launcher with a lower number than the newest release:
+    set BuildNumber lower, build the launcher, and set it back."""
     place = folder(play)
-    app = Launcher(place)
-    app.click(GET)
-    until(lambda: app.tone() in ("good", "found", "problem"), "no answer", 60)
-    app.draw("github")
-    tone = app.tone()
-    app.close()
-    return "GitHub answered, the page is " + tone
+    before = tree(place)
+    p = subprocess.Popen([place / "Play.exe"], cwd=place, startupinfo=subprocess.STARTUPINFO(dwFlags=1, wShowWindow=4),
+                         env={k: v for k, v in os.environ.items() if k != "GC4MAX_UPDATE_TEST"})
+    STARTED.append(p)
+    window = until(lambda: windows(p.pid), "no window")[0][0]
+    r = wintypes.RECT()
+    user.GetClientRect(window, ctypes.byref(r))
+
+    def click(at):
+        """Clicks. The launcher saves no pictures here, but drawing still tells it where its buttons are."""
+        user.SendMessageW(window, 0x318, 0, 4)                            # WM_PRINTCLIENT
+        for message in (0x201, 0x202):
+            user.SendMessageW(window, message, 0, round(at[0] * r.right / 1000) | round(at[1] * r.bottom / 686) << 16)
+
+    begin = time.time()
+    click(GET)
+    # "Update now" is there as soon as GitHub has answered. Until then the click does nothing.
+    until(lambda: p.poll() is not None or (time.sleep(1.5), click(NOW))[0], "the update did not end", 90)
+    assert p.returncode == 0
+    new_one = until(lambda: [w for w in windows(None) if program(w[1]) == place / "Play.exe"], "the new launcher did not start")[0]
+    user.PostMessageW(new_one[0], 0x10, 0, 0)
+    until(lambda: not windows(new_one[1]), "the new launcher did not close")
+    now, old = tree(place), tree(place / "previous-build", ())
+    assert all(now[k] == v for k, v in OWN.items()), "something of the player changed"
+    assert old["Play.exe"] == before["Play.exe"] and now["Play.exe"] != before["Play.exe"]
+    readme = now["README.txt"].decode("utf-8").splitlines()[1]
+    hashes = [k + " " + hashlib.sha256(now[k]).hexdigest() for k in ("Play.exe", "gc471_pc.exe")]
+    return f"updated from GitHub in {time.time() - begin:.0f} s to {readme}\n    " + "\n    ".join(hashes)
 
 
 def main():
@@ -352,7 +374,12 @@ def main():
     only = next((a[7:] for a in sys.argv if a.startswith("--only=")), "")
     play = (pathlib.Path(given[0]) if given else ROOT / "build/Win32/Release").joinpath("Play.exe").read_bytes()
     if "--github" in sys.argv:
-        print(github(play))
+        try:
+            print("ok ", github(play))
+        finally:
+            for p in STARTED:
+                if p.poll() is None:
+                    p.kill()
         return
     whole = package(BUILD + 1, new(play))
     middle = bytearray(whole)
