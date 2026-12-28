@@ -23,6 +23,11 @@ bool isFavorite(int song);
  */
 bool toggleFavorite(int song);
 /**
+ * Whether favorites have changed outside of the song list, so that it has to look again.
+ * @param now  They have changed just now. Otherwise the answer is given once.
+ */
+bool favoritesTouched(bool now=false);
+/**
  * Whether the player gives the sign for it: both sticks together. Once for each time.
  *
  * Call it once a frame, after readSticks().

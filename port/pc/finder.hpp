@@ -1,7 +1,7 @@
 /**
  * @file
- * Finds a song among all of the list: by letters of its title or artist, by difficulty and level, and by what the
- * player has reached.
+ * Finds a song among all of the list: by letters of its title or artist, by difficulty and level, among the favorites, and by what the
+ * player has reached. The same page gives a song to the queue of a room, and a chart to a course.
  */
 #pragma once
 #include <functional>
@@ -13,9 +13,7 @@ enum Reached {
     REACHED_ALL,                   ///< All.
     REACHED_NOT_PLAYED,            ///< Never played.
     REACHED_NOT_CLEARED,           ///< Not cleared yet.
-    REACHED_NO_CHAIN,              ///< Without a full chain.
-    REACHED_FAVORITE,              ///< Favorites.
-    REACHED_COUNT                  ///< Number of these.
+    REACHED_NO_CHAIN               ///< Without a full chain.
 };
 /**
  * The song list is open and shows these songs. For `selectmusic.cpp`.
@@ -30,7 +28,7 @@ bool canFind();
 void openFinder();
 /**
  * Opens the same page to choose a chart among all that there are, also without a list. It begins with the favorites, if
- * there are any.
+ * there are any. In a room it goes on where the player has left it.
  * @param pick  Gets the song and the difficulty. Not called when the player goes back.
  * @param charts  Ask for a difficulty. Else it is -1.
  */

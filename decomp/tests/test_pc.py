@@ -278,7 +278,7 @@ def panels(exe):
     wait = ["--repeat", "-CSelectGameTask:60:16"]                  # presses until this screen is there, then nothing
     jobs = [("leave", exe, 30000, ["--free", "1", "--leave", "500", *item], card),
             ("restart", exe, 30000, ["--free", "1", "--restart", "500"], card),
-            ("finder", exe, 6000, ["--quick", "--auto", "--list", "UUUUUUUUUUUU", *menu, "--panel", "DBmasakiDDDDDB"], card),
+            ("finder", exe, 6000, ["--quick", "--auto", "--list", "UUUUUUUUUUUU", *menu, "--panel", "DBmasakiDB"], card),
             ("options", exe, 6000, ["--quick", "--auto", "--list", many, *menu, "--panel", "DDDDDDB" "DLL" "DL" "DDDDB" "UUUUUUB" "DRRRR" "DRR" "MMM"], card),
             ("measure", exe, 6000, ["--quick", "--auto", "--list", many, *menu, "--panel", "DDDDDDBBB" + "B" * 45], card),
             ("quick", exe, 6000, ["--auto", "--list", many], card, "start.quick=1"),

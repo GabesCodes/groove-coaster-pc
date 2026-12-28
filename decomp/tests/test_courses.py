@@ -92,7 +92,7 @@ def main():
                 job("courses-stop-after", 17000, OWN + "BDB", *screen("CResultTask")),
                 job("courses-again", 30000, OWN + "BDBB", "--repeat", "CGameMainTask+1500-1503:9000:1024"),
                 job("courses-other-difficulty", 9500, OWN + "B", "--repeat", "CDifficultyTask+60-63:9000:2", "--repeat", "CDifficultyTask+90-93:9000:1"),
-                job("courses-build", 9500, PAGE + "LDB" "Uneu" "DBBBB" "DBDDRBDB" "RDDB", ini=base),
+                job("courses-build", 9500, PAGE + "LDB" "Uneu" "DBBLLLB" "DBURRRBDBDDB" "RDDB", ini=base),
                 job("courses-damaged", 9500, OWN + "B", ini=base + "course.own-1=99999:1 3:9 65:1 x |\ncourse.own-2=|\ncourse.best.own-1=1 2\n"),
                 job("courses-short", 9500, OWN + "B", ini=base + "course.own-1=65:1 |One\n"),
                 ("courses-solo", exe, 9500, ["--auto", *menu, "--panel", OWN + "B"], card, own),

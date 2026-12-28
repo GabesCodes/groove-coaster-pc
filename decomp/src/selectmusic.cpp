@@ -3611,6 +3611,15 @@ static int Browse(CSeq_Base* script)
     pc::listShows(sorting, IdAt(0), hasTab[SORT_MARKED] ? (int)lists[SORT_MARKED].size() : 0);
     if (moving == MOVE_NONE) {
         pc::listReady();
+        if (pc::favoritesTouched()) {  // in the page that finds songs
+            ShowFocus(script->Movie());
+            FillItems();
+            if (sorting == SORT_MARKED) {
+                favoritesChanged = true;
+            } else {
+                RefreshFavorites(script->Movie());
+            }
+        }
         int found = pc::foundSong();
         if (found != -1) {
             GoToSong(script, found);

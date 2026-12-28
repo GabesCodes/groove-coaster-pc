@@ -1,6 +1,8 @@
 /** @file The PC menu backgrounds, lettering and selection strips. */
 #include "theme.hpp"
 #include "wide.hpp"
+#include <cmath>
+#include <memory>
 #include <objidl.h>
 namespace Gdiplus{using std::max;using std::min;}
 #include <gdiplus.h>
@@ -127,18 +129,27 @@ void stripes(Sheet& s,float x,float y,float w,float h){
     band(s,x,y+h/3,w,h/3,0x00190765,0xff0c073f);
 }
 /**
+ * The footer of a page.
+ * @param s  Sheet to draw on.
+ * @param width  Width in pixels.
+ */
+void base(Sheet& s,float width){
+    band(s,-2,1155,width,125,0xff43134a,0xffc23778,true);
+    for(int i=0;i<5;++i)s.box(-2,1162.f+float(i)*23,width,11,0x30200944);
+    s.box(-2,1155,width,1,PAINT_WHITE);
+}
+/**
  * The page behind the lists. Draw only once, including the fine lines.
  * @param s  Sheet to draw on.
+ * @param plain  Without the rosette.
  */
-void backdrop(Sheet& s){
+void backdrop(Sheet& s,bool plain){
     // All of it reaches over the edges, whose outermost pixels would otherwise be half transparent.
     band(s,-2,0,724,1280,0xff322797,0xffdf6082,true);
     s.box(-2,-2,724,4,0xff4110ac);s.box(-2,1278,724,4,0xffc23778);
-    orbit(s,390,546,235);
+    if(!plain)orbit(s,390,546,235);
     stripes(s,-2,0,724,119);
-    band(s,-2,1155,724,125,0xff43134a,0xffc23778,true);
-    for(int i=0;i<5;++i)s.box(-2,1162.f+i*23,724,11,0x30200944);
-    s.box(-2,1155,724,1,PAINT_WHITE);
+    base(s,724);
 }
 /**
  * A white-edged orange cursor tip.
@@ -224,13 +235,62 @@ const std::vector<unsigned>& figure(int& size){
     return dots;
 }
 bool figureWanted(){return withFigure;}
-void page(Sheet& s,const std::wstring& title){
-    static Sheet background;
-    static const bool ready=(backdrop(background),true);
-    (void)ready;
-    s.copyFrom(background);
+void page(Sheet& s,const std::wstring& title,bool wide){
+    static std::unique_ptr<Sheet> backgrounds[2];
+    auto& background=backgrounds[wide];
+    if(!background){
+        background=std::make_unique<Sheet>();
+        backdrop(*background,wide);
+    }
+    s.copyFrom(*background);
     withFigure=false;
-    label(s,capitals(title),694,59,34,665,PAINT_WHITE,SIDE_RIGHT,0,true);
+    label(s,capitals(title),wide?360.f:694.f,59,34,665,PAINT_WHITE,wide?SIDE_MIDDLE:SIDE_RIGHT,0,true);
+}
+void header(Sheet& s,float width,const std::wstring& title){
+    stripes(s,-2,0,width+4,119);
+    label(s,capitals(title),width/2,59,34,665,PAINT_WHITE,SIDE_MIDDLE,0,true);
+}
+void footer(Sheet& s,float width){base(s,width+4);}
+void rosette(Sheet& s,float x,float y,float size){orbit(s,x,y,size);}
+unsigned difficulty(int n){
+    static constexpr unsigned colors[]={0xff6fd3ff,0xffffe27a,0xffff7a6b,0xffc08bff};
+    return colors[n&3];
+}
+void chip(Sheet& s,float x,float y,float width,const std::wstring& text,bool active,bool focus,bool opens,bool possible){
+    const float h=chipHeight,slant=9;
+    band(s,x,y,width,h,active?0xffffffff:focus?0xff8d166f:0xb021134d,active?0xfffff2ff:focus?0xff53219c:0x902b1657,false,
+         {{x+slant,y},{x+width+slant,y},{x+width,y+h},{x,y+h}},focus?0xffffa3dc:active?PAINT_WHITE:0x99e3dcff,focus?2.4f:1.f);
+    const unsigned color=!possible?0x80b7aada:active?pink:focus?unsigned(PAINT_WHITE):unsigned(PAINT_SOFT);
+    label(s,text,x+slant+(opens?12.f:width/2-slant/2),y+h/2,18,width-(opens?46.f:22.f),color,opens?SIDE_LEFT:SIDE_MIDDLE);
+    if(opens){
+        Pen pen(Color(color),2.2f);
+        const PointF arrow[]={{x+width-19,y+h/2-3},{x+width-13,y+h/2+4},{x+width-7,y+h/2-3}};
+        s.graphics().DrawLines(&pen,arrow,3);
+    }
+    if(focus)pointer(s,x+width/2+slant/2,y-5,-1);
+}
+void hints(Sheet& s,const std::vector<Hint>& all,float middle,float y){
+    const auto keyWidth=[&](const Hint& h){return h.kind==Hint::KEY?std::max(30.f,s.widthOf(h.key,16,true)+18):40.f;};
+    float width=-34;
+    for(auto& h:all)width+=keyWidth(h)+10+s.widthOf(h.does,19)+34;
+    float x=middle-width/2;
+    for(auto& h:all){
+        const float key=keyWidth(h);
+        if(h.kind==Hint::KEY){
+            s.box(x,y-14,key,28,0x5a180b38,5,0x99e3dcff);
+            s.write(h.key,x+key/2,y-11,16,PAINT_WHITE,SIDE_MIDDLE,true,key);
+        }else{
+            auto& g=s.graphics();
+            const auto state=g.Save();
+            g.TranslateTransform(x+key/2,y);
+            g.ScaleTransform(.72f,.72f);
+            booster(s,0,0,h.kind==Hint::BUTTON,h.kind==Hint::SIDEWAYS);
+            g.Restore(state);
+        }
+        x+=key+10;
+        s.write(h.does,x,y-13,19,PAINT_SOFT);
+        x+=s.widthOf(h.does,19)+34;
+    }
 }
 void strip(Sheet& s,float y,float h,bool focus,float x,float w){
     const float end=x+w;
@@ -241,12 +301,12 @@ void strip(Sheet& s,float y,float h,bool focus,float x,float w){
         band(s,x-23,y,18,h,0xffff8200,0xffffb84d,true,{{x-23,y+h/2-12},{x-23,y+h/2+12},{x-8,y+h/2}},PAINT_WHITE,2);
     }
 }
-void tabs(Sheet& s,std::initializer_list<const wchar_t*> names,int current,bool focus){
-    const float step=675/float(names.size());
+void tabs(Sheet& s,std::initializer_list<const wchar_t*> names,int current,bool focus,float left,float width){
+    const float step=width/float(names.size());
     int i=0;
     for(auto name:names){
         const bool active=i==current;
-        const float x=12+i*step;
+        const float x=left+float(i)*step;
         band(s,x,120,step,45,active?0xffffffff:0x558572ce,active?0xfffff2ff:0x55bb9bff,false,
              {{x+23,121},{x+step+18,121},{x+step-5,164},{x,164}},PAINT_WHITE,1.4f);
         label(s,capitals(name),x+step/2+9,143,24,step-33,active?pink:PAINT_WHITE,SIDE_MIDDLE,0,!active);
@@ -254,8 +314,23 @@ void tabs(Sheet& s,std::initializer_list<const wchar_t*> names,int current,bool 
         ++i;
     }
 }
-void tag(Sheet& s,float x,float y,float width,const std::wstring& text,unsigned color){
-    band(s,x,y,width,36,color,color,false,{{x+19,y},{x+width+16,y},{x+width-3,y+36},{x,y+36}});
+void star(Sheet& s,float x,float y,float size,bool full){
+    PointF points[10];
+    for(int i=0;i<10;++i){
+        const float r=i%2?size*.42f:size,a=float(i)*.62831853f;
+        points[i]={x+r*std::sin(a),y-r*std::cos(a)};
+    }
+    if(full){
+        SolidBrush brush(Color(0xffffa21f));
+        s.graphics().FillPolygon(&brush,points,10);
+    }
+    Pen pen(Color(full?0xffffe9c4:0xffffa21f),full?1.2f:2.f);
+    pen.SetLineJoin(LineJoinRound);
+    s.graphics().DrawPolygon(&pen,points,10);
+}
+void tag(Sheet& s,float x,float y,float width,const std::wstring& text,unsigned color,bool focus){
+    band(s,x,y,width,36,color,color,false,{{x+19,y},{x+width+16,y},{x+width-3,y+36},{x,y+36}},focus?PAINT_WHITE:0,3);
+    if(focus)pointer(s,x+width/2+8,y-6,-1);
     label(s,capitals(text),x+width/2+8,y+18,18,width-23,ink,SIDE_MIDDLE);
 }
 void button(Sheet& s,float x,float y,float width,const std::wstring& text,const std::wstring& value,bool focus,bool possible,const std::wstring& symbol){

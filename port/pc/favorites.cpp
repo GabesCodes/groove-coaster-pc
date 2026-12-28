@@ -8,6 +8,7 @@
 #include "favorites.hpp"
 #include "free_play.hpp"
 #include "sticks.hpp"
+#include <utility>
 
 namespace pc {
 namespace {
@@ -33,6 +34,10 @@ bool toggleFavorite(int song){
     session->RequestCardUpdate();
     flow::note("Favorite: song %d %s",song,mark?"added":"removed");
     return mark==1;
+}
+bool favoritesTouched(bool now){
+    static bool touched=false;
+    return now?touched=true:std::exchange(touched,false);
 }
 bool favoriteSign(){return sign()==SIGN_TOGETHER&&signFrames()==kHold&&canMark();}
 const char* listHint(){

@@ -5,6 +5,8 @@
 #include "paint.hpp"
 #include "display.hpp"
 #include <objidl.h>
+#include <algorithm>
+#include <cmath>
 #include <map>
 #include <wrl/client.h>
 namespace Gdiplus{using std::max;using std::min;}
@@ -18,6 +20,8 @@ constexpr int kWidth=720,          ///< Width of the screen.
 ComPtr<IDirect3DTexture9> game,    ///< The kept picture of the game. Empty without one.
     panel;                         ///< The sheet that is shown.
 std::map<const Sprite*,ComPtr<IDirect3DTexture9>> moving; ///< Textures of the sprites.
+std::vector<LateSprite> late;      ///< See lateSprites().
+bool noteOnly=false;               ///< See spritesLater().
 float gameRight=1,                 ///< Where the kept picture ends in its texture, 0 to 1.
     gameBottom=1;                  ///< The same downwards.
 /** A corner of a rectangle, already in pixels of the screen. */
@@ -80,21 +84,28 @@ struct Sheet::Tools {
     Gdiplus::FontFamily latin,     ///< For letters.
         japanese;                  ///< For Japanese.
     /** Begins to draw into the pixels. */
-    explicit Tools(unsigned* dots):room(kWidth,kHeight,kWidth*4,PixelFormat32bppARGB,reinterpret_cast<BYTE*>(dots)),on(&room),
+    Tools(unsigned* dots,int wide,int high,float by):room(wide,high,wide*4,PixelFormat32bppARGB,reinterpret_cast<BYTE*>(dots)),on(&room),
         latin(L"Segoe UI"),japanese(L"Yu Gothic UI"){
+        if(by!=1)on.ScaleTransform(by,by);
         on.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
-        on.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
+        // Letters that are fitted to pixels in another size than they were planned for stand too close.
+        on.SetTextRenderingHint(by==1?Gdiplus::TextRenderingHintAntiAliasGridFit:Gdiplus::TextRenderingHintAntiAlias);
     }
 };
-Sheet::Sheet():dots(size_t(kWidth)*kHeight){
+Sheet::Sheet(float width,float height,float scale):room(width),by(scale),wide(int(std::ceil(width*scale))),high(int(std::ceil(height*scale))),dots(size_t(wide)*size_t(high)){
     static ULONG_PTR gdi=[]{ULONG_PTR token=0;Gdiplus::GdiplusStartupInput in;Gdiplus::GdiplusStartup(&token,&in,nullptr);return token;}();
     (void)gdi;
-    tools=std::make_unique<Tools>(dots.data());
+    tools=std::make_unique<Tools>(dots.data(),wide,high,by);
 }
 Gdiplus::Graphics& Sheet::graphics(){return tools->on;}
 void Sheet::copyFrom(const Sheet& other){std::copy(other.dots.begin(),other.dots.end(),dots.begin());}
 Sheet::~Sheet()=default;
 void Sheet::clear(){tools->on.Clear(Gdiplus::Color(0,0,0,0));}
+void Sheet::startAt(float y){
+    tools->on.ResetTransform();
+    tools->on.ScaleTransform(by,by);
+    tools->on.TranslateTransform(0,-y);
+}
 void Sheet::box(float x,float y,float w,float h,unsigned color,float radius,unsigned edge){
     Gdiplus::GraphicsPath path;
     if(radius<=0)path.AddRectangle(Gdiplus::RectF(x,y,w,h));
@@ -108,6 +119,39 @@ void Sheet::box(float x,float y,float w,float h,unsigned color,float radius,unsi
     tools->on.FillPath(&brush,&path);
     if(edge){Gdiplus::Pen pen(tint(edge),2);tools->on.DrawPath(&pen,&path);}
 }
+float Sheet::widthOf(const std::wstring& text,float size,bool bold){
+    const bool far_=std::any_of(text.begin(),text.end(),[](wchar_t c){return c>=0x2e80;});
+    const auto& family=far_&&tools->japanese.IsAvailable()?tools->japanese:tools->latin;
+    const Gdiplus::Font font(family.IsAvailable()?&family:Gdiplus::FontFamily::GenericSansSerif(),size,bold?Gdiplus::FontStyleBold:Gdiplus::FontStyleRegular,
+                             Gdiplus::UnitPixel);
+    Gdiplus::StringFormat format(Gdiplus::StringFormat::GenericTypographic());
+    format.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap|Gdiplus::StringFormatFlagsMeasureTrailingSpaces);
+    Gdiplus::RectF box;
+    tools->on.MeasureString(text.c_str(),-1,&font,Gdiplus::PointF(0,0),&format,&box);
+    return box.Width;
+}
+std::vector<std::wstring> Sheet::wrapped(const std::wstring& text,float size,float first,float rest,bool bold,size_t most){
+    std::vector<std::wstring> out;
+    size_t from=0;
+    while(from<text.size()&&out.size()<most){
+        const float space=out.empty()?first:rest;
+        // Halves the piece until it fits, then lets it grow again letter by letter.
+        size_t low=from+1,top=text.size();
+        while(low<top){
+            const size_t middle=(low+top+1)/2;
+            if(widthOf(text.substr(from,middle-from),size,bold)<=space)low=middle;else top=middle-1;
+        }
+        size_t end=low;
+        if(end<text.size()){
+            const auto gap=text.find_last_of(L" \x3000",end);
+            if(gap!=text.npos&&gap>from)end=gap+1;
+            if(text[end-1]>=0xd800&&text[end-1]<0xdc00&&end>from+1)--end; // not through the middle of a letter
+        }
+        out.push_back(text.substr(from,end-from));
+        from=end;
+    }
+    return out;
+}
 void Sheet::write(const std::wstring& text,float x,float y,float size,unsigned color,Side side,bool bold,float width){
     const bool far_=std::any_of(text.begin(),text.end(),[](wchar_t c){return c>=0x2e80;});
     const auto& family=far_&&tools->japanese.IsAvailable()?tools->japanese:tools->latin;
@@ -117,7 +161,7 @@ void Sheet::write(const std::wstring& text,float x,float y,float size,unsigned c
     format.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
     format.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
     format.SetAlignment(side==SIDE_LEFT?Gdiplus::StringAlignmentNear:side==SIDE_MIDDLE?Gdiplus::StringAlignmentCenter:Gdiplus::StringAlignmentFar);
-    const float w=width>0?width:side==SIDE_LEFT?kWidth-x:side==SIDE_RIGHT?x:2*std::min(x,kWidth-x);
+    const float w=width>0?width:side==SIDE_LEFT?room-x:side==SIDE_RIGHT?x:2*std::min(x,room-x);
     const float left=side==SIDE_LEFT?x:side==SIDE_RIGHT?x-w:x-w/2;
     const auto lines=1+std::count(text.begin(),text.end(),L'\n');
     Gdiplus::SolidBrush brush(tint(color));
@@ -146,8 +190,11 @@ void showSheet(const Sheet& sheet,bool changed){
     if(changed||!panel)fill(panel,D3DFMT_A8R8G8B8,sheet.pixels(),kWidth*4);
     if(panel)draw(panel.Get(),0,0,kWidth,kHeight,0xffffffff);
 }
+void spritesLater(bool later){late.clear();noteOnly=later;}
+const std::vector<LateSprite>& lateSprites(){return late;}
 void showSprite(const Sprite* sprite,float x,float y,float w,float h,float alpha){
     if(!sprite||flow::noPicture||alpha<=0||sprite->dots.empty())return;
+    if(noteOnly){late.push_back({sprite,x,y,w,h,alpha});return;}
     auto& t=moving[sprite];
     if(!t){
         D3DLOCKED_RECT room{};

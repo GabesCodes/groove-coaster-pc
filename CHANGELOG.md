@@ -1,6 +1,14 @@
 # All builds
 
-The newest is first. Each build has a tag, `pc-1` to `pc-26`, at the commit that it was made from. The songs are the arcade's in all of them.
+The newest is first. Each build has a tag, `pc-1` to `pc-27`, at the commit that it was made from. The songs are the arcade's in all of them.
+
+## PC-27, 2026-12-28
+
+- **A new song finder,** the same one for Free Play, the queue of a Link Play room, and your own courses. Every song has its jacket and all of its levels. In a wide window the chosen song stands large at the left, with its full title and your best result on every chart.
+- **Favorites** are one press away, and the key `*` or both sticks together mark a song right there.
+- What you typed and chose is still there when you open it again, and the song you were on stays chosen when you filter.
+- **Link Play room:** chat, room and queue use the whole width of a wide window, sharp at every size. The chat can be scrolled, a text you began stays while you look for a song, and free seats make room for the next song.
+- While you pick a song for the room, you see who is there, what waits, and what is said.
 
 ## PC-26, 2026-12-27
 

@@ -20,15 +20,22 @@ enum Paint : unsigned {
 };
 /** Where a text is written, in relation to the given place. */
 enum Side {SIDE_LEFT,SIDE_MIDDLE,SIDE_RIGHT};
-/** A transparent picture as large as the screen. */
+/** A transparent picture, as large as the screen or a part of a wide window. */
 class Sheet {
 public:
-    /** Makes an empty one. */
-    Sheet();
+    /**
+     * Makes an empty one.
+     * @param width   Its width, in the pixels that everything is drawn in.
+     * @param height  Its height.
+     * @param scale   How many of its own pixels there are for one of those: letters stay sharp in a large window.
+     */
+    explicit Sheet(float width=720,float height=1280,float scale=1);
     /** Frees it. */
     ~Sheet();
     /** Makes everything transparent. */
     void clear();
+    /** Everything is drawn so much further up from now on, for a part of a page that begins there. */
+    void startAt(float y);
     /**
      * Fills a rectangle with round corners.
      * @param x       Left edge.
@@ -52,16 +59,36 @@ public:
      * @param width  Room for it, 0 for all.
      */
     void write(const std::wstring& text,float x,float y,float size,unsigned color,Side side=SIDE_LEFT,bool bold=false,float width=0);
+    /** Width of a text as write() draws it. */
+    float widthOf(const std::wstring& text,float size,bool bold=false);
+    /**
+     * Breaks a text into lines, at a gap if there is one.
+     * @param text   The text.
+     * @param size   Height of the letters.
+     * @param first  Room for the first line.
+     * @param rest   Room for the others.
+     * @param bold   Bold letters.
+     * @param most   Lines at most. What is left over is lost.
+     */
+    std::vector<std::wstring> wrapped(const std::wstring& text,float size,float first,float rest,bool bold=false,size_t most=6);
     /** The same drawing surface for gradients, paths and lettering. */
     Gdiplus::Graphics& graphics();
     /** Copies the whole background before any lettering.
      * @param other  The finished sheet.
      */
     void copyFrom(const Sheet& other);
-    /** The pixels, 720 in a row, each ARGB with straight alpha. */
+    /** The pixels, across() in a row, each ARGB with straight alpha. */
     const unsigned* pixels()const{return dots.data();}
+    /** Its own pixels in a row. */
+    int across()const{return wide;}
+    /** Rows of them. */
+    int down()const{return high;}
 private:
     struct Tools;                  ///< The objects of GDI+.
+    float room,                    ///< Width in the pixels that everything is drawn in.
+        by;                        ///< See Sheet().
+    int wide,                      ///< See across().
+        high;                      ///< See down().
     std::vector<unsigned> dots;    ///< The picture.
     std::unique_ptr<Tools> tools;  ///< Draws into #dots.
 };
@@ -96,6 +123,19 @@ struct Sprite {
  * @param alpha   0 invisible to 1 solid.
  */
 void showSprite(const Sprite* sprite,float x,float y,float w,float h,float alpha=1);
+/** A sprite that is drawn later, see spritesLater(). */
+struct LateSprite {
+    const Sprite* sprite;          ///< The picture.
+    float x,                       ///< Its middle, in pixels of the page.
+        y,                         ///< The same downwards.
+        w,                         ///< Width.
+        h,                         ///< Height.
+        alpha;                     ///< 0 invisible to 1 solid.
+};
+/** Forgets the sprites of the last frame. From now on showSprite() only notes them, if wanted: over the parts of a page `wide.cpp` draws them. */
+void spritesLater(bool later);
+/** Those that were noted in this frame. */
+const std::vector<LateSprite>& lateSprites();
 /** Draws a rectangle of one color. */
 void showBar(float x,float y,float w,float h,unsigned color);
 }

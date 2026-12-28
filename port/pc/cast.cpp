@@ -6,8 +6,14 @@
 #include "../../decomp/src/catalog.h"
 #include "cast.hpp"
 #include "finder.hpp"
+#include "hd.hpp"
 #include "lobby.hpp"
+#include "theme.hpp"
+#include <condition_variable>
+#include <deque>
+#include <mutex>
 #include <objidl.h>
+#include <thread>
 namespace Gdiplus{using std::max;using std::min;}
 #include <gdiplus.h>
 #include <algorithm>
@@ -63,6 +69,116 @@ template<class F> Gdiplus::Bitmap* keep(std::map<int,Picture>& all,int id,F make
     const auto at=all.find(id);
     return (at!=all.end()?at:all.emplace(id,make()).first)->second.get();
 }
+// ---- Jackets that another thread reads
+constexpr int kThumb=88,           ///< Pixels of a small jacket.
+    kArt=196;                      ///< Pixels of a jacket in the game's files, from (1, 1) on.
+constexpr size_t kThumbs=420,      ///< Small ones that are kept, about 13 MB.
+    kLarge=10,                     ///< Large ones that are kept.
+    kAsked=40;                     ///< Jobs that wait at most. Older ones are forgotten, and asked for again if they are still seen.
+/** What the thread has to read. */
+struct Job {
+    int song;                      ///< The song.
+    bool large;                    ///< For jacketLarge().
+    std::string file;              ///< The game's file.
+    std::filesystem::path better;  ///< That of the HD pack. Empty for none.
+    unsigned size;                 ///< Width and height of that.
+    std::string mark;              ///< What the game's file has to be for that, see hdMark().
+};
+/** A picture that is kept. */
+struct Kept {
+    Picture picture;               ///< It. Empty when there is none.
+    unsigned long long used=0;     ///< When it was asked for the last time.
+};
+std::map<int,Kept> thumbs,         ///< Small jackets by song.
+    larges;                        ///< Large ones.
+unsigned long long uses=0;         ///< Counts the questions for them.
+unsigned came=0;                   ///< See castCount().
+int packOf=-1;                     ///< The HD pack that #larges is from, see hdPack(), and whether it was used.
+std::mutex lock;                   ///< For everything down to #ending.
+std::condition_variable wake;      ///< There is something to do.
+std::deque<Job> jobs;              ///< What is to be read, the newest first.
+std::vector<std::pair<Job,Picture>> ready; ///< What was read.
+int busy=-1;                       ///< The song that is read just now, -1 for none.
+bool busyLarge=false,              ///< See Job::large, for #busy.
+    ending=false;                  ///< The thread shall end.
+std::thread reader;                ///< It.
+/** A picture in another size. */
+Picture resized(Gdiplus::Bitmap& from,int size){
+    auto out=std::make_unique<Gdiplus::Bitmap>(size,size,PixelFormat32bppPARGB);
+    Gdiplus::Graphics g(out.get());
+    g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+    g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
+    Gdiplus::ImageAttributes how;
+    how.SetWrapMode(Gdiplus::WrapModeTileFlipXY);
+    g.DrawImage(&from,Gdiplus::Rect(0,0,size,size),0,0,INT(from.GetWidth()),INT(from.GetHeight()),Gdiplus::UnitPixel,&how);
+    return out;
+}
+/** Does a job. On the thread. */
+Picture fetch(const Job& job){
+    if(job.large&&!job.better.empty())try{
+        std::vector<char> sheet;
+        unsigned head[32]{};
+        if(flow::readFile(job.file.c_str(),sheet)&&sheet.size()>=sizeof head){
+            memcpy(head,sheet.data(),sizeof head);
+            if(head[4]<=4096&&head[3]<=4096&&sheet.size()>=sizeof head+size_t(head[4])*head[3]*4&&hdMark(sheet.data()+sizeof head,int(head[4]*4),head[4],head[3])==job.mark){
+                const auto dots=HdReader().read(job.better,job.size,job.size);
+                Gdiplus::Bitmap all(INT(dots.width),INT(dots.height),INT(dots.width*4),PixelFormat32bppRGB,reinterpret_cast<BYTE*>(const_cast<std::uint32_t*>(dots.dots.data())));
+                return resized(all,int(std::min(dots.width,768u)));
+            }
+        }
+    }catch(const std::exception&){}    // then the game's own
+    auto own=read(job.file,1,1,kArt,kArt);
+    return own&&!job.large?resized(*own,kThumb):std::move(own);
+}
+/** The thread. */
+void readLoop(){
+    for(;;){
+        Job job;
+        {
+            std::unique_lock l(lock);
+            wake.wait(l,[]{return ending||!jobs.empty();});
+            if(ending)return;
+            job=std::move(jobs.front());
+            jobs.pop_front();
+            busy=job.song;busyLarge=job.large;
+        }
+        auto picture=fetch(job);
+        std::lock_guard l(lock);
+        ready.emplace_back(std::move(job),std::move(picture));
+        busy=-1;
+    }
+}
+/** Has the thread read a jacket, if it does not do so already. */
+void ask(int song,bool large){
+    const auto* s=song>=0&&song<=Avatars()->lastSong?Avatars()->Song(song):nullptr;
+    if(!s||!s->art)return;
+    std::lock_guard l(lock);
+    if(busy==song&&busyLarge==large)return;
+    const auto same=[&](const Job& j){return j.song==song&&j.large==large;};
+    if(const auto at=std::find_if(jobs.begin(),jobs.end(),same);at!=jobs.end()){std::rotate(jobs.begin(),at,at+1);return;}
+    if(std::any_of(ready.begin(),ready.end(),[&](auto& r){return same(r.first);}))return;
+    Job job{song,large,std::string("data/stage/2d/")+s->art+"_menu.dds",{},0,{}};
+    if(large){
+        unsigned width=0,height=0;
+        job.better=hdFile(job.file,{1,1,kArt,kArt},width,height,job.mark);
+        job.size=width;
+        if(width!=height)job.better.clear();
+    }
+    jobs.push_front(std::move(job));
+    if(jobs.size()>kAsked)jobs.pop_back();
+    if(!reader.joinable())reader=std::thread(readLoop);
+    wake.notify_one();
+}
+/** Forgets what was not asked for the longest time. */
+void forget(std::map<int,Kept>& all,size_t most){
+    while(all.size()>most)all.erase(std::min_element(all.begin(),all.end(),[](auto& a,auto& b){return a.second.used<b.second.used;}));
+}
+/** Looks into a map, and asks the thread for what is not there. */
+Kept* find(std::map<int,Kept>& all,int song,bool large){
+    if(const auto at=all.find(song);at!=all.end()){at->second.used=++uses;return &at->second;}
+    ask(song,large);
+    return nullptr;
+}
 /** The message with an id. NULL for none, and for the first one, which is only there for tests. */
 const MessageData* message(int id){const auto* m=id>0&&id<=0xffff?Avatars()->Message(id):nullptr;return m&&m->name&&*m->name&&m->enabled?m:nullptr;}
 }
@@ -90,6 +206,31 @@ Gdiplus::Bitmap* jacketPicture(int song){
         const auto* s=song>=0&&song<=Avatars()->lastSong?Avatars()->Song(song):nullptr;
         return s&&s->art?read(std::string("data/stage/2d/")+s->art+"_menu.dds",1,1,196,196):Picture{};
     });
+}
+Gdiplus::Bitmap* jacketThumb(int song,bool* none){
+    const auto* k=find(thumbs,song,false);
+    if(none)*none=k&&!k->picture;
+    return k?k->picture.get():nullptr;
+}
+Gdiplus::Bitmap* jacketLarge(int song){
+    if(const int pack=hdUses(HD_JACKETS)?hdPack():-1;pack!=packOf){packOf=pack;larges.clear();} // the player has another pack now, or none
+    const auto* k=find(larges,song,true);
+    return k?k->picture.get():nullptr;
+}
+unsigned castCount(){
+    std::vector<std::pair<Job,Picture>> now;
+    {std::lock_guard l(lock);now.swap(ready);}
+    for(auto& [job,picture]:now){
+        (job.large?larges:thumbs)[job.song]={std::move(picture),++uses};
+        ++came;
+    }
+    if(!now.empty()){forget(thumbs,kThumbs);forget(larges,kLarge);}
+    return came;
+}
+void placeThumb(Sheet& s,int song,float x,float y,float size){
+    if(auto* p=jacketThumb(song)){place(s,p,x,y,size,size);return;}
+    s.box(x,y,size,size,0x66000020);
+    theme::icon(s,L"Music",x+size/2,y+size/2,size*.45f);
 }
 bool stickerThere(int id){return message(id)!=nullptr;}
 const std::vector<int>& allStickers(){
@@ -149,5 +290,10 @@ const Sprite* spriteOf(Gdiplus::Bitmap* picture){
     }
     return s.get();
 }
-void dropCast(){sprites.clear();titles.clear();stickers.clear();avatars.clear();jackets.clear();}
+void dropCast(){
+    {std::lock_guard l(lock);ending=true;jobs.clear();}
+    wake.notify_all();
+    if(reader.joinable())reader.join();
+    ready.clear();thumbs.clear();larges.clear();
+    sprites.clear();titles.clear();stickers.clear();avatars.clear();jackets.clear();}
 }

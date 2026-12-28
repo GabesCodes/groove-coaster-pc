@@ -18,14 +18,14 @@
 namespace pc {
 namespace {
 std::vector<std::unique_ptr<Page>> pages; ///< The open pages, the uppermost one last.
-std::unique_ptr<Sheet> sheet,      ///< What they are drawn into. Made with the first page.
-    besides[2];                    ///< What is at the left and the right of a page in a wide window. Made when a page wants that.
-unsigned drawing=0,                ///< Counts the times that the page was drawn.
-    drawn[2]{};                    ///< The same for #besides.
-std::wstring shown[2];             ///< What they show, see Page::sideShows().
-const Page* shownOf=nullptr;       ///< Of which page.
-bool wasWide=false,                ///< See wideNow(), at that time.
-    stays=false;                   ///< The last page is closed, but still shown, see Page::lasts().
+std::unique_ptr<Sheet> sheet;      ///< What they are drawn into. Made with the first page.
+std::vector<DrawnPane> parts;      ///< The parts of the uppermost page in a wide window. Empty when it has none.
+unsigned drawing=0,                ///< Counts the times that something was drawn.
+    versions=0;                    ///< Counts the pictures of parts.
+const Page* shownOf=nullptr;       ///< The page that #parts belong to.
+SIZE drawnFor{};                   ///< Size of the window at that time.
+bool drawnWide=false;              ///< See wideNow(), at that time.
+bool stays=false;                  ///< The last page is closed, but still shown, see Page::lasts().
 double took=0,                     ///< Milliseconds for drawing pages.
     longest=0;                     ///< The most for one.
 bool changed=false,                ///< #sheet is new and not yet on the graphics card.
@@ -125,26 +125,59 @@ void redraw(){
     if(flow::noPicture)return;
     LARGE_INTEGER rate,from,to;
     QueryPerformanceFrequency(&rate);QueryPerformanceCounter(&from);
-    sheet->clear();
     ++drawing;
-    wasWide=wideNow();
-    if(!pages.empty()&&wasWide&&pages.back()->sides())for(const bool right:{false,true}){
-        auto& s=besides[right];
-        auto now=pages.back()->sideShows(right);
-        if(s&&shownOf==pages.back().get()&&shown[right]==now)continue;
-        shown[right]=std::move(now);
-        if(!s)s=std::make_unique<Sheet>();
-        ++drawn[right];
-        s->clear();
-        pages.back()->drawSide(*s,right);
+    const SIZE size=wideWindow();
+    const float width=pageWidth(),scale=std::clamp(float(size.cy)/1280,.5f,2.f);
+    auto wanted=!pages.empty()&&width>720?pages.back()->panes(width):std::vector<Pane>{};
+    if(!wanted.empty()){
+        const auto* top=pages.back().get();
+        // Title band and footer go on from edge to edge, without a seam where the page's own picture ends.
+        const auto title=pages.back()->wideHeading();
+        wanted.insert(wanted.begin(),{{-width/2,0,width,119,title,[=](Sheet& s){theme::header(s,width,title);}},
+            {-width/2,1155,width,125,L"footer",[=](Sheet& s){theme::footer(s,width);}}});
+        const bool same=shownOf==top&&drawnFor.cx==size.cx&&drawnFor.cy==size.cy&&!parts.empty();
+        auto before=std::move(parts);
+        if(!same)before.clear();
+        parts.clear();
+        const auto take=[&](auto fits){                                // one of the last picture that nobody needs any more
+            const auto at=std::find_if(before.begin(),before.end(),[&](auto& p){return p.sheet&&fits(p);});
+            return at==before.end()?DrawnPane{}:std::move(*at);
+        };
+        for(auto& w:wanted){
+            auto p=take([&](auto& o){return o.w==w.w&&o.h==w.h&&o.shows==w.shows;});
+            p.x=w.x;p.y=w.y;p.w=w.w;p.h=w.h;
+            parts.push_back(std::move(p));
+        }
+        for(size_t i=0;i<wanted.size();++i)if(auto& p=parts[i];!p.sheet){
+            auto& w=wanted[i];
+            p.sheet=take([&](auto& o){return o.w==w.w&&o.h==w.h;}).sheet;
+            if(!p.sheet)p.sheet=std::make_unique<Sheet>(w.w,w.h,scale);
+            p.shows=std::move(w.shows);
+            p.version=++versions;
+            p.sheet->clear();
+            p.sheet->startAt(w.y);
+            w.draw(*p.sheet);
+        }
+        if(!same){
+            sheet->clear();
+            theme::page(*sheet,L"",true);
+            changed=true;
+        }
+        shownOf=top;
+    }else{
+        parts.clear();
+        shownOf=nullptr;
+        sheet->clear();
     }
-    shownOf=pages.empty()?nullptr:pages.back().get();
-    if(!pages.empty())pages.back()->draw(*sheet);
+    drawnFor=size;
+    drawnWide=wideNow();
+    if(!parts.empty()){}
+    else if(!pages.empty())pages.back()->draw(*sheet);
     else if(counting){
         const auto number=std::to_wstring((count+kStep-1)/kStep);
         theme::count(*sheet,number);
     }
-    changed=true;
+    if(parts.empty())changed=true;
     QueryPerformanceCounter(&to);
     const double ms=double(to.QuadPart-from.QuadPart)*1000/double(rate.QuadPart);
     took+=ms;longest=std::max(longest,ms);
@@ -152,6 +185,8 @@ void redraw(){
 /** Lets the game go on. */
 void resume(){
     held=leaving=counting=stays=false;
+    parts.clear();
+    shownOf=nullptr;
     dropPictures();
     runSound();
     runClock();
@@ -204,7 +239,9 @@ bool panelOpen(){return held;}
 void panelFrame(bool key){
     if(!leaving){
         const auto m=moves(key);
-        if(!pages.empty()&&(pages.back()->update(m)||(pages.back()->sides()&&wasWide!=wideNow()))&&!closing&&!leaving)redraw();
+        const SIZE size=wideWindow();
+        const bool other=size.cx!=drawnFor.cx||size.cy!=drawnFor.cy||wideNow()!=drawnWide; // the window has another size, or lost its wide picture
+        if(!pages.empty()&&(pages.back()->update(m)||other)&&!closing&&!leaving)redraw();
         if(closing){
             closing=false;
             const bool last=!pages.empty()&&pages.back()->lasts();
@@ -224,16 +261,19 @@ void showPanel(){
     showPicture(pages.empty()&&!stays?0.f:.35f);
     if(!pages.empty()||counting||stays)showSheet(*sheet,changed);
     changed=false;
+    spritesLater(!parts.empty());
     if(!pages.empty())pages.back()->drawLive();
 }
 
-const Sheet* pageSide(bool right,unsigned& version){
-    version=drawn[right];
-    return stays||(!pages.empty()&&!leaving&&pages.back()->sides())?besides[right].get():nullptr;
+const std::vector<DrawnPane>& pageParts(){return parts;}
+float pageWidth(){
+    if(!wideNow())return 720;
+    const SIZE size=wideWindow();
+    return 1280*float(size.cx)/float(size.cy);
 }
 void dropPanel(){
     if(drawing)flow::note("Pages were drawn %u times, %.1f ms each, %.1f at most",drawing,took/drawing,longest);
-    pages.clear();sheet.reset();for(auto& s:besides)s.reset();dropCast();dropPictures();held=false;}
+    pages.clear();sheet.reset();parts.clear();dropCast();dropPictures();held=false;}
 
 std::wstring clipboardText(){
     std::wstring out;

@@ -75,7 +75,7 @@ How to host and join: [Play with friends](#play-with-friends).
 
 - **Pause, restart and leave** a song at any time. It goes on after a count of three.
 - **Free Play:** as many songs as you like. **Favorites** have their own tab.
-- **Find a song** by title, artist, difficulty or level, or show only what you have not cleared.
+- **Find a song** by title, artist, difficulty or level, or show only your favorites or what you have not cleared. In a wide window the chosen song stands large beside the list, with your best results.
 - **Records** of all 2,867 charts: best scores, ranks, progress by level.
 - **Missions:** three new ones every day and long ones, for the game's own rewards.
 - **Courses:** four new ones every day, two for each level, and up to twelve of your own.

@@ -8,10 +8,6 @@
 #include "finder.hpp"
 #include "panels.hpp"
 #include "records.hpp"
-#include "wide.hpp"
-#include <objidl.h>
-namespace Gdiplus{using std::max;using std::min;}
-#include <gdiplus.h>
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -22,50 +18,29 @@ namespace {
 constexpr int kAcross=4,           ///< Stickers in a row.
     kDown=3,                       ///< Rows that are shown.
     kSongs=9;                      ///< Songs of the queue that are shown.
-constexpr float kLeft=44,          ///< Left edge of the columns.
-    kWide=632;                     ///< Their width.
+constexpr float kBottom=1132,      ///< Where the columns end, above the footer.
+    kEdge=30;                      ///< Room at the left and right of a column on its own sheet, for the cursor.
+constexpr Column kTab{44,632,kBottom}, ///< A column that is a tab of the page.
+    kTabMiddle{60,600,kBottom};    ///< The middle there.
+/** The columns beside each other: left edges, to the right of the window's middle, and widths. */
+struct Columns {float chat,middle,queue,chatWide,middleWide,queueWide;};
+/** Plans them. The talk gets the most. False when the window is too narrow, so that they are tabs. */
+bool planColumns(float wide,float needs,Columns& c){
+    constexpr float gap=44;
+    const float all=std::min(wide-76,2180.f),room=all-2*gap;
+    if(all<1690)return false;
+    c.middleWide=needs?needs:room*.305f;
+    c.chatWide=(room-c.middleWide)*.52f;
+    c.queueWide=room-c.middleWide-c.chatWide;
+    c.chat=-all/2;c.middle=c.chat+c.chatWide+gap;c.queue=c.middle+c.middleWide+gap;
+    return true;
+}
 /** All cells of the stickers: the navigator's voice, then the pictures. */
 std::vector<int> cells(){
     std::vector<int> all{kVoice};
     const auto& pictures=allStickers();
     all.insert(all.end(),pictures.begin(),pictures.end());
     return all;
-}
-/** Width of a text as Sheet::write() draws it. */
-float widthOf(Sheet& s,const std::wstring& text,float size,bool bold){
-    static const Gdiplus::FontFamily latin(L"Segoe UI"),japanese(L"Yu Gothic UI");
-    const bool far_=std::any_of(text.begin(),text.end(),[](wchar_t c){return c>=0x2e80;});
-    const auto& family=far_&&japanese.IsAvailable()?japanese:latin;
-    const Gdiplus::Font font(family.IsAvailable()?&family:Gdiplus::FontFamily::GenericSansSerif(),size,bold?Gdiplus::FontStyleBold:Gdiplus::FontStyleRegular,Gdiplus::UnitPixel);
-    Gdiplus::StringFormat format(Gdiplus::StringFormat::GenericTypographic());
-    format.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap|Gdiplus::StringFormatFlagsMeasureTrailingSpaces);
-    Gdiplus::RectF box;
-    s.graphics().MeasureString(text.c_str(),-1,&font,Gdiplus::PointF(0,0),&format,&box);
-    return box.Width;
-}
-/** Breaks a text into lines. The first one has less room. */
-std::vector<std::wstring> wrap(Sheet& s,const std::wstring& text,float size,float first,float rest){
-    std::vector<std::wstring> out;
-    size_t from=0;
-    while(from<text.size()&&out.size()<6){
-        const float room=out.empty()?first:rest;
-        size_t end=text.size();
-        // Halves the piece until it fits, then lets it grow again letter by letter.
-        size_t low=from+1,high=text.size();
-        while(low<high){
-            const size_t middle=(low+high+1)/2;
-            if(widthOf(s,text.substr(from,middle-from),size,false)<=room)low=middle;else high=middle-1;
-        }
-        end=low;
-        if(end<text.size()){
-            const auto gap=text.rfind(L' ',end);
-            if(gap!=text.npos&&gap>from)end=gap+1;
-            if(text[end-1]>=0xd800&&text[end-1]<0xdc00&&end>from+1)--end; // not through the middle of a letter
-        }
-        out.push_back(text.substr(from,end-from));
-        from=end;
-    }
-    return out;
 }
 }
 unsigned seatColor(int seat){
@@ -105,7 +80,19 @@ void drawStickers(const std::function<bool(int,float&,float&)>& spot){
     }
 }
 
+float drawLevels(Sheet& s,int song,float x,float y,float size,bool names){
+    const auto* data=song>=0&&song<=Avatars()->lastSong?Avatars()->Song(song):nullptr;
+    if(data)for(int d=0;d<4;++d)if(chartThere(song,d)){
+        const auto text=(names?std::wstring(difficultyName(d))+L" ":L"")+std::to_wstring(std::min(data->level[d],15));
+        s.write(text,x,y,size,theme::difficulty(d),SIDE_LEFT,true);
+        x+=s.widthOf(text,size,true)+(names?16.f:14.f);
+    }
+    return x;
+}
+
 TalkPanel::Does TalkPanel::update(const Moves& m){
+    if(textOf!=roomVisit()){textOf=roomVisit();text.clear();back=0;}
+    if(const auto lines=talkLines();lines!=seen){if(back)back=std::min(back+int(lines-seen),int(pc::talk().size())-1);seen=lines;}
     const auto all=cells();
     const int many=int(all.size()),rows=(many+kAcross-1)/kAcross;
     if(!m.typed.empty()){
@@ -113,7 +100,15 @@ TalkPanel::Does TalkPanel::update(const Moves& m){
             if(c==8){if(!text.empty())text.pop_back();}
             else if(text.size()<kSayMost)text+=c;
         }
-        at=-1;
+        at=kText;back=0;
+        return CHANGED;
+    }
+    if(at==kSaid){
+        if(m.right){beep("SE_MOVE");return LEAVES;}
+        if(m.up){if(!begins){++back;beep("SE_MES_SEL");}}
+        else if(m.down){if(back)--back;else at=top*kAcross;beep("SE_MES_SEL");}
+        else if(m.button||m.left){at=kText;back=0;beep("SE_MES_SEL");}
+        else return NOTHING;
         return CHANGED;
     }
     if(m.button){
@@ -126,73 +121,81 @@ TalkPanel::Does TalkPanel::update(const Moves& m){
     const int before=at;
     if(m.left&&at>0&&at%kAcross)--at;
     else if(m.right)++at;
-    else if(m.up)at=at<0?std::min(many-1,(top+kDown-1)*kAcross):at>=kAcross?at-kAcross:at;
-    else if(m.down&&at>=0)at=at/kAcross<rows-1?std::min(many-1,at+kAcross):-1;
+    else if(m.up)at=at<0?std::min(many-1,(top+kDown-1)*kAcross):at>=kAcross?at-kAcross:pc::talk().empty()?at:kSaid;
+    else if(m.down&&at>=0)at=at/kAcross<rows-1?std::min(many-1,at+kAcross):kText;
     else return NOTHING;
     if(at>=0)top=std::clamp(top,at/kAcross-kDown+1,at/kAcross);
     if(at!=before)beep("SE_MES_SEL");
     return CHANGED;
 }
-void TalkPanel::draw(Sheet& s,bool focus)const{
+void TalkPanel::draw(Sheet& s,const Column& c,bool focus)const{
+    const float hint=c.bottom-28,line=hint-66,tray=line-168,floor=tray-14,x=c.x,w=c.w;
     // What was said, from the newest one up.
-    float y=744;
     const auto& lines=pc::talk();
-    if(lines.empty()||!inRoom())s.write(L"Say hello!",360,430,24,PAINT_FAINT,SIDE_MIDDLE);
-    s.box(kLeft-8,176,kWide+16,576,0x7a180b38,10,0x55e3dcff);
-    for(size_t i=lines.size();i-->0;){
+    const bool scrolls=focus&&at==kSaid;
+    s.box(x-6,176,w+12,floor-176,0x7a180b38,10,scrolls?0xffffa3dc:0x55e3dcff);
+    if(lines.empty()||!inRoom())s.write(L"Say hello!",c.middle(),(176+floor)/2-20,23,PAINT_FAINT,SIDE_MIDDLE);
+    float y=floor-10;
+    begins=true;
+    for(size_t i=lines.size()-std::min(lines.size(),size_t(std::max(0,back)));i-->0;){
         const auto& l=lines[i];
+        const auto next=[&](float h){y-=h;return y>=184;};
+        begins=false;
         if(l.seat<0){
-            y-=28;
-            if(y<184)break;
-            s.write(l.text,360,y,19,PAINT_YELLOW,SIDE_MIDDLE,false,kWide-20);
-            continue;
+            if(!next(28))break;
+            s.write(l.text,c.middle(),y,18,PAINT_YELLOW,SIDE_MIDDLE,false,w-20);
+        }else{
+            const float name=std::min(150.f,s.widthOf(l.name,20,true)),from=x+22+name;
+            if(l.sticker){
+                if(!next(48))break;
+                s.write(l.name,x+10,y+10,20,seatColor(l.seat),SIDE_LEFT,true,150);
+                if(l.sticker==kVoice)s.write(L"♪  the navigator speaks",from,y+10,20,PAINT_SOFT,SIDE_LEFT,false,360);
+                else place(s,stickerPicture(l.sticker),from,y+2,168,42);
+                if(l.times>1)theme::lettering(s,L"×"+std::to_wstring(l.times),l.sticker==kVoice?from+250:from+182,y+23,26,90,theme::pink,SIDE_LEFT,2);
+            }else{
+                const auto said=s.wrapped(l.text,21,w-38-name,w-42);
+                if(!next(float(said.size())*28+4))break;
+                s.write(l.name,x+10,y+1,20,seatColor(l.seat),SIDE_LEFT,true,150);
+                for(size_t n=0;n<said.size();++n)s.write(said[n],n?x+26:from,y+float(n)*28,21,PAINT_WHITE,SIDE_LEFT,false,n?w-32:w-28-name);
+            }
         }
-        const float name=std::min(150.f,widthOf(s,l.name,20,true));
-        if(l.sticker){
-            y-=48;
-            if(y<184)break;
-            s.write(l.name,kLeft+8,y+10,20,seatColor(l.seat),SIDE_LEFT,true,150);
-            const float x=kLeft+20+name;
-            if(l.sticker==kVoice)s.write(L"♪  the navigator speaks",x,y+10,20,PAINT_SOFT,SIDE_LEFT,false,360);
-            else place(s,stickerPicture(l.sticker),x,y+2,168,42);
-            if(l.times>1)theme::lettering(s,L"×"+std::to_wstring(l.times),l.sticker==kVoice?x+250:x+182,y+23,26,90,theme::pink,SIDE_LEFT,2);
-            continue;
-        }
-        const auto said=wrap(s,l.text,22,kWide-36-name,kWide-40);
-        y-=float(said.size())*28+4;
-        if(y<184)break;
-        s.write(l.name,kLeft+8,y+1,20,seatColor(l.seat),SIDE_LEFT,true,150);
-        for(size_t n=0;n<said.size();++n)s.write(said[n],n?kLeft+24:kLeft+20+name,y+float(n)*28,22,PAINT_WHITE,SIDE_LEFT,false,n?kWide-30:kWide-26-name);
+        begins=i==0;
     }
+    if(back)s.write(L"▼  newer",x+w-10,floor-30,16,theme::pink,SIDE_RIGHT,true);
     // The stickers
     const auto all=cells();
+    const float step=(w+4)/float(kAcross);
     for(int row=0;row<kDown;++row)for(int n=0;n<kAcross;++n){
         const int i=(top+row)*kAcross+n;
         if(i>=int(all.size()))continue;
-        const float x=kLeft+float(n)*158,cell=768+float(row)*52;
+        const float left=x+float(n)*step,cell=tray+float(row)*52,wide=step-4;
         const bool on=focus&&at==i;
-        s.box(x,cell,154,48,on?0xf08d166f:0xb521134d,8,on?0xffffa3dc:0x55e3dcff);
+        s.box(left,cell,wide,48,on?0xf08d166f:0xb521134d,8,on?0xffffa3dc:0x55e3dcff);
         if(all[size_t(i)]==kVoice){
-            theme::icon(s,L"Effects and voices",x+30,cell+24,26);
-            s.write(L"Voice",x+56,cell+10,21,PAINT_WHITE,SIDE_LEFT,true,92);
-        }else place(s,stickerPicture(all[size_t(i)]),x+5,cell+6,144,36);
+            theme::icon(s,L"Effects and voices",left+30,cell+24,26);
+            s.write(L"Voice",left+56,cell+10,21,PAINT_WHITE,SIDE_LEFT,true,wide-60);
+        }else{
+            const float high=std::min(38.f,(wide-10)/4);
+            place(s,stickerPicture(all[size_t(i)]),left+(wide-high*4)/2,cell+24-high/2,high*4,high);
+        }
     }
     const int rows=(int(all.size())+kAcross-1)/kAcross;
-    const float bar=156.f*float(kDown)/float(rows);
-    s.box(kLeft+kWide+3,768,5,152,0x55e3dcff,2);
-    s.box(kLeft+kWide+3,768+(152-bar)*float(top)/float(std::max(1,rows-kDown)),5,bar,theme::pink,2);
+    const float bar=152.f*float(kDown)/float(rows);
+    s.box(x+w+4,tray,4,152,0x40e3dcff,2);
+    s.box(x+w+4,tray+(152-bar)*float(top)/float(std::max(1,rows-kDown)),4,bar,theme::pink,2);
     // The line to type
-    const bool on=focus&&at<0;
-    theme::strip(s,936,54,on,kLeft,kWide);
-    if(text.empty())s.write(on?L"Type something…":L"T: write",kLeft+20,947,24,PAINT_FAINT);
+    const bool on=focus&&at==kText;
+    theme::strip(s,line,54,on,x,w);
+    if(text.empty())s.write(on?L"Type something…":L"T: write",x+20,line+11,24,PAINT_FAINT);
     else{
         // The end of a long text stays visible.
         size_t from=0;
-        while(from<text.size()&&widthOf(s,text.substr(from),24,false)>kWide-60)++from;
-        s.write(text.substr(from)+(on?L"|":L""),kLeft+20,947,24,PAINT_WHITE,SIDE_LEFT,false,kWide-40);
+        while(from<text.size()&&s.widthOf(text.substr(from),24)>w-60)++from;
+        s.write(text.substr(from)+(on?L"|":L""),x+20,line+11,24,PAINT_WHITE,SIDE_LEFT,false,w-40);
     }
-    s.write(on?L"Enter: send.  Up: stickers.  Esc: back to the middle.":focus?L"Button: send, as often as you like.":L"1 to 9 send the first stickers from anywhere.",360,1004,19,PAINT_SOFT,SIDE_MIDDLE);
-    if(talkMode()!=TALK_ALL)s.write(talkMode()==TALK_SILENT?L"Sounds of the others are off.":L"Texts and stickers of the others are off.",360,1034,19,PAINT_YELLOW,SIDE_MIDDLE);
+    if(!focus&&talkMode()!=TALK_ALL)s.write(talkMode()==TALK_SILENT?L"Sounds of the others are off.":L"Texts and stickers of the others are off.",c.middle(),hint,18,PAINT_YELLOW,SIDE_MIDDLE);
+    else s.write(scrolls?L"Up and down: older and newer.  Button: write.":on?L"Enter: send.  Up: stickers, then what was said.":focus?L"Button: send, as often as you like.":L"1 to 9 send the first stickers from anywhere.",
+                 c.middle(),hint,18,PAINT_SOFT,SIDE_MIDDLE,false,w);
 }
 
 std::vector<QueuePanel::Press> QueuePanel::commands(){
@@ -251,45 +254,51 @@ TalkPanel::Does QueuePanel::update(const Moves& m){
     }));
     return TalkPanel::CHANGED;
 }
-void QueuePanel::draw(Sheet& s,bool focus){
+std::wstring QueuePanel::does()const{
+    const auto all=commands();
+    if(at<int(all.size()))return all[size_t(at)]==PRESS_ADD?canQueue()?L"Add a song":L"":L"Change";
+    const size_t n=size_t(at)-all.size();
+    return n>=roomQueue().size()?L"":isHost()?L"Play, move or remove":roomQueue()[n].seat==mySeat()?L"Remove":L"";
+}
+void QueuePanel::draw(Sheet& s,const Column& c,bool focus){
     const auto all=commands();
     const auto& songs=roomQueue();
     const int first=int(all.size());
+    const float x=c.x,w=c.w,middle=c.middle();
     at=std::clamp(at,0,first+int(songs.size())-1);
     top=std::clamp(top,0,std::max(0,int(songs.size())-kSongs));
     float y=182;
     for(int i=0;i<first;++i,y+=60){
         const bool on=focus&&at==i;
         switch(all[size_t(i)]){
-        case PRESS_ADD:theme::button(s,54,y,612,L"Add a song…",L"",on,canQueue());break;
-        case PRESS_LOCK:theme::button(s,54,y,612,L"Others can add songs",queueLocked()?L"No":L"Yes",on);break;
-        case PRESS_ORDER:theme::button(s,54,y,612,L"Next song",queueDraws()?L"By lot":L"In order",on);break;
+        case PRESS_ADD:theme::button(s,x+10,y,w-20,L"Add a song…",L"",on,canQueue());break;
+        case PRESS_LOCK:theme::button(s,x+10,y,w-20,L"Others can add songs",queueLocked()?L"No":L"Yes",on);break;
+        case PRESS_ORDER:theme::button(s,x+10,y,w-20,L"Next song",queueDraws()?L"By lot":L"In order",on);break;
         }
     }
     y+=8;
     if(songs.empty()){
-        s.write(!inRoom()?L"":queueLocked()&&!isHost()?L"Only the host adds songs here.":L"Nothing waits here yet.\nAdd songs, and they come one after the other.",360,y+110,23,PAINT_FAINT,SIDE_MIDDLE);
+        s.write(!inRoom()?L"":queueLocked()&&!isHost()?L"Only the host adds songs here.":L"Nothing waits here yet.\nAdd songs, and they come one after the other.",middle,y+110,22,PAINT_FAINT,SIDE_MIDDLE);
         return;
     }
-    s.write(std::to_wstring(songs.size())+(songs.size()==1?L" song waits":L" songs wait")+(queueDraws()?L", the next one is drawn by lot":L""),360,y,20,PAINT_SOFT,SIDE_MIDDLE);
+    s.write(std::to_wstring(songs.size())+(songs.size()==1?L" song waits":L" songs wait")+(queueDraws()?L", the next one is drawn by lot":L""),middle,y,19,PAINT_SOFT,SIDE_MIDDLE);
     y+=30;
-    for(int i=0;i<kSongs&&top+i<int(songs.size())&&y<1080;++i,y+=78){
+    for(int i=0;i<kSongs&&top+i<int(songs.size());++i,y+=77){
         const auto& q=songs[size_t(top+i)];
         const bool on=focus&&at==first+top+i;
-        theme::strip(s,y,72,on,kLeft,kWide);
-        theme::lettering(s,std::to_wstring(top+i+1),kLeft+34,y+36,26,40,top+i||queueDraws()?PAINT_SOFT:PAINT_YELLOW,SIDE_MIDDLE);
-        place(s,jacketPicture(q.song),kLeft+60,y+7,58,58);
+        theme::strip(s,y,71,on,x,w);
+        theme::lettering(s,std::to_wstring(top+i+1),x+32,y+35,24,40,top+i||queueDraws()?PAINT_SOFT:PAINT_YELLOW,SIDE_MIDDLE);
+        placeThumb(s,q.song,x+58,y+7,57);
         const auto* data=q.song>=0&&q.song<=Avatars()->lastSong?Avatars()->Song(q.song):nullptr;
-        s.write(data?gameText(data->title):L"A song you do not have",kLeft+132,y+8,24,on?PAINT_WHITE:PAINT_SOFT,SIDE_LEFT,true,390);
-        std::wstring levels;
-        if(data)for(int d=0;d<4;++d)if(chartThere(q.song,d))levels+=(levels.empty()?L"":L"  ")+std::to_wstring(std::min(data->level[d],15));
-        s.write(levels,kLeft+132,y+42,18,PAINT_YELLOW);
-        s.write(data?gameText(data->artist):L"",kLeft+260,y+42,18,PAINT_FAINT,SIDE_LEFT,false,260);
-        theme::tag(s,kLeft+kWide-92,y+18,56,std::to_wstring(q.seat+1)+L"P",seatColor(q.seat));
+        s.write(data?gameText(data->title):L"A song you do not have",x+130,y+7,23,on?PAINT_WHITE:PAINT_SOFT,SIDE_LEFT,true,w-240);
+        const float end=drawLevels(s,q.song,x+130,y+41,18,false);
+        s.write(data?gameText(data->artist):L"",end+12,y+42,17,PAINT_FAINT,SIDE_LEFT,false,x+w-118-end);
+        theme::tag(s,x+w-92,y+17,54,std::to_wstring(q.seat+1)+L"P",seatColor(q.seat));
     }
-    if(top+kSongs<int(songs.size()))s.write(L"▼",360,1096,20,PAINT_SOFT,SIDE_MIDDLE);
+    if(top+kSongs<int(songs.size()))s.write(L"▼",middle,y,18,PAINT_SOFT,SIDE_MIDDLE);
 }
 
+bool Hall::together()const{Columns c;return withRoom()&&planColumns(pageWidth(),needs(),c);}
 bool Hall::update(const Moves& m){
     lookingAt(WHERE_ROOM);
     bool changed=false;
@@ -312,31 +321,55 @@ bool Hall::update(const Moves& m){
             beep("SE_MOVE");changed=true;
         }else changed|=middle(m);
     }
-    auto now=shows()+L"/"+std::to_wstring(talkCount())+L"/"+std::to_wstring(inRoom())+std::to_wstring(isHost());
+    auto now=shows()+L"/"+std::to_wstring(castCount())+L"/"+std::to_wstring(talkCount())+L"/"+std::to_wstring(inRoom())+std::to_wstring(isHost());
     return (std::exchange(last,now)!=now)|changed;
 }
 void Hall::draw(Sheet& s){
     theme::page(s,heading());
-    const bool wide=wideNow();
-    if(column==TALK||wide)heard=talkCount();
-    if(!withRoom()||wide)theme::tabs(s,{tab()},0,column==MIDDLE);
+    if(column==TALK)heard=talkCount();
+    if(!withRoom())theme::tabs(s,{tab()},0,true);
     else theme::tabs(s,{heard==talkCount()?L"Chat":L"Chat ●",tab(),roomQueue().empty()?L"Queue":L"Queue ●"},column,true);
-    if(wide||column==MIDDLE)drawMiddle(s,column==MIDDLE);
-    else if(column==TALK)talk.draw(s,true);
-    else queue.draw(s,true);
+    if(column==MIDDLE)drawMiddle(s,kTabMiddle,true);
+    else if(column==TALK)talk.draw(s,kTab,true);
+    else queue.draw(s,kTab,true);
 }
-void Hall::drawSide(Sheet& s,bool right){
-    theme::tabs(s,{right?L"Queue":L"Chat"},0,column==(right?QUEUE:TALK));
-    if(right)queue.draw(s,column==QUEUE);
-    else talk.draw(s,column==TALK);
-}
-std::wstring Hall::sideShows(bool right)const{
-    std::wstring out=(right?queue.looks():talk.looks())+L"/"+std::to_wstring(column==(right?QUEUE:TALK))+std::to_wstring(inRoom())+std::to_wstring(isHost())+
-        std::to_wstring(canQueue())+std::to_wstring(talkMode())+L"/"+std::to_wstring(talkCount());
-    for(int n=0;n<kSeats;++n)out+=L"/"+playerName(n);
-    return out;
+std::vector<Pane> Hall::panes(float wide){
+    Columns c;
+    if(!withRoom()||!planColumns(wide,needs(),c))return {};
+    heard=talkCount();
+    const float own=needs();       // such a middle draws as on a page alone
+    auto common=std::to_wstring(isHost())+std::to_wstring(canQueue())+std::to_wstring(talkMode())+L"/"+std::to_wstring(talkCount());
+    for(int n=0;n<kSeats;++n)common+=L"/"+playerName(n);
+    constexpr float top=96,high=kBottom+18-top;
+    // What can be done now
+    using H=theme::Hint;
+    const auto does_=column==TALK?talk.does():column==QUEUE?queue.does():does();
+    std::vector<H> hints;
+    if(column!=MIDDLE||!own)hints.push_back({H::STICK,L"",column==TALK?talk.moves():L"Choose"}); // the result of a match has nothing to choose
+    hints.push_back({H::SIDEWAYS,L"",L"Columns"});
+    if(!does_.empty())hints.push_back({H::BUTTON,L"",does_});
+    if(column!=TALK){hints.push_back({H::KEY,L"T",L"Write"});hints.push_back({H::KEY,L"1 – 9",L"Stickers"});}
+    hints.push_back({H::KEY,L"Esc",column==MIDDLE?own>0?L"Go on":L"Back to the songs":L"Room"});
+    const auto tabOver=[](Sheet& s,const wchar_t* name,float w,bool on){theme::tabs(s,{name},0,on,kEdge-16,w+20);};
+    return {
+        {c.chat-kEdge,top,c.chatWide+2*kEdge,high,talk.looks()+common+std::to_wstring(column==TALK),
+            [=,this](Sheet& s){tabOver(s,L"Chat",c.chatWide,column==TALK);talk.draw(s,{kEdge,c.chatWide,kBottom},column==TALK);}},
+        {own?c.middle:c.middle-kEdge,top,own?own:c.middleWide+2*kEdge,high,shows()+std::to_wstring(column==MIDDLE),
+            [=,this](Sheet& s){
+                if(own)theme::tabs(s,{tab()},0,column==MIDDLE);else tabOver(s,tab(),c.middleWide,column==MIDDLE);
+                drawMiddle(s,own?kTabMiddle:Column{kEdge,c.middleWide,kBottom},column==MIDDLE);
+            }},
+        {c.queue-kEdge,top,c.queueWide+2*kEdge,high,queue.looks()+common+std::to_wstring(column==QUEUE)+L"/"+std::to_wstring(castCount()),
+            [=,this](Sheet& s){tabOver(s,L"Queue",c.queueWide,column==QUEUE);queue.draw(s,{kEdge,c.queueWide,kBottom},column==QUEUE);}},
+        {-700,1160,1400,118,std::to_wstring(column)+does_+hints[0].does,[=](Sheet& s){theme::hints(s,hints,700,1216);}}};
 }
 void Hall::drawLive(){
-    if(wideNow()||column==MIDDLE)drawStickers([this](int seat,float& x,float& y){return spot(seat,x,y);});
+    Columns c;
+    if(withRoom()&&planColumns(pageWidth(),needs(),c)){
+        const bool own=needs()>0;
+        const Column place=own?kTabMiddle:Column{kEdge,c.middleWide,kBottom};
+        const float from=360+(own?c.middle:c.middle-kEdge);
+        drawStickers([&](int seat,float& x,float& y){const bool there=spot(seat,place,x,y);x+=from;return there;});
+    }else if(column==MIDDLE)drawStickers([this](int seat,float& x,float& y){return spot(seat,kTabMiddle,x,y);});
 }
 }

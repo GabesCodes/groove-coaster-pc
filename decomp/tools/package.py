@@ -90,8 +90,9 @@ What the PC edition adds
   - Timing: screens and speakers at home are later than the cabinet's. "Measure"
     lets you press along with a beat, first by ear, then by eye, and sets both
     delays. At 0, as at first, the game runs exactly like the cabinet.
-  - Find a song: type a part of a title or artist, or choose what to show: not
-    played, not cleared, no full chain, favorites, by difficulty and level.
+  - Find a song: type a part of a title or artist, or choose what to show: all songs
+    or favorites, not played, not cleared, no full chain, by difficulty and level.
+    The key * or both sticks together mark a favorite there too.
   - Records: what you have reached on every chart, from your card. An overview by
     difficulty, your progress by level, and a list of charts to filter and sort,
     with best score, rank, plays and the day of the score. Press the button on a

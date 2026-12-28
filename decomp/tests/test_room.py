@@ -23,6 +23,8 @@ does what a bad network does.
     addresses. The router is `fake_router.py`.
 12. talk: two players who are only this test use the talk and the queue of a real host: texts, stickers, songs that are added, taken out,
     too many, not theirs, and everything in a form that is wrong.
+14. browse: the page that finds songs, by hand in a real host's room, alone and in a wide window. Each choice comes into the queue once, the
+    page goes on where it was left, a text that was begun stays, and friends are heard meanwhile.
 13. doors: strangers at the open port of such a room: silent ones, wrong rooms, noise, floods, and one who knows the room but not its secret.
 
 In every match the friend's play, as his hidden copy shows it, has to be his own: a sum over all that judge and score know is compared every
@@ -45,6 +47,7 @@ import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import test_link  # noqa: E402
+import test_records  # noqa: E402
 from fake_router import Router  # noqa: E402
 from test_seal import LETTERS, Seal  # noqa: E402
 from test_link import OUT, ROOT, compare, game_data, presses, songs, watch  # noqa: E402
@@ -480,7 +483,7 @@ def menus(expect):
         folder.mkdir()
         return Player(name, look, 61 + host, "link.auto=0", "link.test=1", "picture.wide=0", "wide.width=0", "wide.always=0", "test.from=3900", *sets, host=host, blind=False,
                       options=(*opens, folder, "--panel", "DDDDDB" + letters))
-    host = one("menus-host", "DB" + "." * 90 + "BBB" + "." * 12 + "UB", "link.name=HOST", host=True)
+    host = one("menus-host", "DB" + "." * 90 + "BB" + "." * 12 + "UB", "link.name=HOST", host=True)
     guest = one("menus-guest", "DDB" + "testaa" + "." * 40 + "B" + "." * 75 + "B", "link.name=GUEST", "link.avatar=3")
     ran = [p.reach("the song of match 1 runs") for p in (host, guest)]
     for p in (host, guest):
@@ -578,6 +581,45 @@ class Friend(Stranger):
                     new.append((data[1], chr(data[2]), data[3:]))
         self.heard += new
         return new
+
+
+def browse(expect):
+    """Part 14."""
+    songs_ = test_records.catalog()
+
+    def one(name, wide, letters):
+        """A host who uses the page while a friend talks to him. Returns the songs of the queue as the friend hears of them, his texts, the log."""
+        look = next(ports)
+        sets = ["picture.wide=1", "wide.width=1920", "wide.height=1080", "wide.always=1"] if wide else ["picture.wide=0", "wide.width=0", "wide.always=0"]
+        host = Player(f"browse-{name}", look, 95 + wide, "link.auto=0", "link.name=HOST", *sets, host=True,
+                      options=("--list", "U" * 400, "--repeat", "CSelectMusicTask+1400-1403:100000:1024", "--panel", "DDDDDB" + "DB" + "." * 60 + letters))
+        friend = Friend(look_up(look, "TESTAA", 150), "TESTAA", b"ONE")
+        end, said, picks = time.time() + 90, 0, 0
+        while time.time() < end and "the end of it" not in " ".join(d[1:].decode("utf-8", "replace") for s, c, d in friend.heard if c == "t"):
+            friend.listen(.2)
+            now = host.log().count("Picked:")
+            if now != picks or not said:                               # talks while the other one looks for a song
+                picks, said = now, said + 1
+                word = f"message {said}".encode()
+                friend.send(b"At" + number(len(word)) + word)
+                friend.send(b"Ae" + number(1) + number(0))
+        friend.listen(1)
+        host.process.kill()
+        host.process.wait()
+        texts = [d[1:].decode("utf-8", "replace") for s, c, d in friend.heard if c == "t"]
+        queues = [numbers(d)[2::2] for s, c, d in friend.heard if c == "q"]
+        first = [numbers(d)[0] - 1 for s, c, d in friend.heard if c == "g"]
+        return first, queues, texts, [c for s, c, d in friend.heard if c == "e"], host.log()
+
+    # The button stands in the middle, or in a wide window at the top of the queue, where the cursor is at first.
+    find, more, begin = "B" "masaki" "DB", "B" "DB", "t" "12 hello" "M"
+    for name, wide in (("alone", False), ("wide", True)):
+        first, queues, texts, stickers, log = one(name, wide, find + more + begin + ("R" if wide else "") + "B" "M" + "t" " the end of it" "B")
+        picked = [int(s) for s in re.findall(r"Picked: song (\d+) -1", log)]
+        expect(len(picked) == 2 and picked[0] != picked[1] and all(s in songs_ for s in picked), f"browse, {name}: two songs are picked, the second one below the first in the same search: {picked}")
+        expect(picked[:1] == first[-1:] and queues and queues[-1] == picked[1:], f"browse, {name}: each comes once, the first is the room's song {first[-1:]}, the other waits {queues[-1:]}")
+        expect(texts == ["12 hello the end of it"] and not stickers, f"browse, {name}: the text that was begun stays, and its digits are no stickers: {texts}, {len(stickers)} stickers")
+        expect("Failed" not in log and log.count("Pages were") == 0, f"browse, {name}: messages of others meanwhile do no harm")
 
 
 def numbers(data):
@@ -706,7 +748,7 @@ def strangers(expect):
 
 def main():
     """Runs the test. Exit code 1 with a fault."""
-    parts = {"plain": plain, "four": four, "lag": lag, "loss": loss, "cut": cut, "guest": guest_ends, "host": host_ends, "leave": leave, "menus": menus, "strangers": strangers, "internet": internet, "talk": talk, "doors": doors}
+    parts = {"plain": plain, "four": four, "lag": lag, "loss": loss, "cut": cut, "guest": guest_ends, "host": host_ends, "leave": leave, "menus": menus, "strangers": strangers, "internet": internet, "talk": talk, "browse": browse, "doors": doors}
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--only", nargs="*", choices=parts, default=list(parts))
     parser.add_argument("--exe", default=str(EXE))

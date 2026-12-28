@@ -19,6 +19,18 @@ struct Moves {
         back;                      ///< The key for this menu: Escape, or Start of a controller.
     std::wstring typed;            ///< Letters from the keyboard. 8 is the backspace.
 };
+/**
+ * A part of a page in a wide window. It has a sheet of its own. When a part of the same size showed the same before, its picture is taken
+ * again, also in another place: a list that moves on only draws the lines that are new.
+ */
+struct Pane {
+    float x,                       ///< Its left edge, in pixels of the page to the right of the window's middle.
+        y,                         ///< Its upper edge, in pixels of the page.
+        w,                         ///< Width.
+        h;                         ///< Height.
+    std::wstring shows;            ///< Everything that it shows, as a text.
+    std::function<void(Sheet&)> draw; ///< Draws it. Its left edge is 0, but downwards it counts like the page. Not used when #shows was seen before.
+};
 /** A page of a panel. */
 class Page {
 public:
@@ -34,16 +46,14 @@ public:
     virtual void draw(Sheet& sheet)=0;
     /** Draws what moves in every frame, on top of the sheet. */
     virtual void drawLive(){}
-    /** Whether drawSide() has something for the left and the right of a wide window. */
-    virtual bool sides()const{return false;}
     /**
-     * Draws what is beside the page in a wide window, into an empty sheet. It is shown in the middle of that side, as large as the page.
-     * @param sheet  The sheet.
-     * @param right  The right side, else the left one.
+     * The parts of the page in a wide window. Then draw() is not asked, and behind them there is only the background with wideHeading().
+     * @param wide  Width of the window, in pixels of the page.
+     * @return Nothing for a page that looks the same in every window, or when there is not enough room.
      */
-    virtual void drawSide(Sheet&,bool){}
-    /** Everything that a side shows, as a text. It is only drawn again when that has changed: a side takes about 15 ms. */
-    virtual std::wstring sideShows(bool)const{return {};}
+    virtual std::vector<Pane> panes(float){return {};}
+    /** The heading over the parts. */
+    virtual std::wstring wideHeading()const{return {};}
     /** Whether the page stays in sight until the game goes on, because the picture of the game behind it is of no use. */
     virtual bool lasts()const{return false;}
     /** Whether the keyboard types here. Its keys then move nothing, apart from the arrows and Enter. */
@@ -95,13 +105,20 @@ bool panelOpen();
 void panelFrame(bool key);
 /** Draws the panel over the game's picture. Between `flow::beginFrame()` and `flow::endFrame()`. */
 void showPanel();
-/**
- * What is beside the uppermost page, see Page::drawSide(). For `wide.cpp`.
- * @param right         The right side, else the left one.
- * @param[out] version  Changes whenever the sheet does.
- * @return NULL when the page has nothing there.
- */
-const Sheet* pageSide(bool right,unsigned& version);
+/** A drawn part of the uppermost page, for `wide.cpp`. */
+struct DrawnPane {
+    float x=0,                     ///< See Pane.
+        y=0,                       ///< See Pane.
+        w=0,                       ///< See Pane.
+        h=0;                       ///< See Pane.
+    std::unique_ptr<Sheet> sheet;  ///< Its picture.
+    std::wstring shows;            ///< What that shows.
+    unsigned version=0;            ///< Another number for every picture.
+};
+/** Those that there are now. */
+const std::vector<DrawnPane>& pageParts();
+/** Width of the window in pixels of a page, which is 1280 high there. 720 when the page is all that there is. */
+float pageWidth();
 /** Frees all pages and pictures at the end of the program, while sound and graphics are still there. */
 void dropPanel();
 /** Plays a sound of the menus. */

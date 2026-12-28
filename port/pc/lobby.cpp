@@ -60,15 +60,15 @@ std::wstring everything(){
     return out;
 }
 /** Seat, avatar, title and name of a player, and something at the right. */
-void drawPlayer(Sheet& s,int seat,float y,const std::wstring& under,const std::wstring& state,unsigned color){
+void drawPlayer(Sheet& s,int seat,float y,const std::wstring& under,const std::wstring& state,unsigned color,float x=60,float w=600){
     const auto& p=roomPlayer(seat);
-    theme::strip(s,y,84);
-    theme::tag(s,68,y+24,54,std::to_wstring(seat+1)+L"P",seatColor(seat));
-    place(s,avatarPicture(p.avatar),146,y+12,60,60);
-    placeTitle(s,p.title,220,y+7,212,28,SIDE_LEFT);
-    theme::lettering(s,playerName(seat),222,y+56,30,210,PAINT_WHITE);
-    s.write(under,436,y+8,17,PAINT_SOFT,SIDE_LEFT,false,200);
-    s.write(state,634,y+38,25,color,SIDE_RIGHT,true,196);
+    theme::strip(s,y,84,false,x,w);
+    theme::tag(s,x+8,y+24,54,std::to_wstring(seat+1)+L"P",seatColor(seat));
+    place(s,avatarPicture(p.avatar),x+86,y+12,60,60);
+    placeTitle(s,p.title,x+160,y+7,212,28,SIDE_LEFT);
+    theme::lettering(s,playerName(seat),x+162,y+56,30,210,PAINT_WHITE);
+    s.write(under,x+w-26,y+9,17,PAINT_SOFT,SIDE_RIGHT,false,190);
+    s.write(state,x+w-26,y+38,24,color,SIDE_RIGHT,true,196);
 }
 /** Notices when a page has to be drawn again. */
 class Changes {
@@ -81,30 +81,46 @@ public:
 /** The room. */
 class RoomPage:public Hall {
     /** The buttons. */
-    enum Press {PRESS_COPY,PRESS_READY,PRESS_SONG,PRESS_FRIEND,PRESS_LEAVE,PRESS_BACK};
+    enum Press {PRESS_READY,PRESS_COPY,PRESS_SONG,PRESS_FRIEND,PRESS_LEAVE,PRESS_BACK};
     Press on=PRESS_READY;          ///< The chosen button.
     bool over=false,               ///< The room was left.
         copied=false,              ///< The invitation is in the clipboard.
         looked=false;              ///< #on was chosen for the first time.
     /** Those that there are now. */
-    static std::vector<Press> buttons(){
+    std::vector<Press> buttons()const{
         if(!inRoom())return {PRESS_BACK};
         std::vector<Press> all;
+        if(roomOpen())all.push_back(PRESS_READY);
         if(roomOpen()&&isHost()&&roomIsInternet())all.push_back(PRESS_COPY);
-        if(roomOpen())all.insert(all.end(),{PRESS_READY,PRESS_SONG});
+        if(roomOpen()&&!together())all.push_back(PRESS_SONG);          // else it stands beside this, on top of the queue
         if(roomOpen()&&setting("link.test",0)&&roomPlayers()<kSeats)all.push_back(PRESS_FRIEND);
         all.push_back(PRESS_LEAVE);
         return all;
     }
     /** Place of the cursor among them. */
     int place_(const std::vector<Press>& all)const{const auto at=std::find(all.begin(),all.end(),on);return at==all.end()?0:int(at-all.begin());}
+    /** Upper edge of a seat, or of what comes after them. Free ones are low. */
+    static float seatTop(int seat){
+        float y=254;
+        for(int n=0;n<seat;++n)y+=roomPlayer(n).here&&inRoom()?90.f:48.f;
+        return y;
+    }
 protected:
     const wchar_t* heading()const override{return L"Link Play room";}
     const wchar_t* tab()const override{return L"Room";}
+    std::wstring does()const override{
+        const auto all=buttons();
+        switch(all[size_t(place_(all))]){
+        case PRESS_READY:return amReady()?L"Not ready yet":whyNotReady().empty()?L"Ready":L"";
+        case PRESS_COPY:return roomInvitation().empty()?L"":L"Copy";
+        case PRESS_LEAVE:return L"Leave";
+        default:return L"Choose";
+        }
+    }
     std::wstring shows()const override{return everything()+std::to_wstring(buttons().size())+std::to_wstring(roomInvitation().empty());}
-    bool spot(int seat,float& x,float& y)const override{
+    bool spot(int seat,const Column& c,float& x,float& y)const override{
         if(!roomPlayer(seat).here)return false;
-        x=470;y=296+float(seat)*90;
+        x=c.x+c.w*.68f;y=seatTop(seat)+42;
         return true;
     }
     bool middle(const Moves& m)override{
@@ -114,6 +130,7 @@ protected:
         if(!looked&&roomOpen()){   // a host who is alone needs the invitation first, everybody else is asked whether he is ready
             looked=true;
             on=isHost()&&roomPlayers()<2?roomIsInternet()?PRESS_COPY:PRESS_SONG:PRESS_READY;
+            if(on==PRESS_SONG&&together())column=QUEUE;                // the same button stands there
             return true;
         }
         const int many=int(all.size()),at=place_(all);
@@ -140,57 +157,70 @@ protected:
         }
         return true;
     }
-    void drawMiddle(Sheet& s,bool focus)override{
-        theme::strip(s,174,72);
+    void drawMiddle(Sheet& s,const Column& c,bool focus)override{
+        const float x=c.x,w=c.w,middle=c.middle(),end=x+w-26;
+        theme::strip(s,176,70,false,x,w);
         if(roomIsInternet()){      // the invitation has the host's address in it, so it is copied and never shown
-            theme::lettering(s,L"Over the internet, encrypted",84,195,25,550,PAINT_WHITE);
-            s.write(isHost()?roomDoor():L"Whoever has the invitation can come in.",84,212,19,!isHost()?PAINT_FAINT:doorOpen()?kGood:PAINT_YELLOW,SIDE_LEFT,false,550);
+            theme::lettering(s,L"Over the internet, encrypted",x+24,197,24,w-50,PAINT_WHITE);
+            s.write(isHost()?roomDoor():L"Whoever has the invitation can come in.",x+24,213,18,!isHost()?PAINT_FAINT:doorOpen()?kGood:PAINT_YELLOW,SIDE_LEFT,false,w-50);
         }else{
-            theme::lettering(s,L"Room code",84,195,25,220,PAINT_WHITE);
-            s.write(isHost()?L"Friends choose Join a room and type it.":L"On your own network.",84,212,18,PAINT_FAINT,SIDE_LEFT,false,340);
+            theme::lettering(s,L"Room code",x+24,197,24,220,PAINT_WHITE);
+            s.write(isHost()?L"Friends choose Join a room and type it.":L"On your own network.",x+24,213,17,PAINT_FAINT,SIDE_LEFT,false,340);
             std::wstring code;
-            for(const char c:roomCode())code+=std::wstring(code.empty()?L"":L" ")+wchar_t(c);
-            s.write(code,632,184,38,PAINT_YELLOW,SIDE_RIGHT,true,230);
+            for(const char l:roomCode())code+=std::wstring(code.empty()?L"":L" ")+wchar_t(l);
+            s.write(code,end,186,36,PAINT_YELLOW,SIDE_RIGHT,true,230);
         }
         for(int n=0;n<kSeats;++n){
-            const float y=254.f+float(n)*90;
+            const float y=seatTop(n);
             const auto& p=roomPlayer(n);
-            if(!p.here||!inRoom()){theme::strip(s,y,84);s.write(L"Free",360,y+27,24,PAINT_FAINT,SIDE_MIDDLE);continue;}
+            if(!p.here||!inRoom()){theme::strip(s,y,42,false,x,w);s.write(L"Free",middle,y+8,19,PAINT_FAINT,SIDE_MIDDLE);continue;}
             const auto [text,color]=stateOf(n);
-            drawPlayer(s,n,y,n==mySeat()?n==hostSeat()?L"You, the host":L"You":n==hostSeat()?L"The host":L"",text,color);
+            drawPlayer(s,n,y,n==mySeat()?n==hostSeat()?L"You, the host":L"You":n==hostSeat()?L"The host":L"",text,color,x,w);
         }
+        // The song of the room. With free seats there is room for more of it.
         const int song=roomSong();
-        theme::strip(s,618,96);
         const auto* data=song>=0&&song<=Avatars()->lastSong?Avatars()->Song(song):nullptr;
+        float y=seatTop(kSeats)+4;
+        const float room=728-y;
+        if(room>=128){
+            s.write(!data?L"No song yet":roomSongPlayed()?L"Played last":L"Up next",middle,y,18,PAINT_SOFT,SIDE_MIDDLE);
+            y+=28;
+        }
+        const float h=std::min(126.f,728-y),art=h-12;
+        theme::strip(s,y,h,false,x,w);
         if(data){
-            place(s,jacketPicture(song),72,624,84,84);
-            theme::lettering(s,gameText(data->title),172,645,28,455,PAINT_WHITE);
-            s.write(gameText(data->artist),172,664,19,PAINT_SOFT,SIDE_LEFT,false,455);
-            std::wstring levels;
-            for(int d=0;d<4;++d)if(chartThere(song,d))levels+=(levels.empty()?L"":L"   ")+std::wstring(difficultyName(d))+L" "+std::to_wstring(std::min(data->level[d],15));
-            s.write(levels,172,688,18,PAINT_YELLOW,SIDE_LEFT,true,290);
-            if(const auto& q=roomQueue();!q.empty())s.write(queueDraws()?L"then one by lot":L"then "+(Avatars()->Song(q[0].song)?gameText(Avatars()->Song(q[0].song)->title):L"…"),634,689,16,PAINT_FAINT,SIDE_RIGHT,false,170);
-        }else s.write(L"No song yet. Everybody can add one.",360,653,23,PAINT_FAINT,SIDE_MIDDLE);
+            place(s,jacketPicture(song),x+12,y+6,art,art);
+            const float left=x+art+30,wide=end-left,step=(h-84)/3;
+            theme::lettering(s,gameText(data->title),left,y+23+step,27,wide,PAINT_WHITE);
+            s.write(gameText(data->artist),left,y+42+step*1.6f,18,PAINT_SOFT,SIDE_LEFT,false,wide);
+            const float levels=drawLevels(s,song,left,y+h-28-step*.4f,17,true);
+            if(const auto& q=roomQueue();!q.empty()&&end-levels>70)
+                s.write(queueDraws()?L"then one by lot":L"then "+(Avatars()->Song(q[0].song)?gameText(Avatars()->Song(q[0].song)->title):L"…"),end,y+h-27-step*.4f,16,PAINT_FAINT,SIDE_RIGHT,false,end-levels-14);
+        }else s.write(L"Everybody can add one.",middle,y+h/2-16,21,PAINT_FAINT,SIDE_MIDDLE);
         const auto why=whyNotReady();
         const auto all=buttons();
         const int at=place_(all);
-        float y=734;
+        int ready=0;
+        for(int n=0;n<kSeats;++n)ready+=roomPlayer(n).here&&roomPlayer(n).state.ready;
+        y=740;
         for(size_t i=0;i<all.size();++i,y+=61){
             const bool here=focus&&at==int(i);
+            const float left=x+50,wide=w-100;
             switch(all[i]){
-            case PRESS_COPY:theme::button(s,110,y,500,copied?L"Copied. Send it to your friends":L"Copy the invitation",L"",here,!roomInvitation().empty());break;
-            case PRESS_READY:theme::button(s,110,y,500,amReady()?L"Not ready yet":L"Ready",L"",here,why.empty());break;
-            case PRESS_SONG:theme::button(s,110,y,500,L"Add a song…",L"",here,canQueue());break;
-            case PRESS_FRIEND:theme::button(s,110,y,500,L"Call a test friend",L"",here);break;
-            case PRESS_LEAVE:theme::button(s,110,y,500,L"Leave the room",L"",here);break;
-            case PRESS_BACK:theme::button(s,110,y,500,L"Back",L"",here);break;
+            case PRESS_READY:theme::button(s,left,y,wide,amReady()?L"Not ready yet":L"Ready",roomPlayers()>1?std::to_wstring(ready)+L" / "+std::to_wstring(roomPlayers()):L"",here,why.empty());break;
+            case PRESS_COPY:theme::button(s,left,y,wide,copied?L"Copied. Send it to your friends":L"Copy the invitation",L"",here,!roomInvitation().empty());break;
+            case PRESS_SONG:theme::button(s,left,y,wide,L"Add a song…",L"",here,canQueue());break;
+            case PRESS_FRIEND:theme::button(s,left,y,wide,L"Call a test friend",L"",here);break;
+            case PRESS_LEAVE:theme::button(s,left,y,wide,L"Leave the room",L"",here);break;
+            case PRESS_BACK:theme::button(s,left,y,wide,L"Back",L"",here);break;
             }
         }
         s.write(!roomTrouble().empty()?roomTrouble():amReady()?L"The song begins when everybody is ready.":!why.empty()?why:L"Everybody picks their own difficulty and item.",
-                360,1050,21,!roomTrouble().empty()?0xffffb0a4:PAINT_WHITE,SIDE_MIDDLE,false,640);
+                middle,1050,20,!roomTrouble().empty()?0xffffb0a4:PAINT_WHITE,SIDE_MIDDLE,false,w+40);
         s.write(isHost()&&roomPlayers()<2&&roomIsInternet()?L"When Windows asks about the network, allow private and public ones.\nWhoever has the invitation can come in and can see your IP address.":
                 isHost()&&roomPlayers()<2?L"When Windows asks about the network, allow private networks.\nYour friends have to be on the same network as you.":
-                L"Left: chat and stickers. Right: the queue. In a match there is no pause.\nEsc goes back to the songs, and you stay in the room.",360,1088,18,PAINT_SOFT,SIDE_MIDDLE);
+                together()?L"In a match there is no pause.\nYou stay in the room when you go back to the songs.":
+                L"Left: chat and stickers. Right: the queue. In a match there is no pause.\nEsc goes back to the songs, and you stay in the room.",middle,1086,17,PAINT_SOFT,SIDE_MIDDLE);
     }
 };
 /** Types a code: with the keyboard, or with the stick, a letter each. */
@@ -416,8 +446,10 @@ class VersusPage:public Hall {
 protected:
     const wchar_t* heading()const override{return L"Match result";}
     const wchar_t* tab()const override{return L"Result";}
+    std::wstring does()const override{return since>=20?L"Continue":L"";}
     std::wstring shows()const override{return everything()+std::to_wstring(since<0?-1:std::min(since,kCount+1)/2)+(since<0?std::to_wstring(age/20%4):L"");}
-    bool spot(int seat,float& x,float& y)const override{
+    float needs()const override{return 720;}
+    bool spot(int seat,const Column&,float& x,float& y)const override{
         const auto at=std::find(seats.begin(),seats.end(),seat);
         if(at==seats.end())return false;
         const auto [left,w]=columnOf(size_t(at-seats.begin()));
@@ -433,7 +465,7 @@ protected:
         if((m.button&&since>=20)||m.back){beep("SE_KETTEI");closePage();return true;}
         return false;
     }
-    void drawMiddle(Sheet& s,bool focus)override{
+    void drawMiddle(Sheet& s,const Column&,bool focus)override{
         const auto* data=song>=0&&song<=Avatars()->lastSong?Avatars()->Song(song):nullptr;
         theme::strip(s,174,84);
         if(data){

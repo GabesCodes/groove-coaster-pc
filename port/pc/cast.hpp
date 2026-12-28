@@ -17,6 +17,22 @@ Gdiplus::Bitmap* stickerPicture(int id);
 Gdiplus::Bitmap* avatarPicture(int avatar);
 /** The jacket of a song, 196 x 196 pixels. NULL when there is none. */
 Gdiplus::Bitmap* jacketPicture(int song);
+/**
+ * A small jacket for a list, 88 x 88 pixels. It is read on another thread, so that a list never waits for the disk.
+ * @param song   The song.
+ * @param[out] none  There is none, and will be none.
+ * @return NULL while it is not there yet. Then castCount() changes as soon as it is.
+ */
+Gdiplus::Bitmap* jacketThumb(int song,bool* none=nullptr);
+/**
+ * The jacket of a song in the best quality: that of the player's HD pack if it is used, else the game's. In the same way.
+ * @param song  The song.
+ */
+Gdiplus::Bitmap* jacketLarge(int song);
+/** Counts the pictures that have come from the other thread. Asking takes them over, so once a frame. */
+unsigned castCount();
+/** Draws a small jacket, or a note where there is none yet. */
+void placeThumb(Sheet& s,int song,float x,float y,float size);
 /** Whether a sticker can be sent. */
 bool stickerThere(int id);
 /** All stickers, those in English first. */

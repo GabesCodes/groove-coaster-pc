@@ -9,16 +9,70 @@ constexpr unsigned ink=0xff241348, ///< Dark type on pale strips.
  * Full page with title band and footer.
  * @param s  Sheet to draw on.
  * @param title  Page heading.
+ * @param wide  Behind the parts of a page in a wide window: the heading in the middle, and no rosette.
  */
-void page(Sheet& s,const std::wstring& title);
+void page(Sheet& s,const std::wstring& title,bool wide=false);
+/**
+ * The title band across a wide window, in one piece.
+ * @param s  Sheet to draw on.
+ * @param width  Width of the window in pixels of a page.
+ * @param title  Page heading.
+ */
+void header(Sheet& s,float width,const std::wstring& title);
+/**
+ * The footer across a wide window, from y=1155 on.
+ * @param s  Sheet to draw on.
+ * @param width  Width of the window in pixels of a page.
+ */
+void footer(Sheet& s,float width);
+/**
+ * The white rosette of fine lines behind a page.
+ * @param s  Sheet to draw on.
+ * @param x  Its middle in pixels.
+ * @param y  The same downwards.
+ * @param size  Its radius.
+ */
+void rosette(Sheet& s,float x,float y,float size);
+/** Color of a difficulty, 0 to 3, as in Records. */
+unsigned difficulty(int n);
+/**
+ * A small slanting choice, such as "Favorites", or a value that can be changed.
+ * @param s  Sheet to draw on.
+ * @param x  Left edge in pixels.
+ * @param y  Vertical position in pixels.
+ * @param width  Width in pixels.
+ * @param text  What it says.
+ * @param active  It is switched on: white with pink letters.
+ * @param focus  Whether the selection is here.
+ * @param opens  It opens a list, so it has a little arrow.
+ * @param possible  Whether it can be chosen.
+ */
+void chip(Sheet& s,float x,float y,float width,const std::wstring& text,bool active,bool focus,bool opens=false,bool possible=true);
+constexpr float chipHeight=38;     ///< Height of chip().
+/** What a key or a booster does, for hints(). */
+struct Hint {
+    enum Kind {KEY,STICK,SIDEWAYS,BUTTON} kind; ///< A key with its name, or a part of a booster.
+    std::wstring key,              ///< Name of the key.
+        does;                      ///< What it does.
+};
+/**
+ * Hints in one line, as in the footer of a wide window.
+ * @param s  Sheet to draw on.
+ * @param all  The hints.
+ * @param middle  Horizontal center in pixels.
+ * @param y  Vertical center in pixels.
+ */
+void hints(Sheet& s,const std::vector<Hint>& all,float middle,float y);
 /**
  * Tabs above a list. The little arrows follow the controller's focus.
  * @param s  Sheet to draw on.
  * @param names  View names in order.
  * @param current  Index of the visible view.
  * @param focus  Whether the selection is here.
+ * @param left  Left edge in pixels.
+ * @param width  Width in pixels.
  */
-void tabs(Sheet& s,std::initializer_list<const wchar_t*> names,int current,bool focus);
+void tabs(Sheet& s,std::initializer_list<const wchar_t*> names,int current,bool focus,float left=12,float width=675);
 /**
  * A dark data strip, with a luminous edge at the cursor.
  * @param s  Sheet to draw on.
@@ -66,8 +120,18 @@ void score(Sheet& s,const std::wstring& value,float x,float middle,float size,fl
  * @param width  Available width in pixels.
  * @param text  Caption to draw.
  * @param color  ARGB tint.
+ * @param focus  Whether the selection is here.
  */
-void tag(Sheet& s,float x,float y,float width,const std::wstring& text,unsigned color);
+void tag(Sheet& s,float x,float y,float width,const std::wstring& text,unsigned color,bool focus=false);
+/**
+ * A star for a favorite.
+ * @param s  Sheet to draw on.
+ * @param x  Its middle in pixels.
+ * @param y  The same downwards.
+ * @param size  Its radius.
+ * @param full  It is one. Else only the outline is drawn.
+ */
+void star(Sheet& s,float x,float y,float size,bool full);
 /**
  * One right-aligned statistic, vertically centered.
  * @param s  Sheet to draw on.

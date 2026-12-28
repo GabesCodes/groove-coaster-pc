@@ -105,6 +105,8 @@ bool doorOpen();
 void leaveRoom();
 /** Whether the player is in a room, or on his way into one. */
 bool inRoom();
+/** Counts the rooms that he went into, so that a page knows whether it is still the same one. */
+unsigned roomVisit();
 /** Whether the connection to the relay is there. */
 bool roomOpen();
 /** Why the player is in no room any more, or a word about the connection. Empty when all is well. */
@@ -123,6 +125,8 @@ const RoomPlayer& roomPlayer(int seat);
 int roomPlayers();
 /** The song that is chosen, -1 for none. */
 int roomSong();
+/** Whether that song was played already, so that another one comes next. */
+bool roomSongPlayed();
 /** The host chooses a song. */
 void setRoomSong(int song);
 /** Why the player cannot be ready. Empty when he can. */
@@ -144,8 +148,10 @@ struct TalkLine {
 };
 /** What was said, the newest last. 60 lines at most. */
 const std::deque<TalkLine>& talk();
-/** Counts everything that changes in talk(). */
+/** Counts everything that changes in talk(), and in the queue. */
 unsigned talkCount();
+/** Lines that there ever were in talk(). */
+unsigned talkLines();
 /** Says something to all, #kSayMost letters at most. Nothing happens for an empty text, or when it is too much at once. */
 void sayText(const std::wstring& text);
 constexpr size_t kSayMost=120;     ///< Letters of a text.

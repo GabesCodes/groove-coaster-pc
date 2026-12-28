@@ -100,6 +100,8 @@ unsigned trip=0,                   ///< ms for the fastest message to the host a
 std::deque<TalkLine> lines;        ///< See talk().
 unsigned changes=0;                ///< See talkCount().
 std::vector<Queued> queue;         ///< See roomQueue().
+unsigned said=0,                   ///< See talkLines().
+    visits=0;                      ///< See roomVisit().
 bool locked=false,                 ///< See queueLocked().
     draws=false,                   ///< See queueDraws().
     played=false,                  ///< The room's song was played.
@@ -209,7 +211,7 @@ void note(TalkLine line){
         tellPlayer(line.seat<0?L"Link Play":line.name,line.sticker?line.sticker==kVoice?L"♪":stickerText(line.sticker):line.text);
     lines.push_back(std::move(line));
     if(lines.size()>60)lines.pop_front();
-    ++changes;
+    ++changes;++said;
 }
 /** The room itself says something. */
 void announce(const std::wstring& text){note({-1,0,1,{},text});}
@@ -573,7 +575,7 @@ void playAlone(){
 void enter(const std::vector<WirePlace>& places,const std::string& name,bool host,const std::string& key=newKey(),const std::string& secret={}){
     code=name;in=true;trouble.clear();
     secretOf=secret;strange=0;
-    lines.clear();queue.clear();locked=draws=played=false;++changes;
+    lines.clear();queue.clear();locked=draws=played=false;++changes;++visits;
     seal.begin(secret);
     me=-1;song=-1;lastRound=round_;
     players={};mine={};mine.round=round_;
@@ -726,6 +728,9 @@ std::wstring whyNotReady(){
 }
 const std::deque<TalkLine>& talk(){return lines;}
 unsigned talkCount(){return changes;}
+unsigned talkLines(){return said;}
+unsigned roomVisit(){return visits;}
+bool roomSongPlayed(){return played;}
 TalkMode talkMode(){return TalkMode(std::clamp(setting("link.talk",TALK_ALL),0,2));}
 /** Whether the player may say something more now. Four in a second, a few more at once. */
 static bool mayTalk(){

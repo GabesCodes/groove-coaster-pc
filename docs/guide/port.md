@@ -65,7 +65,15 @@ Track, notes, avatar, hits, effects and display are never drawn beside the game.
 - `jacket.hpp` is the one place that says which picture a jacket is.
 - The log tells at the end what the game has shown and the arrangement has not, and "no place for a picture" when the game draws one that the arrangement does not know. `test_widescreen.py --menus` compares the first with the short list of things that are left out on purpose, and allows none of the second.
 
-**The PC edition's own pages** keep their size. Their header, colors and footer go on to the sides, and the navigator stands at the edge of the window. Loading, and the page before a song, go on with the outermost pixels of the picture.
+**The PC edition's own pages** keep their size. Their header, colors and footer go on to the sides, and the navigator stands at the edge of the window. A page may have a layout for a wide window instead: `Page::panes()` says which parts it has, where they stand and, as a text, what each of them shows. A part is drawn with GDI+ at the size of the window's pixels, and only when nothing of the same size showed the same before. So a list that moves on draws one new line and moves the others. The song finder and the pages of a Link Play room have such a layout; `drawParts()` in `wide.cpp` shows it. Loading, and the page before a song, go on with the outermost pixels of the picture.
+
+## Finding a song
+
+`finder.cpp` is one page for three purposes: the song list goes to the song, a room gets it for its queue, or a course gets a song and a difficulty. `openFinder()` and `openPicker()` open it. Each purpose keeps its own letters, choices and song for the next time, those of a room as long as the player is in it.
+
+Jackets come from `cast.cpp`. Another thread reads them, the newest wish first, and until one is there a note stands in its place, so the list never waits for the disk. Small ones are kept for 420 songs. The large one is that of the player's HD pack, if it is used.
+
+`test_finder.py` walks through all of it, also as a guest, with nothing found, with two favorites, and looks at pictures in windows of five shapes.
 
 ## HD pictures for the menus
 
@@ -142,7 +150,7 @@ Friends play the same song on their own computers and see each other. They meet 
 
 **What others send is not trusted.** Lengths, numbers and places are checked in one place (`Taker` in `numbers.hpp`, `hear()` in `room.cpp`), messages from another version are not read, and a play that makes no sense only ends the copy that plays it. Before a match the sums of the chart files are compared, and the play carries a sum of its chart too.
 
-**Chat, stickers and queue** are in `panels.cpp` and `room.cpp`. The stickers, titles and avatars are the player's own files of the arcade game, read by `cast.cpp`. Only numbers go over the line. The host has the queue, and the others ask him to change it. Four texts or stickers a second are taken from a player, more are dropped.
+**Chat, stickers and queue** are in `panels.cpp` and `room.cpp`: beside the room in a window at least 1766 units wide (1280 are its height), else as tabs. The stickers, titles and avatars are the player's own files of the arcade game, read by `cast.cpp`. Only numbers go over the line. The host has the queue, and the others ask him to change it. Four texts or stickers a second are taken from a player, more are dropped.
 
 **The result of a match** (`VersusPage`) comes before the arcade's own. Each game sends its points as soon as its result screen begins, and the page waits three seconds at most.
 
