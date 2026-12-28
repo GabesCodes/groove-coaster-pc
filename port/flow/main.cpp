@@ -27,6 +27,7 @@
 #ifdef PC_EDITION
 #include "../pc/copy.hpp"
 #include "../pc/courses.hpp"
+#include "../pc/covers.hpp"
 #include "../pc/discord.hpp"
 #include "../pc/display.hpp"
 #include "../pc/finder.hpp"
@@ -382,6 +383,7 @@ void stop(){
     pc::dropPanel();
     pc::closeRoom();
     pc::closeDiscord();
+    pc::closeCovers();
     pc::closeLink();
     pc::closeSpeakers();
     pc::closeSides();
@@ -506,6 +508,7 @@ int run(){
     pc::keepCrashes(args.profile.c_str(),!args.headless&&!pc::hiddenCopy());
     pc::openSettings(args.profile.c_str());
     pc::keepPlays(args.profile.c_str());
+    pc::keepCovers(args.profile.c_str());
     if(args.pace){for(double hertz:{59.94,60.,75.,100.,119.88,120.,144.,165.,240.})pc::testPace(hertz);pc::testFlip();pc::testLayout();return 0;}
     for(auto& s:args.sets)pc::set(s.substr(0,s.find('=')).c_str(),s.substr(s.find('=')+1));
 #endif

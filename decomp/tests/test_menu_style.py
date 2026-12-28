@@ -57,7 +57,7 @@ def capture(name, commands):
 
 
 if __name__ == "__main__":
-    menus = {"options": "DDDDDDDBDDD", "pause": "", "practice": "DDB", "records": "DDB", "finder": "DBDDDD",
+    menus = {"options": "DDDDDDDBDDDD", "pause": "", "practice": "DDB", "records": "DDB", "finder": "DBDDDD",
              "missions": "DDDBD", "courses": "DDDDBD", "picture": "DDDDDDDBDDDB", "timing": "DDDDDDDBBB",
              "sound": "DDDDDDDBDDDDBDD", "exclusive": "DDDDDDDBDDDDBDDB",
              "display": "DDDDDDDBDDDBDDDDD", "link": "DDDDDB"}

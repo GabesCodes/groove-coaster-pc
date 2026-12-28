@@ -3,8 +3,8 @@
  * Tells the Discord program on this computer what the player does, so that friends see it there: the menu, or the song with its
  * difficulty and the time since it has begun. Off until the player switches it on (`discord.status`).
  *
- * The game talks only to that program, over the named pipe that it has for this, and to nobody on the internet. Without Discord, now or
- * in ten years, nothing happens. Neither the player's name nor anything about a room is sent, only how many are in it.
+ * This talks only to that program, over the named pipe that it has for this, and to nobody on the internet. Only the covers do, which have
+ * a switch of their own, see `covers.hpp`. Without Discord, now or in ten years, nothing happens. Neither the player's name nor anything about a room is sent, only how many are in it.
  *
  * - A message is its kind and its length, four bytes each, the lowest first, and then JSON: #SAY_HELLO first, then #SAY_THIS.
  * - Discord counts the seconds itself. It only has to know when the song has begun, and that changes after a pause.

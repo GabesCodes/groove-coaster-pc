@@ -162,6 +162,7 @@ void openOptions(){
                 default:return L"Shows friends on Discord which song you play.";
                 }
             }(),[]{set("discord.status",!setting("discord.status",0));},[](int){set("discord.status",!setting("discord.status",0));}},
+            choice(L"Discord covers",setting("discord.status",0)?L"Shows the song's cover. Title and artist go to MusicBrainz.":L"Needs Discord status. Title and artist go to MusicBrainz.","discord.covers",0),
             choice(L"Mission messages",L"Tells you after a song when a mission is done.","missions.notices",1),
             {L"Controllers…",L"",L"Opens launcher controls. Changes apply at the next start.",setUpControls,{}},
             {L"Back",L"",L"",[]{closePage();},{}}};

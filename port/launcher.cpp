@@ -11,6 +11,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "mapper_session.hpp"
+#include "json.hpp"
 namespace Gdiplus {using std::min;using std::max;}
 #include <gdiplus.h>
 #include <windowsx.h>

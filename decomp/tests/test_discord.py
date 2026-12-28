@@ -1,6 +1,7 @@
 """The status on Discord, against a stand-in for Discord on this computer. The real one is never asked: the pipe has another name.
 
     python decomp/tests/test_discord.py            # two minutes
+    python decomp/tests/test_discord.py --covers   # only the covers of songs, one minute
     python decomp/tests/test_discord.py --songs    # whole songs with it switched on, three minutes more
 
 Build gc471_pc first, and run `test_pc.py` and `test_whole.py` once, whose card and plays are used.
@@ -13,11 +14,17 @@ Build gc471_pc first, and run `test_pc.py` and `test_whole.py` once, whose card 
 5. It does not know the application: the game asks once and never again.
 6. An older one that does not know `status_display_type`: it gets the status without that.
 7. One that never answers, one that sends nonsense, and one that hangs up in the middle: the game goes on, and ends as fast as always.
-8. `--songs`: judge and score of whole songs are the arcade's in every frame while it is on.
+8. The covers, against a stand-in for MusicBrainz and the Cover Art Archive, which are never asked either: the right release among wrong ones,
+   none, one without a picture, a busy server, one that never answers, broken and huge answers, no network, quitting in the middle, a second
+   start that asks nobody, a song without an artist, without Discord, and switched off.
+9. `--songs`: judge and score of whole songs are the arcade's in every frame while it is on and
+   covers are looked for.
 """
 import argparse
 import concurrent.futures
 import ctypes
+import datetime
+import http.server
 import json
 import os
 import re
@@ -27,6 +34,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 from ctypes import wintypes
 
 from test_link import game_data, song
@@ -35,6 +43,7 @@ from test_pc import BUILD, OUT, ROOT
 EXE = os.environ.get("GC_EXE", str(BUILD / "Release/gc471_pc.exe"))
 NUMBER = "123456789012345678"
 HERE = OUT / "discord"
+COVER = "https://coverartarchive.org/release-group/"
 k = ctypes.WinDLL("kernel32", use_last_error=True)
 k.CreateNamedPipeW.restype = wintypes.HANDLE
 k.CreateNamedPipeW.argtypes = [wintypes.LPCWSTR] + [wintypes.DWORD] * 6 + [wintypes.LPVOID]
@@ -120,11 +129,13 @@ class Discord:
         self.thread.join(5)
 
 
-def game(name, options, *sets, card=True, limit=240):
-    """Runs the game. Returns the exit code, its log, and how long it took."""
+def game(name, options, *sets, card=True, limit=240, files=()):
+    """Runs the game. `files` are laid into its profile first: name and content. Returns the exit code, its log, and how long it took."""
     folder = HERE / name
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
+    for file, content in files:
+        (folder / file).write_bytes(content)
     if card:
         shutil.copyfile(OUT / "pc/card.sav", folder / "arcade.sav")
     env = dict(game_data(), **{n: str(folder) for n in ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP")})
@@ -146,8 +157,11 @@ def well_formed(activity):
     if activity is None:
         return True
     texts = [activity.get("details", "xx"), activity.get("state", "xx")]
-    party = activity.get("party")
-    return set(activity) <= {"type", "status_display_type", "details", "state", "timestamps", "party"} and activity["type"] == 0 and all(2 <= len(t) <= 128 for t in texts) and \
+    party, picture = activity.get("party"), activity.get("assets")
+    if picture is not None and (set(picture) != {"large_image", "large_text"} or not re.fullmatch(re.escape(COVER) + "[0-9a-f-]{36}/front-500", picture["large_image"]) or
+                                not 2 <= len(picture["large_text"]) <= 128):
+        return False
+    return set(activity) <= {"type", "status_display_type", "details", "state", "timestamps", "party", "assets"} and activity["type"] == 0 and all(2 <= len(t) <= 128 for t in texts) and \
         set(activity.get("timestamps", {"start": 0})) == {"start"} and (party is None or 1 <= party["size"][0] <= party["size"][1] == 4)
 
 
@@ -213,23 +227,183 @@ def others(expect):
     expect(any(a and a["details"] == "Title screen" for _, a in runs["good"][0].shown()), f"the menus have a status too: {[a['details'] for _, a in runs['good'][0].shown() if a]}")
 
 
+def group(n):
+    """An id of a release group that nobody has."""
+    return f"{n:08x}-0000-4000-8000-000000000000"
+
+
+def recording(title, artist, *releases, **more):
+    """A recording as MusicBrainz sends it. A release is its number, its kind, and other things about it."""
+    return dict({"id": group(0), "score": 100, "title": title, "artist-credit": [{"name": artist, "artist": {"name": artist, "aliases": []}}],
+                 "releases": [dict({"id": group(99), "title": f"Release {n}", "status": "Official", "date": "2015",
+                                    "release-group": {"id": group(n), "title": f"Release {n}", "primary-type": kind.split()[0], "secondary-types": kind.split()[1:]}}, **about)
+                              for n, kind, about in releases]}, **more)
+
+
+TITLE, ARTIST = "マウストゥーマウス", "幽閉サテライト"                      # song 411
+# What must not be taken, although most of it stands first or is a single: 1 to 6. The right ones are 7 to 10, and 9 is a single without a picture.
+MIXED = {"recordings": [
+    recording(TITLE + " (カラオケ)", ARTIST, (1, "Single", {})), recording(TITLE, "幽閉サテライト団", (2, "Single", {})), recording("マウストゥーマウス2", ARTIST, (3, "Single", {})),
+    recording(TITLE, "somebody", (4, "Single", {})), recording(TITLE, ARTIST, (5, "Single", {"title": "幽閉サテライト Tribute"}), (6, "Single", {}), disambiguation="cover"),
+    recording(TITLE, ARTIST, (7, "Album Compilation", {"date": "2010"}), (8, "Album", {}), (10, "Album", {"date": "2012"})),
+    recording("ﾏｳｽﾄｩｰﾏｳｽ (feat. senya)", "senya & " + ARTIST, (9, "Single", {}), **{"artist-credit": [{"name": "senya", "joinphrase": " & ", "artist": {"name": "senya"}},
+              {"name": "Yuuhei Satellite", "artist": {"name": "Yuuhei Satellite", "aliases": [{"name": ARTIST}]}}]})]}
+
+
+class Servers:
+    """MusicBrainz and the Cover Art Archive, or something worse."""
+
+    def __init__(self, way="good", answer=MIXED, pictures=(7, 8, 10)):
+        """`way`: good, busy (the first two questions are refused), silent, broken, huge, slow, or down for no server at all."""
+        self.way, self.asked, self.over = way, [], False
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            """Answers one question."""
+
+            def log_message(self, *_):
+                """Says nothing."""
+
+            def reply(self, code, body=b"", **headers):
+                """An answer."""
+                self.send_response(code)
+                for n, v in headers.items():
+                    self.send_header(n.replace("_", "-"), v)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                if self.command != "HEAD":
+                    self.wfile.write(body)
+
+            def do_HEAD(self):
+                """The archive: a redirect when there is a picture. Nobody may follow it."""
+                outer.asked.append((time.time(), "HEAD", self.path, self.headers.get("User-Agent", "")))
+                there = any(self.path == f"/release-group/{group(n)}/front-500" for n in pictures)
+                self.reply(307 if there else 404, **({"Location": "/must-not-be-asked"} if there else {}))
+
+            def do_GET(self):
+                """MusicBrainz."""
+                outer.asked.append((time.time(), "GET", self.path, self.headers.get("User-Agent", "")))
+                good = json.dumps(answer).encode()
+                try:
+                    if outer.way == "busy" and len(outer.asked) < 3:
+                        self.reply(503, b'{"error": "busy"}', Retry_After="1")
+                    elif outer.way == "silent":
+                        while not outer.over:
+                            time.sleep(.05)
+                    elif outer.way == "slow":                          # one letter after the other, without an end
+                        self.send_response(200)
+                        self.end_headers()
+                        while not outer.over:
+                            self.wfile.write(b" ")
+                            time.sleep(.05)
+                    else:
+                        self.reply(200, good[:-40] if outer.way == "broken" else good + b" " * (8 << 20) if outer.way == "huge" else good)
+                except OSError:                                        # the game has given up
+                    pass
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads, self.server.block_on_close = True, False
+        self.port = self.server.server_address[1]
+        if way == "down":
+            self.server.server_close()
+        else:
+            threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def end(self):
+        """Stops."""
+        self.over = True
+        if self.way != "down":
+            self.server.shutdown()
+            self.server.server_close()
+
+
+def covers(expect):
+    """Part 8, side by side in real time."""
+    base = f"gc-test-{os.getpid()}-cover-"
+    today, old = datetime.date.today(), datetime.date.today() - datetime.timedelta(days=31)
+
+    def run(name, way="good", what="411:2", sets=(), frames=720, kept=None, **server):
+        """One game with a song. Returns what Discord was shown, the questions, the log, the kept results, and the exit code with the time."""
+        there, servers = Discord(base + name + "-"), Servers(way, **server)
+        start, more = song(what, frames)
+        code, log, took = game("cover-" + name, start, *more, *on(base + name + "-"), "discord.covers=1", f"covers.server=http://127.0.0.1:{servers.port}", *sets,
+                               files=[("covers.tsv", kept.encode())] if kept else [])
+        servers.end()
+        there.end()
+        file = HERE / ("cover-" + name) / "covers.tsv"
+        return there.shown(), servers.asked, log, file.read_text() if file.exists() else None, (code, took)
+    line = f"411\t{COVER}{group(8)}/front-500\t2020-01-02\n"
+    jobs = {"found": lambda: run("found"), "none": lambda: run("none", answer={"recordings": MIXED["recordings"][:5]}), "bare": lambda: run("bare", pictures=()),
+            "busy": lambda: run("busy", "busy"), "silent": lambda: run("silent", "silent", frames=1200), "quit": lambda: run("quit", "slow", frames=420),
+            "broken": lambda: run("broken", "broken"), "huge": lambda: run("huge", "huge"), "down": lambda: run("down", "down"),
+            "kept": lambda: run("kept", kept=line), "kept-none": lambda: run("kept-none", kept=f"411\tnone\t{today}\n"), "old-none": lambda: run("old-none", kept=f"411\tnone\t{old}\n"),
+            "damaged": lambda: run("damaged", kept=f"\0\0\n411\thttp://127.0.0.1/x.png\t{today}\n411\t{COVER}../../x/front-500\t{today}\n411\tnone\t9999-99-99\n-1\tnone\t\n"),
+            "off": lambda: run("off", sets=("discord.covers=0",), kept=line), "no-status": lambda: run("no-status", sets=("discord.status=0",)), "no-artist": lambda: run("no-artist", what="64:2"),
+            "no-discord": lambda: run("no-discord", sets=("discord.pipe=gc-test-nobody-",))}
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        runs = {n: f.result() for n, f in {n: pool.submit(j) for n, j in jobs.items()}.items()}
+
+    def pictures(name):
+        """The address in every status during the song, None without one."""
+        return [a.get("assets", {}).get("large_image") for _, a in runs[name][0] if a and TITLE in a["details"]]
+
+    def paths(name):
+        """How often MusicBrainz was asked, and which releases the archive, by number."""
+        return sum(q[1] == "GET" for q in runs[name][1]), [int(q[2].split("/")[2][:8], 16) for q in runs[name][1] if q[1] == "HEAD"]
+    usual = runs["off"][4][1]
+    for name, (shown, asked, log, _, (code, took)) in runs.items():
+        expect(code == 0 and log.rstrip().endswith("Ended") and all(well_formed(a) for _, a in shown), f"covers, {name}: ends cleanly after {took:.0f} s, exit {code}, {len(asked)} questions")
+    right = f"{COVER}{group(10)}/front-500"
+    shown, asked, log, kept, _ = runs["found"]
+    if expect(asked and asked[0][1] == "GET", "MusicBrainz is asked first"):
+        where = urllib.parse.urlsplit(asked[0][2])
+        want = urllib.parse.parse_qs(where.query)
+        expect(where.path == "/ws/2/recording" and want == {"fmt": ["json"], "limit": ["15"], "query": [f'recording:("{TITLE}") AND artist:("{ARTIST}")']}, f"for title and artist: {want}")
+        expect(all(re.fullmatch(r"GrooveCoasterPC/\d+ \( https://github.com/[\w/-]+ \)", q[3]) for q in asked), "with the name of the program")
+    expect(paths("found") == (1, [9, 10]), f"the single without a picture, then the older album, and nothing wrong before them: {paths('found')}")
+    expect(pictures("found")[:1] == [None] and pictures("found")[-1] == right and next(a for _, a in shown if a and "assets" in a)["assets"]["large_text"] == TITLE,
+           f"the status goes out at once, and again with the cover: {pictures('found')}")
+    apart = [b[0] - a[0] for a, b in zip(shown[:-1], shown[1:]) if b[1]]
+    expect(min(apart) > 3.8, f"still never more often than every four seconds: {min(apart):.1f} s")
+    expect(kept and re.fullmatch(rf"411\t{re.escape(right)}\t{today}", kept.strip()), f"it is kept: {kept}")
+    expect(TITLE not in log, "the log does not have the title")
+    for name, why in (("none", (1, [])), ("bare", (1, [9, 10, 8, 7]))):
+        expect(paths(name) == why and set(pictures(name)) == {None} and runs[name][3] == f"411\tnone\t{today}\n", f"{name}: no picture, and that is kept: {paths(name)}, {runs[name][3]!r}")
+    asks = [q[0] for q in runs["busy"][1] if q[1] == "GET"]
+    expect(len(asks) == 3 and min(b - a for a, b in zip(asks, asks[1:])) >= 1 and pictures("busy")[-1:] == [right], f"a busy server is asked again, not faster than once a second: {[round(b - a, 1) for a, b in zip(asks, asks[1:])]}")
+    for name in ("silent", "quit", "broken", "huge", "down"):
+        expect(set(pictures(name)) == {None} and runs[name][3] is None and paths(name)[1] == [] and paths(name)[0] == (name != "down"), f"{name}: no picture, nothing is kept, and it is not asked again and again")
+    expect("does not answer" in runs["silent"][2] and "makes no sense" in runs["broken"][2], "the log says why")
+    expect("does not answer" not in runs["quit"][2] and runs["quit"][1] and runs["quit"][4][1] < usual - 300 / 60 + 3, f"quitting in the middle of an answer takes no longer: {runs['quit'][4][1]:.1f} s, {usual:.1f} s for 300 frames more")
+    expect(runs["kept"][1] == [] and pictures("kept") and set(pictures("kept")) == {f"{COVER}{group(8)}/front-500"}, "what is kept is shown at once, and nobody is asked")
+    expect(runs["kept-none"][1] == [] and set(pictures("kept-none")) == {None}, "the same when there was none")
+    expect(pictures("old-none")[-1:] == [right], "after 30 days it is asked again")
+    expect(pictures("damaged")[-1:] == [right], "a damaged file is no harm")
+    expect(runs["off"][1] == [] and set(pictures("off")) == {None}, "switched off: no question and no picture")
+    expect(runs["no-status"][1] == [] and runs["no-status"][0] == [], "the same without the status")
+    expect(runs["no-discord"][1] == [], "nobody is asked when Discord does not run")
+    expect(runs["no-artist"][1] == [] and any(a and "V.I.P" in a["details"] for _, a in runs["no-artist"][0]), "no question for a song without an artist")
+
+
 def songs(expect):
-    """Part 8."""
+    """Part 9."""
     pipe = f"gc-test-{os.getpid()}-whole-"
-    there = Discord(pipe)
-    more = "--free 99 " + " ".join("--set " + s for s in on(pipe))
+    there, servers = Discord(pipe), Servers(answer={"recordings": []})
+    more = "--free 99 " + " ".join("--set " + s for s in (*on(pipe), "discord.covers=1", f"covers.server=http://127.0.0.1:{servers.port}"))
     run = subprocess.run([sys.executable, str(ROOT / "decomp/tests/test_whole.py"), "--arcade", "--exe", EXE, "--jobs", "6", "--more", more], capture_output=True, text=True, timeout=1500)
     there.end()
+    servers.end()
     last = [x for x in run.stdout.splitlines() if "plays" in x][-2:]
     expect(run.returncode == 0 and any("0 plays differ" in x for x in last), f"whole songs: {' / '.join(last)}")
     # The games run side by side and fast, a minute of a song in a second, and only one of them at a time gets hold of the pipe.
     told = [a for _, a in there.shown() if a and "timestamps" in a]
     expect(told, f"while Discord was told about songs: {len(told)} of {len(there.shown())} orders")
+    expect(servers.asked, f"and covers were looked for: {len(servers.asked)} questions")
 
 
 def main():
     """Runs the test. Exit code 1 with a fault."""
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    options.add_argument("--covers", action="store_true", help="only the covers")
     options.add_argument("--songs", action="store_true", help="whole songs too")
     options = options.parse_args()
     faults, print_lock = [], threading.Lock()
@@ -241,9 +415,11 @@ def main():
             if not true:
                 faults.append(what)
         return true
-    with concurrent.futures.ThreadPoolExecutor(2) as pool:
-        for part in [pool.submit(whole, expect), pool.submit(others, expect)]:
-            part.result()
+    if not options.covers:
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            for part in [pool.submit(whole, expect), pool.submit(others, expect)]:
+                part.result()
+    covers(expect)
     if options.songs:
         songs(expect)
     print(f"{len(faults)} faults")

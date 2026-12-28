@@ -8,6 +8,7 @@
 #include "../version.hpp"
 #include "copy.hpp"
 #include "courses.hpp"
+#include "covers.hpp"
 #include "discord.hpp"
 #include "finder.hpp"
 #include "free_play.hpp"
@@ -42,7 +43,9 @@ constexpr size_t kLetters=120;     ///< Letters of a line at most.
 /** What friends see. */
 struct Status {
     std::string what,              ///< First line, in UTF-8.
-        how;                       ///< Second line. May be empty.
+        how,                       ///< Second line. May be empty.
+        cover,                     ///< Address of the picture of the song. Empty: Discord shows the one of the application.
+        title;                     ///< Title of the song, for whoever points at the picture. Only with #cover.
     long long since=0;             ///< When the song began, in seconds since 1970. 0: no time is shown.
     int here=0;                    ///< Players in the room, 0 without one.
     /** The same. */
@@ -156,6 +159,7 @@ std::string order(const Status* s,unsigned nonce,bool simple){
         if(!s->how.empty())out+=",\"state\":"+quoted(s->how);
         if(s->since)out+=",\"timestamps\":{\"start\":"+std::to_string(s->since)+"}";
         if(s->here)out+=",\"party\":{\"id\":\"gc-"+std::to_string(GetCurrentProcessId())+"\",\"size\":["+std::to_string(s->here)+","+std::to_string(kSeats)+"]}";
+        if(!simple&&!s->cover.empty())out+=",\"assets\":{\"large_image\":"+quoted(s->cover)+",\"large_text\":"+quoted(s->title)+"}";
         out+="}";
     }
     return out+"}}";
@@ -244,6 +248,10 @@ Status look(){
             const auto artist=gameText(song->artist);
             what=gameText(song->title)+(artist.empty()?L"":L" – "+artist);
             how=chartName(*song,d);
+            // The status goes out at once, and again when there is a cover. Without Discord nobody would see it, so nobody is asked.
+            if(plays&&state==DISCORD_ON)wantCover(id);
+            s.cover=coverOf(id);
+            if(!s.cover.empty())s.title=plain(gameText(song->title));
         }
         runs=plays&&Tune()&&Tune()->Step()==STEP_PLAY;
         const auto add=[&](const wchar_t* more){how+=(how.empty()?L"":L"  ·  ")+std::wstring(more);};
@@ -278,9 +286,10 @@ void watchDiscord(){
     if(!on&&!speaker.joinable())return;
     auto app=settingText("discord.app",DiscordApplication);
     if(app.size()<15||app.size()>25||app.find_first_not_of("0123456789")!=app.npos)app.clear();
-    const auto now=on?look():Status{};
-    std::lock_guard l(lock);
     const bool shall=on&&!app.empty();
+    const auto now=shall?look():Status{};
+    if(!shall||!coversOn())wantCover(-1);                                      // switched off: what is going on is stopped
+    std::lock_guard l(lock);
     if(shall==shows&&now==wanted&&app==number_)return;
     wanted=now;shows=shall;number_=app;
     if(shall&&!speaker.joinable())speaker=std::jthread(speak,settingText("discord.pipe","discord-ipc-"));

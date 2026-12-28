@@ -114,18 +114,20 @@ void View::audio(){
     label(L"After changing audio or display modes, use F1 → Timing in game to measure again.",40,553,925,35,15,muted);
 }
 void View::gameplay(){
-    label(L"Menus and play",40,202,420,44,21,text,true);
-    option(243,L"Return to last song",L"Open the song list where you left it.","list.open");
-    option(286,L"Countdowns",L"Use arcade menu timers outside Free Play.","menu.limits");
-    option(329,L"Pause when I leave",L"Pause a song when switching to another app.","song.away");
-    option(372,L"Link Play",L"Play with friends over the internet or at home. F7 in the song list.","link.menu");
-    option(415,L"Discord status",L"Show friends on Discord which song you play.","discord.status");
-    option(458,L"Mission messages",L"Show completed missions after a song.","missions.notices");
-    label(L"Practice lead-in",40,501,250,42,17,text,true);
-    label(L"Beats that the game plays before your part.",334,501,300,42,15,muted);
-    segments(640,503,323,38,{L"2",L"4",L"8",L"16"},std::clamp(options["practice.lead"],0,3),[](int i){setOption("practice.lead",i);});
-    box(40,552,920,1,edge);
-    label(L"Quick Start uses your existing card. Create one in game first. Rewards still appear as usual.",40,561,921,36,16,muted);
+    label(L"Menus and play",40,196,420,44,21,text,true);
+    option(238,L"Return to last song",L"Open the song list where you left it.","list.open");
+    option(277,L"Countdowns",L"Use arcade menu timers outside Free Play.","menu.limits");
+    option(316,L"Pause when I leave",L"Pause a song when switching to another app.","song.away");
+    option(355,L"Link Play",L"Play with friends over the internet or at home. F7 in the song list.","link.menu");
+    option(394,L"Discord status",L"Show friends on Discord which song you play.","discord.status");
+    const bool status=options["discord.status"]!=0;
+    option(433,L"Discord covers",status?L"Shows the song's cover. Title and artist go to MusicBrainz.":L"Needs Discord status on. Title and artist go to MusicBrainz.","discord.covers",status);
+    option(472,L"Mission messages",L"Show completed missions after a song.","missions.notices");
+    label(L"Practice lead-in",40,511,250,42,17,text,true);
+    label(L"Beats that the game plays before your part.",334,511,300,42,15,muted);
+    segments(640,513,323,38,{L"2",L"4",L"8",L"16"},std::clamp(options["practice.lead"],0,3),[](int i){setOption("practice.lead",i);});
+    box(40,558,920,1,edge);
+    label(L"Quick Start uses your existing card. Create one in game first. Rewards still appear as usual.",40,564,921,36,16,muted);
 }
 void View::draw(){
     targets.clear();

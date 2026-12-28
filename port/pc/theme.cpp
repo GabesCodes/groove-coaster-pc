@@ -383,7 +383,7 @@ void menu(Sheet& s,const std::wstring& title,const std::vector<Row>& rows,int at
     const float step=options?58.f:pause?90.f:92.f;
     const float extra=pause?43.f:46.f;
     const float height=step*float(rows.size())+extra;
-    float y=options?216.f:(1160-height)/2+(pause?114.f:65.f);
+    float y=options?158.f:(1160-height)/2+(pause?114.f:65.f);
     if(pause){
         orbit(s,360,665,195);
         stripes(s,60,y-84,600,47);

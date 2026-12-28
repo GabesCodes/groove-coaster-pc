@@ -176,13 +176,23 @@ Friends play the same song on their own computers and see each other. They meet 
 
 ## The status on Discord
 
-`discord.cpp` tells the Discord program on the same computer what the player does, over the named pipe that it has for this. The game itself connects to nobody. `watchDiscord()` looks ten times less often than there are frames, and leaves a note for a thread that does everything with the pipe, with a time limit for each piece. So neither a song nor a menu waits for Discord, also when that hangs.
+`discord.cpp` tells the Discord program on the same computer what the player does, over the named pipe that it has for this. This part connects to nobody else. `watchDiscord()` looks ten times less often than there are frames, and leaves a note for a thread that does everything with the pipe, with a time limit for each piece. So neither a song nor a menu waits for Discord, also when that hangs.
 
 Discord counts the seconds itself. It gets the moment in which the song would have begun if it had never been paused. During a pause there is no time, and afterwards that moment is later. Not more than one status goes out every four seconds, because Discord takes five in twenty.
 
 The status stands under the name of an application that somebody has made at https://discord.com/developers/applications. Its number is `DiscordApplication` in `port/version.hpp`, and `discord.app` in `pc.ini` names another one. It is no secret.
 
 `test_discord.py` has a stand-in for Discord and never asks the real one: `discord.pipe` is another name for the pipe.
+
+**Covers** (`discord.covers`, off at first) are in `covers.cpp`. The game's own jackets are never published. When a song begins, a thread asks MusicBrainz for recordings with its title and artist, and the Cover Art Archive whether one of their release groups has a front. Only the fixed address of that front goes to Discord, which follows its redirect and loads the picture. The status goes out at once without a cover, and again when there is one.
+
+- A wrong cover is worse than none. The title has to be the same, also without a last "(feat. ...)" or "(... ver.)", and one of the artists has to be the same as a whole name, not a part of one. Karaoke, cover versions, tributes and music boxes do not count, and a song without an artist is not asked for.
+- A single comes before an album, and that before a compilation. Of 60 random songs 44 had a cover, all of releases with that very song. 7 of these were the same picture as the jacket, 13 the cover of a Groove Coaster soundtrack.
+- `covers.tsv` in the profile keeps what was found, and for 30 days that there is none. A network or server that fails is never kept as "none". The same song is asked for again after a minute at the earliest.
+- MusicBrainz wants one question a second at most and the name of the program. It is often busy (503) and says when to come again. The game asks ten more times and then gives up for a minute.
+- Requests are asynchronous, so quitting, another song or the switch ends them at any moment. Answers have at most 1 MB and 15 seconds, and `port/json.hpp` reads them, which the launcher uses too.
+
+`covers.server` in `pc.ini` names a stand-in for both servers, `http://127.0.0.1:<port>` and nothing else. `test_discord.py --covers` uses it.
 
 ## Updates of the launcher
 

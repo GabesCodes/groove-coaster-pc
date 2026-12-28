@@ -182,7 +182,9 @@ News askNewest(){
         else if(status==403||status==429)throw Broken{L"GitHub answers only so many questions an hour. Try again later."};
         else throw Broken{L"GitHub could not answer (error "+std::to_wstring(status)+L"). Try again later."};
     }
-    const auto release=JsonReader(answer).read();
+    Json release;
+    try{release=JsonReader(answer).read();}
+    catch(const BadJson&){throw Broken{L"GitHub sent an answer that the launcher does not understand."};}
     const auto number=[](const std::string& s){
         size_t v=0;
         const auto r=std::from_chars(s.data(),s.data()+s.size(),v);
