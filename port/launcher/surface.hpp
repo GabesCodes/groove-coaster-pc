@@ -8,7 +8,7 @@ constexpr int Width=1000,Height=686; ///< Client size before fitting the display
 constexpr DWORD bg=0x191821,panel=0x22212c,field=0x1c1b25,edge=0x464451,muted=0xbdb9cc,
     text=0xf6f3fb,accent=0xe2b4ee,ink=0x211827,good=0x89e5bd,warn=0xffc895; ///< Theme.
 float scale=1;                     ///< System scale, capped at the work area.
-int page=0;                        ///< Current tab, with 5 for artwork.
+int page=0;                        ///< Current tab, with 5 for artwork and 6 for updates.
 int hover=-1,focus=-1,pressed=-1;  ///< Pointer and keyboard feedback.
 std::unique_ptr<Bitmap> banner;     ///< Decoded header, owned until shutdown.
 /** A focusable area. Optional step action supports left and right on numeric values. */
@@ -50,6 +50,10 @@ void navigate(int to){
     hover=pressed=focus=-1;
     refresh();
 }
+/** The tab that a page belongs to.
+ * @param at  The page.
+ * @return The number of its tab. */
+int tabOf(int at){return at==5?1:at==6?0:at;}
 /** Opaque RGB. */
 Color color(DWORD c){return Color(0xff000000|c);}
 /** Immediate drawing with GDI+; each call also registers the matching interactive region. */
@@ -64,6 +68,15 @@ struct View {
         fmt.SetLineAlignment(StringAlignmentCenter);
         fmt.SetAlignment(center?StringAlignmentCenter:StringAlignmentNear);
         fmt.SetTrimming(StringTrimmingEllipsisCharacter);
+        g.DrawString(value.c_str(),-1,&f,RectF(float(x),float(y),float(w),float(h)),&fmt,&brush);
+    }
+    /** Text of several lines, broken at words. What does not fit is cut off, with dots at the end. */
+    void paragraph(const Text& value,int x,int y,int w,int h,int size,DWORD c=text,bool middle=false){
+        Font f(L"Segoe UI",float(size),FontStyleRegular,UnitPixel);
+        SolidBrush brush(color(c));
+        StringFormat fmt(StringFormatFlagsLineLimit);
+        fmt.SetLineAlignment(middle?StringAlignmentCenter:StringAlignmentNear);
+        fmt.SetTrimming(StringTrimmingEllipsisWord);
         g.DrawString(value.c_str(),-1,&f,RectF(float(x),float(y),float(w),float(h)),&fmt,&brush);
     }
     /** Segoe MDL2 glyphs supplied by Windows. */
@@ -145,6 +158,8 @@ struct View {
     void gameplay();
     /** Integrated controller editor. */
     void controls();
+    /** The newest build on GitHub. */
+    void updates();
     /** Header, tabs, selected page and footer. */
     void draw();
     /** One boolean preference. */

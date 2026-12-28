@@ -1,92 +1,99 @@
-# Groove Coaster 4MAX decompilation
+# Groove Coaster 4MAX: PC Definitive Edition
 
 **English** | [日本語](README.ja.md)
 
-The arcade game **Groove Coaster 4MAX Diamond Galaxy**, version 4.71, as C++ source code that you can read, build and play on a normal Windows PC.
+![Groove Coaster 4MAX, PC Definitive Edition](port/launcher/banner.png)
+
+**The arcade game Groove Coaster 4MAX Diamond Galaxy, remastered for the PC.** Every song plays exactly as in the arcade. Around the songs there is what a game at home needs: a launcher, wide and sharp pictures, pause and restart, Free Play, records, missions, courses, and matches with friends.
+
+![Song select laid out for a wide screen](docs/images/wide-select.webp)
+
+It is built on the [decompilation of the arcade version](https://github.com/GabesCodes/groove-coaster-decomp), which stays a project of its own: the arcade game as it was, without any additions.
+
+**There are no game files in this repository or in its downloads.** Songs, charts, pictures and sounds belong to Taito and the artists. To play you need your own copy of the game's data, see [Setup](#setup).
+
+## The songs are the arcade's
+
+This is the one rule that nothing here may break: **charts, judging, timing, score, gauge, camera, effects and sound of a song stay exactly as in the arcade.**
+
+- It is the original's code, recovered function by function. A test compares the machine code of everything that runs in a song with the arcade build.
+- Whole songs are played side by side with the original program's judge. In 309,629 frames, also with songs that were paused again and again, not one differs.
+- The game always judges 60 times a second, however many pictures your monitor shows.
+- Whatever touches a song, such as timing delays or a sharper picture, does nothing until you switch it on.
+
+## What the PC edition adds
+
+### A launcher
+
+![The launcher with its three presets, the game folders and the sound output](docs/images/launcher.webp)
+
+`Play.exe` has everything in one window: three presets, picture, sound, gameplay, controllers with a guided setup, and the folders of your game data.
+
+- **Arcade** keeps the original picture and countdowns, **Classic** keeps the upright picture and adds the conveniences, **PC Enhanced** uses your whole screen and your monitor's full speed.
+- **Get updates** fetches the newest build from this page and installs it. Your card, settings and controls stay.
+- **Quick Start** goes straight to the song list, with your card.
+
+### Picture
+
+![A song whose scenery goes on across a wide screen](docs/images/wide-song.webp)
+
+- **Wide picture:** the menus are laid out for 16:9 and 21:9, and the scenery of a song goes on to the edges of the screen. Track and notes stay where they are.
+- **Sharpness:** tracks and scenery with 2 or 3 times the pixels.
+- **Smooth motion:** as many pictures a second as your monitor can show, such as 120 or 144.
+- **Faster display** and **Variable refresh** bring the picture to the monitor sooner, also with G-Sync and FreeSync.
+- **HD artwork:** the menus can show sharper jackets, lettering, navigators and menu graphics from a pack in the folder `HD`. No pack is included here.
+- **Beside the picture:** if you prefer the upright picture, the sides show the song, your best result and today's missions.
+
+### Sound and timing
+
+- **Three ways to play sound:** Standard as before, Modern with less delay beside other programs, Exclusive with the least delay.
+- **Timing calibration:** press along with a beat, first by ear, then by eye. The game measures how late your speakers and screen are and makes up for it. At 0 it runs exactly like the cabinet.
+
+### Menus
 
 <p align="center">
-  <img src="docs/images/title.jpg" width="24%" alt="Title screen">
-  <img src="docs/images/select.jpg" width="24%" alt="Choosing a song">
-  <img src="docs/images/play.webp" width="24%" alt="Twelve seconds of Scarlet Lance on Extra, without sound">
-  <img src="docs/images/result.jpg" width="24%" alt="Result of a song">
+  <img src="docs/images/menu-records.webp" width="16%" alt="Records of every chart">
+  <img src="docs/images/menu-missions.webp" width="16%" alt="Three missions for today">
+  <img src="docs/images/menu-courses.webp" width="16%" alt="Four courses for today">
+  <img src="docs/images/menu-finder.webp" width="16%" alt="Finding a song">
+  <img src="docs/images/menu-pause.webp" width="16%" alt="A paused song">
+  <img src="docs/images/menu-options.webp" width="16%" alt="The options">
 </p>
 
-Title, song select, "Scarlet Lance" on Extra and its result, drawn by this program and played by the game's own demo player. What they show belongs to Taito and the artists.
+- **Pause, restart and leave** a song at any time. It goes on after a count of three.
+- **Free Play:** as many songs as you like. **Favorites** have their own tab.
+- **Find a song** by title, artist, difficulty or level, or show only what you have not cleared.
+- **Records** of all 2,867 charts: best scores, ranks, progress by level.
+- **Missions:** three new ones every day and long ones, for the game's own rewards.
+- **Courses:** four new ones every day, two for each level, and up to twelve of your own.
+- No countdowns, coins or card reader. The song list opens where you left it.
+- Your card is copied by itself, and a damaged one is replaced by the newest copy.
 
-The source was recovered from the original program, function by function. It is not a remake: compiled with the original's compiler, Visual C++ 2008, it gives the same machine code as the original, byte for byte. Tests prove the 20 functions that do not. Compiled with today's Visual Studio, it becomes an EXE that runs by itself.
+### Link Play, experimental
 
-**There are no game files in this repository.** Songs, charts, pictures and sounds belong to Taito and the artists. To play you need your own copy of the game's data.
+![Four players in one match, each with a playfield of their own](docs/images/link-match.webp)
 
-## Why
+Two to four players play the same song at the same time and see each other live. One hosts, the others type a code of six letters. No server, no account, nothing to pay.
 
-**The goal is to play Groove Coaster at home, one-to-one with the original arcade release:** the same timing, scoring, camera, menus and songs.
+<p align="center">
+  <img src="docs/images/link-room.webp" width="24%" alt="A room with its code and two players">
+  <img src="docs/images/link-result.webp" width="24%" alt="The result of a match">
+</p>
 
-Groove Coaster machines are slowly disappearing from arcades, and the game no longer gets updates. The original program is no help at home. It expects the cabinet around it: two boosters with sticks and buttons, a card reader, a coin box, lamps, a dongle, and a server that has since been switched off. Until now, a PC could only run it with an arcade loader, which starts the original EXE and pretends to be the missing hardware.
-
-Here the game itself is rebuilt from source:
-
-- **No original EXE, no loader, no emulator.** `Play.exe` starts the game like any other program.
-- **The rules are the original's,** because it is the original's code: judging, scoring, gauge, camera, menus, rewards.
-- **It works offline.** Small replacements answer where the game asks for cabinet or server. What they do differently, and why, is listed in [FINDINGS](decomp/FINDINGS.md#what-our-program-does-differently).
-
-It is **not made for a real cabinet**. It does not talk to the cabinet's boosters, card reader or lamps, and nobody has tried it on one.
-
-## How it was made
-
-With **Claude Opus 5.6**, an AI model, and occasional reviews by **ChatGPT Astra 6.3**. What an AI says is not proof, so the decompiled functions are checked against the original program, see [How it works](#how-it-works).
-
-## How far it is
-
-| | |
-|---|---|
-| Functions of the game that belong to this project | 2,354 |
-| Of these, proven to be the same as the original | 2,235 |
-| Replaced on purpose, each with a written reason | 119 |
-| Left to do | 0 |
-
-The other 1,939 functions of the game are left out on purpose: the test menu, the network and its screens, play between linked cabinets, the dongle, lamps and other hardware, and code that the original never uses. The engine, the movie player for the menus and the libraries are not counted. The movie player here is our own, written after the original's and compared with it.
-
-A game runs from the title to game over: card, name entry, customize, song and difficulty select, the song, results, rewards, and the attract screens. 898 songs with 2,867 charts load, including those of the update to 4.74, which run under the rules of 4.71.
-
-**Not proven:** nobody has compared the picture with a real cabinet yet.
+- Your own song never waits for the network. A friend's play is shown a moment later instead.
+- Everybody chooses their own difficulty.
+- It works **on a local network only** so far, and it was only tested with several games on one PC. That is why it is hidden: write `link.menu=1` into `test-profile\pc.ini`, then open the menu with Esc in the song list of Free Play.
 
 ## Setup
 
-This builds and runs on **Windows 10 or 11** only. The original compiler is *not* needed to play.
+For **Windows 10 or 11**.
 
-### 1. Install the tools
+### 1. Get the game
 
-| Tool | What for |
-|---|---|
-| [Visual Studio 2022](https://visualstudio.microsoft.com/vs/older-downloads/) or its [Build Tools](https://aka.ms/vs/17/release/vs_BuildTools.exe), with the workload "Desktop development with C++" | Compiler |
-| [CMake](https://cmake.org/download/) 3.20 or newer | Runs the build |
-| [Python 3](https://www.python.org/downloads/windows/) | Packaging, tests and tools. Used here with 3.14 |
-| [Git](https://git-scm.com/downloads/win) | Downloads the source |
+1. Download the newest `GC-4MAX-PC-Definitive-Edition-….zip` from the [releases](https://github.com/GabesCodes/groove-coaster-pc/releases/latest).
+2. Extract the whole ZIP to a folder that you can write to, not to `Program Files`.
 
-Or install all of them from PowerShell:
-
-```powershell
-winget install -e --id Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
-winget install -e --id Kitware.CMake
-winget install -e --id Python.Python.3.14
-winget install -e --id Git.Git
-```
-
-Open a new PowerShell window afterwards, so that it finds them.
-
-### 2. Get the source and build it
-
-```powershell
-git clone https://github.com/GabesCodes/groove-coaster-decomp.git
-cd groove-coaster-decomp
-cmake --preset Win32
-cmake --build --preset Win32
-python decomp\tools\package.py My-Build
-```
-
-The playable build is now in `build\My-Build`.
-
-### 3. Game data
+### 2. Game data
 
 **You have to bring your own game files. None are included.** There are two ways to play:
 
@@ -104,23 +111,55 @@ The playable build is now in `build\My-Build`.
 
 How the folders should look, and checksums to compare yours with: [Game files](docs/guide/gamefiles.md).
 
-### 4. Play
+### 3. Play
 
-1. Start `build\My-Build\Play.exe`.
-2. Choose the folder that **contains** the 4.71 `data` folder, not `data` itself.
-3. It asks whether you have the update. Answer Yes and choose its folder, or No to play without it.
+1. Start `Play.exe`.
+2. On **Overview**, choose the folder that **contains** the 4.71 `data` folder, not `data` itself.
+3. If you have the update, choose its folder, too.
+4. Choose a preset, or set everything yourself, and press **Play**.
 
-It asks only once and never changes anything in your game folders.
+Nothing in your game folders is ever changed. The keys, and how to set up a controller, are under [Controls](#controls).
 
-**To add the update later,** open `game-data.ini` beside `Play.exe` and write the folder behind `diff474=`, without quotes:
+### 4. Updates
 
-```ini
-diff474=D:\Games\update-474
+Press **Get updates** in the launcher. It asks this page for the newest build, shows what is new, and installs it when you choose **Update now**.
+
+- Your card, records, settings, controls, HD artwork and game files stay as they are.
+- The download is checked before anything is replaced. If something goes wrong, the build you have stays.
+- The build before is kept in the folder `previous-build`. To go back, close everything and copy its files beside `Play.exe`.
+- As long as this repository is private, updates only reach people who may see it. The launcher then asks through [GitHub's own program](https://cli.github.com/) `gh`, if it is installed and signed in.
+
+### Build it yourself
+
+You need these tools:
+
+| Tool | What for |
+|---|---|
+| [Visual Studio 2022](https://visualstudio.microsoft.com/vs/older-downloads/) or its [Build Tools](https://aka.ms/vs/17/release/vs_BuildTools.exe), with the workload "Desktop development with C++" | Compiler |
+| [CMake](https://cmake.org/download/) 3.20 or newer | Runs the build |
+| [Python 3](https://www.python.org/downloads/windows/) | Packaging, tests and tools. Used here with 3.14 |
+| [Git](https://git-scm.com/downloads/win) | Downloads the source |
+
+Or install all of them from PowerShell:
+
+```powershell
+winget install -e --id Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+winget install -e --id Kitware.CMake
+winget install -e --id Python.Python.3.14
+winget install -e --id Git.Git
 ```
 
-Or delete `game-data.ini`, then `Play.exe` asks for both folders again.
+Open a new PowerShell window afterwards, so that it finds them. Then:
 
-The keys, and how to set up a controller, are under [Controls](#controls).
+```powershell
+git clone https://github.com/GabesCodes/groove-coaster-pc.git
+cd groove-coaster-pc
+cmake --preset Win32
+cmake --build --preset Win32
+python decomp\tools\package.py My-Build
+```
+
+The playable build is now in `build\My-Build`.
 
 ### Optional: compare with the original
 
@@ -152,7 +191,7 @@ In a song you press a button, press both at once, hold one down, or flick a stic
 
 ![Default keys: W, A, S, D and Space for the left booster, arrow keys and right Ctrl for the right one](docs/images/keyboard.svg)
 
-F11 or Alt+Enter switches to full screen, Esc quits. These keys always work, also beside a controller, and cannot be changed.
+F11 or Alt+Enter switches to full screen, Esc opens the menu, also to quit. These keys always work, also beside a controller, and cannot be changed.
 
 ### Controllers
 
@@ -163,23 +202,20 @@ An Xbox controller works at once, with both boosters on one controller:
 | Stick | Left stick or direction pad | Right stick |
 | Button | A | B |
 
-For anything else, or to change this, start **`Controls.exe`** in the folder of the game. It works with everything that Windows lists as a game controller, arcade sticks too.
+For anything else, or to change this, open **Controls** in `Play.exe`. It works with everything that Windows lists as a game controller, arcade sticks too.
 
-![The window of Controls.exe with an Xbox controller. The left button and the right stick are being used and light up](docs/images/controls-exe.png)
+![The page Controls of the launcher, with the bindings of both boosters](docs/images/launcher-controls.webp)
 
 1. Plug in your controller, or one for each booster.
-2. Click **Set up step by step** for the left booster and press what it asks for: the button, then the stick to the right, then up. Do the same for the right booster.
+2. Click **Guided setup** for the left booster and press what it asks for. Do the same for the right booster.
 3. Try it: the drawings light up when you press something.
-4. Click **Save**. The game uses the new controls the next time it starts.
+4. Click **Save profile**. The game uses the new controls the next time it starts.
 
-Good to know:
+**Profiles** keep the controls of several controllers or players. "Two sticks" is the default above, "Wai Wai Party" is for the controller of that name. Everything is written to `controls.ini`, which you can also edit by hand. [config/controls.example.ini](config/controls.example.ini) explains it.
 
-- To change a single control, click it and press the new one. The ✕ beside it removes it.
-- **Or buttons** is for controllers whose directions are buttons.
-- **Stick reacts at** sets how far you have to push the stick.
-- **Profiles** keep the controls of several controllers or players. Choose one and save to use it. "Two sticks" is the default above, "Wai Wai Party" is for the controller of that name.
+## All builds
 
-`Controls.exe` never changes the game. It writes its profiles and `controls.ini`, which you can also edit by hand. [config/controls.example.ini](config/controls.example.ini) explains it.
+[CHANGELOG.md](CHANGELOG.md) tells what every build brought. Each has a tag, such as `pc-24`, and its source is in the history.
 
 ## How it works
 
@@ -187,23 +223,22 @@ Good to know:
 |---|---|
 | `decomp/src` | The decompiled game. Every function has a comment with its address in the original |
 | `port` | What a cabinet has and a PC does not: window, input, files, the player's card, the clock. Also the movie player for the menus |
+| `port/pc` | Everything that the PC edition adds |
+| `port/launcher` | The launcher and its updates |
 | `decomp/tools` | Compares our code with the original, counts the progress, builds the documentation |
 | `decomp/tests` | Tests, most of them against the original |
 | `docs/guide` | How a game goes from screen to screen, and how a press becomes a score |
 | `config` | Examples for controllers and folders |
 
-One source, two builds:
+The PC edition and the arcade version are built from the same source. Changes to decompiled files stand between `#ifdef PC_EDITION` and `#endif`, and only files of the menus may have any. `test_pc.py` checks that. How the additions meet the game: [Around the game](docs/guide/port.md).
 
-1. **The matching build** uses Visual C++ 2008, the original's compiler. `match.py` compares the result with the original program: every instruction, and every address in it.
-2. **The playable build** uses today's compiler and adds `port`.
+2,617 of the 2,637 decompiled functions compile to the same machine code as the original, byte for byte. Tests prove the other 20. What was learned about the original is in [decomp/FINDINGS.md](decomp/FINDINGS.md).
 
-Where a function cannot match byte for byte, a test runs the original function in a CPU emulator beside ours, gives both the same input, and compares the results. The emulator is a tool for tests. The game does not need it.
-
-[decomp/FINDINGS.md](decomp/FINDINGS.md) tells what was learned about the original, what our program does differently and why, and what is not proven. The status of every single function is in [decomp/functions.csv](decomp/functions.csv).
+It was made with the AI models **Claude Opus 5.6** and **Codex**. What an AI says is not proof, so the code is checked against the original program.
 
 ## Work on it
 
-[AGENTS.md](AGENTS.md) has the rules, all commands and how a new function is added. It is written for people and for AI coding agents.
+[AGENTS.md](AGENTS.md) has the rules, all commands and how a build is released. It is written for people and for AI coding agents.
 
 The documentation describes every function, type and variable. Build it with `python decomp\tools\docs.py --setup` (once, 54 MB), then `python decomp\tools\docs.py`, and open `build\docs\index.html`.
 

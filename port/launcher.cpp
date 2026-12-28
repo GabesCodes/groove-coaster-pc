@@ -21,11 +21,16 @@ namespace Gdiplus {using std::min;using std::max;}
 #include <cmath>
 #include <bcrypt.h>
 #include <shobjidl.h>
+#include <winhttp.h>
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <mutex>
+#include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
+#include "version.hpp"
 namespace fs=std::filesystem;
 namespace {
 constexpr wchar_t name[]=L"Groove Coaster 4MAX"; ///< Title of all message boxes.
@@ -158,6 +163,8 @@ std::wstring list(const std::vector<std::wstring>& items){std::wstring s;for(aut
 
 #include "launcher/options.hpp"
 #include "launcher/surface.hpp"
+#include "launcher/archive.hpp"
+#include "launcher/updates.hpp"
 #include "launcher/pages.hpp"
 #include "launcher/controls.hpp"
 
@@ -179,6 +186,20 @@ void paint(HDC target){
     BitBlt(target,0,0,r.right,r.bottom,dc,0,0,SRCCOPY);
     SelectObject(dc,old);DeleteObject(bmp);DeleteDC(dc);
 }
+/** For tests only, which may run without a display: saves what the window shows as `launcher.png` beside Play.exe. Does
+ * nothing unless testServer() is in use. */
+void savePicture(){
+    RECT r{};GetClientRect(window,&r);
+    if(testServer().empty()||!r.right||!r.bottom)return;
+    Bitmap picture(r.right,r.bottom,PixelFormat32bppRGB);
+    {
+        Graphics g(&picture);
+        g.ScaleTransform(scale,scale);
+        View{g}.draw();
+    }
+    static constexpr CLSID png{0x557cf406,0x1a04,0x11d3,{0x9a,0x73,0x00,0x00,0xf8,0x1e,0xf3,0x2e}};
+    picture.Save((folder/L"launcher.png").c_str(),&png);
+}
 /** Take a copy before invoking actions that can start another message loop.
  * @param at Index of the active control.
  * @param step Direction for the arrow keys, zero to activate.
@@ -198,11 +219,11 @@ void key(int vk){
     const int n=int(targets.size());
     if(vk==VK_ESCAPE){
         if(listener.active())listener.stop();
-        else if(page==5)navigate(1);
+        else if(page>4)navigate(tabOf(page));
         else PostMessageW(window,WM_CLOSE,0,0);
     }else if(vk==VK_TAB&&n){
         int reverse=GetKeyState(VK_SHIFT)<0;
-        if(GetKeyState(VK_CONTROL)<0&&!controlsOnly)navigate(((page==5?1:page)+(reverse?4:1))%5);
+        if(GetKeyState(VK_CONTROL)<0&&!controlsOnly)navigate((tabOf(page)+(reverse?4:1))%5);
         else focus=focus<0?(reverse?n-1:0):(focus+(reverse?n-1:1))%n;
     }else if(vk==VK_RETURN||vk==VK_SPACE){
         if(focus>=0)activate(focus);
@@ -257,6 +278,8 @@ LRESULT CALLBACK procedure(HWND h,UINT m,WPARAM w,LPARAM l){
     case WM_DEVICECHANGE:
         if(w==DBT_DEVNODES_CHANGED||w==DBT_DEVICEARRIVAL||w==DBT_DEVICEREMOVECOMPLETE)SetTimer(h,2,650,nullptr);
         return TRUE;
+    case WM_NEWS:newsChanged();return 0;
+    case WM_PICTURE:savePicture();return 0;
     case WM_CLOSE:
         listener.stop();
         if(leave())DestroyWindow(h);
@@ -292,6 +315,7 @@ int run(HINSTANCE instance,int show){
     pads.open(window);
     begin();
     if(controlsOnly)page=4;
+    else afterUpdate();
     ShowWindow(window,show);UpdateWindow(window);
     SetTimer(window,1,16,nullptr);
     MSG m{};
@@ -321,10 +345,12 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR line,int show){
     Gdiplus::GdiplusStartupInput input;
     if(Gdiplus::GdiplusStartup(&token,&input,nullptr)!=Gdiplus::Ok)return 1;
     int result=launch::run(instance,show);
+    launch::stopUpdate();
     launch::banner.reset();
     pads=Controllers{};
     Gdiplus::GdiplusShutdown(token);
     if(SUCCEEDED(com))CoUninitialize();
     if(lock)CloseHandle(lock);
+    if(launch::restart)launch::startAgain();
     return result;
 }

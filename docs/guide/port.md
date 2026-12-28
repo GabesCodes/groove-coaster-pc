@@ -142,6 +142,16 @@ Friends play the same song on their own computers and see each other. They meet 
 
 `test_room.py` plays whole matches between several games on one computer, with lag, lost packets, cut connections, games that are ended from outside, and a player who sends lies. For tests: `link.auto` has the test player go into a room by himself, `link.join`, `link.code` and `link.songs` say which one and what to play, `link.rounds` and `link.players` how many matches and players, `link.difficulty` his difficulty, `link.leave` the frame in which he leaves, `link.here` keeps all connections on this computer, `link.look` is another port to look for codes, `link.via` leads through a stand-in for a bad network, and `link.name` and `link.avatar` are what the others see.
 
+## Updates of the launcher
+
+"Get updates" is in `port/launcher/updates.hpp`. Nothing is asked before the player presses it.
+
+1. It asks GitHub for the latest release of the repository in `port/version.hpp`. A private repository answers "not found". Then `gh`, GitHub's own program, is asked, if the player has it and is signed in. The launcher never sees the sign-in.
+2. The tag `pc-<number>` has to be higher than the number that is built into the launcher.
+3. The ZIP is downloaded into memory. Its size and SHA-256 have to be those that GitHub tells. `archive.hpp` unpacks it and takes only plain names below the folder of the game.
+4. The files go to `update-new` first. Then they take their places one by one, and the build before goes to `previous-build`. Windows lets a running program be moved, but not replaced, so `Play.exe` moves itself out of the way. It comes last, because the number of the build is in it.
+5. If a file cannot be replaced, all go back. At the end the new launcher is started.
+
 ## How port and game meet
 
 The game knows nothing of `port`. It calls its own functions, such as `OpenFile()` or `SwitchDown()`, and where those would reach the engine or the hardware, their bodies are in `port/flow`. `port/flow/prefix.h` stands in front of every decompiled file and turns a few calls of Windows, such as the clock, to functions of ours.

@@ -5,7 +5,8 @@ namespace launch {
 void View::overview(){
     const int selected=activePreset();
     label(L"Play preset",38,188,250,44,20,text,true);
-    if(selected<0)label(options==defaults?L"Game defaults":L"Custom settings",801,188,168,44,15,accent,false,true);
+    if(selected<0)label(options==defaults?L"Game defaults":L"Custom settings",640,188,168,44,15,accent,false,true);
+    button(L"Get updates",820,192,140,34,getUpdates);
     const Text names[]={L"Arcade",L"Classic",L"PC Enhanced"};
     const Text details[]={L"Original picture and countdowns",L"Portrait with PC conveniences",L"Widescreen and smooth motion"};
     for(int i=0;i<3;++i){
@@ -141,7 +142,7 @@ void View::draw(){
     box(0,179,Width,1,edge);
     for(int i=0;i<5;++i){
         const int x=i*200;
-        bool chosen=i==(page==5?1:page),enabled=!controlsOnly||i==4;
+        bool chosen=i==tabOf(page),enabled=!controlsOnly||i==4;
         if(enabled&&target(x,129,200,50,[i]{navigate(i);}))box(x,129,200,49,panel);
         DWORD c=enabled?(chosen?text:muted):0x666371;
         icon(symbols[i],x+32,129,32,50,19,c);
@@ -155,6 +156,7 @@ void View::draw(){
     case 3:gameplay();break;
     case 4:controls();break;
     case 5:artwork();break;
+    case 6:updates();break;
     }
     box(0,603,Width,83,field);
     box(0,603,Width,1,edge);

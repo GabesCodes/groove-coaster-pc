@@ -22,8 +22,19 @@ What the PC edition keeps goes into `pc.ini` (`port/pc/store.hpp`), never into `
 Check the launcher whenever working on this edition. For every new or changed player option, update both the in-game menu and Play.exe in the same change. Check keys, defaults, conflicts, presets, launch-only behavior and the clean first run. Keep the current dark header artwork. Include multiplayer settings when those features are ready for players. Leave experimental Link Play switches out for now.
 
 - Launcher code lives in `port/launcher.cpp` and `port/launcher/`. Use the game's `test-profile/pc.ini` and preserve unknown keys. Controls share `port/mapper_session.hpp` and `controls.ini`. In-game settings use `Play.exe --controls`.
-- Build the launcher, game and legacy mapper test target. After `test_pc.py` and `test_mapper.py`, make a new clean package with `py decomp/tools/package.py NAME --share`. Run `py decomp/tests/test_launcher.py build/NAME.zip` and check the screenshots in `build/decomp/launcher`. Verify both base-only and updated launches.
+- Build the launcher, game and legacy mapper test target. After `test_pc.py` and `test_mapper.py`, make a new clean package with `py decomp/tools/package.py --share`. Run `py decomp/tests/test_launcher.py build/<name>.zip`, `test_update.py` and check the screenshots in `build/decomp/launcher`. Verify both base-only and updated launches.
 - Share only the ZIP made by `--share`. Local build folders may contain private paths, game files, HD packs, controller IDs or saves.
+
+## Releasing a build
+
+"Get updates" in the launcher takes the release that GitHub calls the latest, in the repository of `port/version.hpp`. Give one to players only when the owner says so.
+
+1. Raise `BuildNumber` in `port/version.hpp` and write what is new at the top of `CHANGELOG.md`, for players.
+2. Build, run the tests, commit. `package.py --share` makes `build/GC-4MAX-PC-Definitive-Edition-<number>.zip` from a clean tree. `test_launcher.py` and `test_update.py` have to pass.
+3. Tag the commit `pc-<number>`, push the branch and the tag, then `gh release create pc-<number> <the ZIP> --title "PC-<number>" --notes-file <the part of CHANGELOG.md>`. Tag and name of the ZIP have to be exactly like this, the launcher refuses anything else.
+4. `test_update.py --github` asks the real repository.
+
+An update never changes `controls.ini` and `control-profiles`, and refuses a ZIP with `test-profile`, `HD` or `game-data.ini` in it. The build before has to understand the new release, so do not change these names.
 
 What follows are the rules of the arcade decompilation. They hold here too, except that this branch has new features.
 
@@ -127,6 +138,7 @@ py decomp\tools\hd_pack.py <artwork> <HD>  # a pack of HD pictures, never part o
 | `test_menu_style.py` | Draws eleven PC menus with `soft9` and checks their headings and cursor or content. After `test_pc.py`. See `build/decomp/menu-style/<menu>/preview.png` | 3 to 5 min |
 | `test_late.py` | The PC edition's timing: a delay that is set makes up for a player who is as late. After `test_whole.py` | 40 s |
 | `test_mapper.py` | That the game understands what `Controls.exe` writes, and its window with simulated controllers. Unplug real Xbox controllers first: their triggers count instead of the simulated ones, and "An own controls" fails | 30 s |
+| `test_update.py` | "Get updates" against a stand-in for GitHub: whole updates, damaged and wrong downloads, a running game, closing in the middle. Works without a display | 10 s |
 | `test_append.py`, `test_lamps.py`, `test_profile.py` | Functions that do not match | 1 min each |
 | `test_movies.py`, `--all` | The movie player on every movie of the menus. `--all` plays every label | 2 and 20 min |
 | `test_arcade.py` | The EXE through all screens, damaged files and cards, quitting and saving | 30 s |

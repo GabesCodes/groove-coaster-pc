@@ -40,7 +40,7 @@ target_link_options(gc471_pc PRIVATE /DEBUG /OPT:REF /OPT:ICF /MAP /PDBALTPATH:%
 add_executable(gc471_launcher WIN32 port/launcher.cpp port/launcher/launcher.rc port/mapper.rc)
 set_target_properties(gc471_launcher PROPERTIES OUTPUT_NAME Play)
 target_compile_options(gc471_launcher PRIVATE /W4 /permissive-)
-target_link_libraries(gc471_launcher PRIVATE bcrypt ole32 shell32 user32 gdiplus gdi32 dinput8 dxguid shlwapi)
+target_link_libraries(gc471_launcher PRIVATE bcrypt ole32 shell32 user32 gdiplus gdi32 dinput8 dxguid shlwapi winhttp)
 
 # Controls.exe sets controls.ini and keeps profiles. The game knows nothing of it.
 add_executable(gc471_controls WIN32 port/mapper.cpp port/mapper.rc)

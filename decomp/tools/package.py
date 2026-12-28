@@ -1,6 +1,10 @@
 """Collect a playable build in `build/<name>`.
 
-    python decomp/tools/package.py My-Build [--share]
+    python decomp/tools/package.py My-Build
+    python decomp/tools/package.py --share
+
+With --share it makes the ZIP for a release. Its name has the number of the
+build from port/version.hpp, because the launcher looks for exactly that name.
 
 Keeps an existing test-profile, game-data.ini, controls.ini and the controller
 profiles, so scores and mappings survive updates.
@@ -8,6 +12,7 @@ profiles, so scores and mappings survive updates.
 import hashlib
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -25,14 +30,22 @@ Extract the whole ZIP to a writable folder on Windows 10 or 11. Start Play.exe.
      Arcade uses the original picture and timers. Classic keeps portrait with PC
      conveniences. PC Enhanced uses widescreen, smooth motion and sharper graphics.
      If performance drops, reduce Sharpness under Picture or use Classic.
-  4. Create an IC card in game before using Quick Start. With a saved card,
+  4. "Get updates" on Overview fetches the newest build and installs it.
+  5. Create an IC card in game before using Quick Start. With a saved card,
      Quick Start opens Free Play song select on subsequent launches.
 
 The launcher and game share test-profile\\pc.ini. Preferences save immediately.
 Play applies controller edits and startup options. To change audio or display
 timing, open Audio. F1 in game lets you measure delays while playing.
 No game data or optional HD artwork is included. Use your own data folders.
-Keep test-profile and control-profiles when updating.
+
+Updates
+  "Get updates" asks GitHub, shows what is new, and installs it when you choose
+  "Update now". Your card, records, settings, controls, HD artwork and game files
+  stay as they are. The build before is kept in previous-build. To go back, close
+  everything and copy its files beside Play.exe.
+  To update by hand, extract the new ZIP over this folder, but keep your
+  controls.ini, control-profiles and test-profile.
 
 What the PC edition adds
   - Menu: Esc on the keyboard, or Start or Back on an Xbox controller.
@@ -160,10 +173,12 @@ If the game crashes
 def main():
     """Copies the programs and writes the texts and settings beside them.
     The name of the build is the first argument."""
-    share = sys.argv[2:] == ["--share"]
-    if len(sys.argv) != 2 and not share:
+    if len(sys.argv) != 2:
         raise SystemExit(__doc__)
-    name = sys.argv[1]
+    name, share = sys.argv[1], sys.argv[1] == "--share"
+    if share:
+        number = re.search(r"BuildNumber=(\d+);", (ROOT / "port/version.hpp").read_text(encoding="utf-8"))[1]
+        name = "GC-4MAX-PC-Definitive-Edition-" + number
     if not name or pathlib.Path(name).name != name or name in (".", ".."):
         raise SystemExit("Choose a build name, not a path.")
     out = ROOT / "build" / name

@@ -28,7 +28,7 @@ class Launcher:
         self.folder = folder
         quiet = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=4)
         self.process = subprocess.Popen([folder / "Play.exe", *args], cwd=folder, startupinfo=quiet,
-                                        env=dict(os.environ, LOCALAPPDATA=str(folder), APPDATA=str(folder),
+                                        env=dict(os.environ, LOCALAPPDATA=str(folder), APPDATA=str(folder), GC4MAX_UPDATE_TEST="http://127.0.0.1:9",
                                                  GC474_DIFF_DIR=game_data()["GC474_DIFF_DIR"]))
         self.window = until(lambda: self.top("GC4MAX.PC.Launcher"), "launcher window missing")
         r = wintypes.RECT()
@@ -37,10 +37,13 @@ class Launcher:
         self.pads = []
         self.redraw()
 
-    def redraw(self):
-        """Make sure all button hit boxes are current."""
-        user.UpdateWindow(wintypes.HWND(self.window))
-        user.SendMessageW(self.window, 0, 0, 0)
+    def redraw(self, keep=None):
+        """Make sure all button hit boxes are current. The launcher draws itself into a file, which can be kept."""
+        picture = self.folder / "launcher.png"
+        user.SendMessageW(self.window, 0x8008, 0, 0)            # WM_PICTURE, only with GC4MAX_UPDATE_TEST
+        if keep:
+            shutil.copyfile(picture, keep)
+        picture.unlink()
 
     def click(self, x, y):
         """Click at a logical coordinate and flush the repaint."""
@@ -78,21 +81,7 @@ class Launcher:
 
     def snapshot(self, name):
         """Save just this client, including when another window covers it."""
-        from PIL import Image
-        gdi = ctypes.WinDLL("gdi32")
-        dc = gdi.CreateCompatibleDC(0)
-        hdr = (ctypes.c_int * 10)(40, self.w, -self.h, 1 | (32 << 16))
-        bits = ctypes.c_void_p()
-        bmp = gdi.CreateDIBSection(dc, hdr, 0, ctypes.byref(bits), 0, 0)
-        assert bmp and bits.value
-        old = gdi.SelectObject(dc, bmp)
-        user.PrintWindow(wintypes.HWND(self.window), wintypes.HDC(dc), 1)
-        gdi.GdiFlush()
-        data = ctypes.string_at(bits, self.w * self.h * 4)
-        Image.frombytes("RGB", (self.w, self.h), data, "raw", "BGRX").save(WORK / (name + ".png"))
-        gdi.SelectObject(dc, old)
-        gdi.DeleteObject(bmp)
-        gdi.DeleteDC(dc)
+        self.redraw(WORK / (name + ".png"))
 
     def close(self):
         """Close a clean launcher."""
