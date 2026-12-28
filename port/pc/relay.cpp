@@ -27,9 +27,11 @@ struct Client {
         ends=false;                ///< It is closed once #out is sent.
     int seat=-1,                   ///< The player's seat.
         whole=0;                   ///< Kind of the message that #part belongs to.
-    ULONGLONG heard=GetTickCount64(), ///< When something came last.
-        filled=heard;              ///< When #allowance was filled last.
-    double allowance=400;          ///< So many messages it may still send now. Nobody needs more than 20 a second.
+    ULONGLONG came=GetTickCount64(), ///< When it was accepted.
+        heard=came,                ///< When something came last.
+        filled=came;               ///< When #allowance and #bytes were filled last.
+    double allowance=400,          ///< So many messages it may still send now. Nobody needs more than 20 a second.
+        bytes=2u<<20;              ///< So many bytes. A whole play is a quarter of a million at most.
 };
 /** A seat. */
 struct Seat {
@@ -158,14 +160,23 @@ struct Relay::Room {
         for(auto& s:seats)if(s.client)frame(*s.client,2,std::string("L")+char(seat));
         say("Relay: seat "+std::to_string(seat)+" is lost");
     }
+    /** Whether a connection may send this too. Everything counts, so that nobody keeps the thread busy with nothing. */
+    bool allowed(Client& c,size_t size){
+        const auto now=GetTickCount64();
+        const auto passed=double(now-c.filled);
+        c.allowance=std::min(400.,c.allowance+passed*.1);
+        c.bytes=std::min(double(2u<<20),c.bytes+passed*100);
+        c.filled=now;
+        c.allowance-=1;c.bytes-=double(size);
+        if(c.allowance>=0&&c.bytes>=0)return true;
+        say("Relay: seat "+std::to_string(c.seat)+" sends too much");
+        c.ends=true;
+        return false;
+    }
     /** A message has arrived. */
     void message(Client& c,int kind,const std::string& data){
         if(kind==1){if(data=="ping")frame(c,1,"pong");return;}
         if(kind!=2||data.empty())return;
-        const auto now=GetTickCount64();
-        c.allowance=std::min(400.,c.allowance+double(now-c.filled)*.1);
-        c.filled=now;
-        if((c.allowance-=1)<0){say("Relay: seat "+std::to_string(c.seat)+" sends too much");c.ends=true;return;}
         const std::string head=std::string("M")+char(c.seat);
         if(data[0]=='A')others(c,head+data.substr(1));
         else if(data[0]=='T'&&data.size()>1&&unsigned(data[1])<unsigned(kSeats)){
@@ -200,8 +211,10 @@ struct Relay::Room {
             std::string data=c.in.substr(head+4,size);
             for(size_t i=0;i<size;++i)data[i]=char(data[i]^c.in[head+(i&3)]);
             c.in.erase(0,head+4+size);
+            if(!allowed(c,head+4+size))return true;
             if(kind==8){c.ends=true;frame(c,8,"");return true;}
-            if(kind==9){c.out+='\x8a';c.out+=char(data.size()&127);c.out+=data.substr(0,125);continue;}
+            if(kind>7&&(!last||size>125))return false;
+            if(kind==9){frame(c,10,data);continue;}
             if(kind==10)continue;
             if(kind)c.whole=kind;
             if(!last||!kind){
@@ -221,7 +234,7 @@ struct Relay::Room {
         while(!quit){
             all.clear();
             all.push_back({door,POLLRDNORM,0});
-            all.push_back({ear,POLLRDNORM,0});
+            if(ear!=INVALID_SOCKET)all.push_back({ear,POLLRDNORM,0});
             const size_t first=all.size();
             for(auto& c:clients)all.push_back({c->s,SHORT(POLLRDNORM|(c->out.empty()?0:POLLWRNORM)),0});
             WSAPoll(all.data(),ULONG(all.size()),100);
@@ -235,7 +248,7 @@ struct Relay::Room {
                     if(got>0){c.heard=now;c.in.append(buffer.data(),size_t(got));good=take(c);}
                     else good=got<0&&WSAGetLastError()==WSAEWOULDBLOCK;
                 }
-                if(good&&!c.ends&&now-c.heard>kSilent)good=false;
+                if(good&&!c.ends&&(now-c.heard>kSilent||(!c.open&&now-c.came>kGreeting)))good=false;
                 if(!good){c.out.clear();c.ends=true;}
             }
             for(int n=0;n<kSeats;++n)if(!seats[n].key.empty()&&!seats[n].client&&now-seats[n].lost>kSeatKept)free(n);
@@ -252,14 +265,22 @@ struct Relay::Room {
                 return true;
             });
             if(all[0].revents&POLLRDNORM)if(const SOCKET s=accept(door,nullptr,nullptr);s!=INVALID_SOCKET){
-                if(clients.size()>=16){closesocket(s);continue;}       // nobody has so many friends
+                // Whoever only connects and says nothing, as those do who search the internet for open doors, must not keep friends out:
+                // the oldest of them makes room for a new one.
+                Client* oldest=nullptr;
+                int silent=0;
+                for(auto& c:clients)if(!c->open){++silent;if(!oldest||c->came<oldest->came)oldest=c.get();}
+                if(silent>=kStrangers){
+                    closesocket(oldest->s);
+                    std::erase_if(clients,[&](auto& c){return c.get()==oldest;});
+                }
                 neverWait(s);
                 const int on=1;
                 setsockopt(s,IPPROTO_TCP,TCP_NODELAY,reinterpret_cast<const char*>(&on),sizeof on);
                 clients.push_back(std::make_unique<Client>());
                 clients.back()->s=s;
             }
-            if(all[1].revents&POLLRDNORM){
+            if(ear!=INVALID_SOCKET&&all[1].revents&POLLRDNORM){
                 sockaddr_in from{};
                 int size=sizeof from;
                 const int got=recvfrom(ear,buffer.data(),200,0,reinterpret_cast<sockaddr*>(&from),&size);
@@ -272,7 +293,7 @@ struct Relay::Room {
         for(auto& c:clients)closesocket(c->s);
         clients.clear();
         closesocket(door);
-        closesocket(ear);
+        if(ear!=INVALID_SOCKET)closesocket(ear);
     }
 };
 Relay::Relay()=default;
@@ -281,24 +302,61 @@ Relay::~Relay(){
     room->quit=true;
     if(room->thread.joinable())room->thread.join();                    // a tenth of a second at most
 }
+namespace {
+/** Opens a door for connections. A port of 0 lets Windows choose one. */
+SOCKET openDoor(bool here,bool internet,int& port){
+    // For the internet one that takes both kinds of addresses.
+    const SOCKET s=socket(internet?AF_INET6:AF_INET,SOCK_STREAM,IPPROTO_TCP);
+    if(s==INVALID_SOCKET)return s;
+    const int on=1;
+    const DWORD off=0;
+    setsockopt(s,SOL_SOCKET,SO_EXCLUSIVEADDRUSE,reinterpret_cast<const char*>(&on),sizeof on); // no other program may take the port over
+    sockaddr_storage at{};
+    int size;
+    if(internet){
+        auto& six=reinterpret_cast<sockaddr_in6&>(at);
+        six.sin6_family=AF_INET6;six.sin6_port=htons(u_short(port));
+        // Only this computer, but with an address of the other kind, because the player's own game uses that.
+        if(here)InetPtonA(AF_INET6,"::ffff:127.0.0.1",&six.sin6_addr);
+        setsockopt(s,IPPROTO_IPV6,IPV6_V6ONLY,reinterpret_cast<const char*>(&off),sizeof off);
+        size=sizeof six;
+    }else{
+        auto& four=reinterpret_cast<sockaddr_in&>(at);
+        four.sin_family=AF_INET;four.sin_port=htons(u_short(port));
+        four.sin_addr.s_addr=htonl(here?INADDR_LOOPBACK:INADDR_ANY);
+        size=sizeof four;
+    }
+    if(bind(s,reinterpret_cast<const sockaddr*>(&at),size)||listen(s,16)||getsockname(s,reinterpret_cast<sockaddr*>(&at),&size)){closesocket(s);return INVALID_SOCKET;}
+    port=ntohs(internet?reinterpret_cast<sockaddr_in6&>(at).sin6_port:reinterpret_cast<sockaddr_in&>(at).sin_port);
+    neverWait(s);
+    return s;
+}
+}
+bool Relay::openInternet(const std::string& code,const std::string& host,bool here,int port){
+    WSADATA d;
+    if(WSAStartup(MAKEWORD(2,2),&d))return false;
+    auto r=std::make_shared<Room>();
+    r->code=code;
+    r->seats[0].key=host;r->seats[0].lost=GetTickCount64();
+    // The next ports too, for a second game on this computer.
+    for(int n=0;n<4&&r->door==INVALID_SOCKET;++n){r->port=port+n;r->door=openDoor(here,true,r->port);}
+    for(int n=0;n<4&&r->door==INVALID_SOCKET;++n){r->port=port+n;r->door=openDoor(here,false,r->port);} // Windows without IPv6
+    if(r->door==INVALID_SOCKET)return false;
+    room=r;
+    r->thread=std::thread([r]{r->run();});
+    return true;
+}
 bool Relay::open(const std::string& code,const std::string& host,bool here,int look){
     WSADATA d;
     if(WSAStartup(MAKEWORD(2,2),&d))return false;
     auto r=std::make_shared<Room>();
     r->code=code;
     r->seats[0].key=host;r->seats[0].lost=GetTickCount64();             // his own game connects in a moment
+    r->door=openDoor(here,false,r->port);
+    if(r->door==INVALID_SOCKET)return false;
     sockaddr_in at{};
     at.sin_family=AF_INET;
     at.sin_addr.s_addr=htonl(here?INADDR_LOOPBACK:INADDR_ANY);
-    r->door=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);
-    int size=sizeof at;
-    if(r->door==INVALID_SOCKET||bind(r->door,reinterpret_cast<const sockaddr*>(&at),sizeof at)||listen(r->door,8)||
-       getsockname(r->door,reinterpret_cast<sockaddr*>(&at),&size)){
-        if(r->door!=INVALID_SOCKET)closesocket(r->door);
-        return false;
-    }
-    r->port=ntohs(at.sin_port);
-    neverWait(r->door);
     r->ear=socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP);
     if(r->ear!=INVALID_SOCKET){
         const int on=1;                                                // two games on one computer can both listen

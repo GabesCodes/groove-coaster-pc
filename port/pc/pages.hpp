@@ -89,6 +89,10 @@ void dropPanel();
 void beep(const char* name);
 
 // ---- The keyboard and the window
+/** Text from the clipboard, 2,000 letters at most, without those that control something. Ctrl+V types it on every page with text. */
+std::wstring clipboardText();
+/** Puts a text there. False when another program has it. */
+bool toClipboard(const std::string& text);
 /** Listens to the game's window: Escape no longer ends the game, and letters can be typed. After it was made. */
 void watchWindow();
 /** Whether the key for the menu was pressed since the last question: Escape, or Start or Back of an Xbox controller. */

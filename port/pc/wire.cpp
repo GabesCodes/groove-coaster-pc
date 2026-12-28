@@ -88,7 +88,8 @@ WirePlace readPlace(const std::string& address){
     return {std::wstring(rest.begin(),rest.end()),port,secure,0,false};
 }
 struct Wire::Line {
-    WirePlace place;               ///< Where the relay is.
+    std::vector<WirePlace> places; ///< Where the relay may be.
+    WirePlace place;               ///< Where it is.
     std::string code,              ///< Code of the room.
         key;                       ///< The player's secret number.
     bool host=false;               ///< He has opened the room.
@@ -134,7 +135,7 @@ struct Wire::Line {
         if(!keep(&Line::session,WinHttpOpen(L"GC4MAX-Link/1",place.secure?WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY:WINHTTP_ACCESS_TYPE_NO_PROXY,
                                             WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0)))return -1;
         WinHttpSetTimeouts(session,5000,5000,5000,int(kDead));
-        if(!keep(&Line::connection,WinHttpConnect(session,place.host.c_str(),INTERNET_PORT(place.port),0)))return -1;
+        if(!keep(&Line::connection,WinHttpConnect(session,(place.host.find(L':')==place.host.npos?place.host:L"["+place.host+L"]").c_str(),INTERNET_PORT(place.port),0)))return -1;
         const auto path="/v1/"+code+"?key="+key+(host?"&host=1":"");
         if(!keep(&Line::request,WinHttpOpenRequest(connection,L"GET",std::wstring(path.begin(),path.end()).c_str(),nullptr,WINHTTP_NO_REFERER,
                                                    WINHTTP_DEFAULT_ACCEPT_TYPES,place.secure?WINHTTP_FLAG_SECURE:0)))return -1;
@@ -145,6 +146,47 @@ struct Wire::Line {
         if(status!=HTTP_STATUS_SWITCH_PROTOCOLS)return int(status);
         if(!keep(&Line::socket,WinHttpWebSocketCompleteUpgrade(request,0)))return -1;
         return 0;
+    }
+    /**
+     * Connects to the first of #places that has the room, and keeps that as #place. All are knocked at together: some belong to networks
+     * that this computer is not in, and only time shows that.
+     * @return As connect(). When none has the room, the best answer.
+     */
+    int search(){
+        struct Knock {size_t at;SOCKET s;};
+        std::vector<Knock> all;
+        for(size_t n=0;n<places.size()&&!quit;++n){
+            ADDRINFOW hint{};
+            hint.ai_socktype=SOCK_STREAM;
+            ADDRINFOW* found=nullptr;
+            if(GetAddrInfoW(places[n].host.c_str(),std::to_wstring(places[n].port).c_str(),&hint,&found))continue;
+            const SOCKET s=::socket(found->ai_family,SOCK_STREAM,IPPROTO_TCP);
+            u_long on=1;
+            if(s!=INVALID_SOCKET&&!ioctlsocket(s,FIONBIO,&on)&&(!::connect(s,found->ai_addr,int(found->ai_addrlen))||WSAGetLastError()==WSAEWOULDBLOCK))all.push_back({n,s});
+            else if(s!=INVALID_SOCKET)closesocket(s);
+            FreeAddrInfoW(found);
+        }
+        int best=-1;
+        for(const auto until=GetTickCount64()+6000;!all.empty()&&GetTickCount64()<until&&!quit;){
+            std::vector<WSAPOLLFD> p;
+            for(auto& k:all)p.push_back({k.s,POLLWRNORM,0});
+            if(WSAPoll(p.data(),ULONG(p.size()),100)<1)continue;
+            for(size_t i=p.size();i-->0;){
+                if(!p[i].revents)continue;
+                const bool there=p[i].revents&POLLWRNORM&&!(p[i].revents&(POLLERR|POLLHUP));
+                closesocket(all[i].s);
+                const size_t n=all[i].at;
+                all.erase(all.begin()+ptrdiff_t(i));
+                if(!there)continue;
+                place=places[n];
+                const int answer=connect();
+                if(!answer){for(auto& k:all)closesocket(k.s);return 0;}
+                drop();
+                best=std::max(best,answer);
+            }
+        }
+        for(auto& k:all)closesocket(k.s);
+        return best;
     }
     /** Listens until the connection ends. */
     void listen(){
@@ -179,7 +221,7 @@ struct Wire::Line {
             int answer=-1;
             if(looks&&!been&&!findRelay(place,code,quit,place)){finish(END_NO_ROOM);return;}
             if(quit)break;
-            answer=connect();
+            answer=been||looks||places.size()<2?connect():search();
             if(!answer){
                 been=true;tries=0;
                 state=WIRE_OPEN;
@@ -226,12 +268,13 @@ struct Wire::Line {
 };
 Wire::Wire()=default;
 Wire::~Wire(){close();}
-void Wire::open(const WirePlace& place,const std::string& code,bool host,const std::string& key){
+void Wire::open(const std::vector<WirePlace>& places,const std::string& code,bool host,const std::string& key){
     close();
     WSADATA d;
     WSAStartup(MAKEWORD(2,2),&d);
+    if(places.empty())return;
     line=std::make_shared<Line>();
-    line->place=place;line->code=code;line->host=host;
+    line->places=places;line->place=places[0];line->code=code;line->host=host;
     line->key=key;
     std::thread([l=line]{l->run();}).detach();
     std::thread([l=line]{l->speak();}).detach();

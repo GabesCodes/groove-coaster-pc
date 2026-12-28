@@ -6,10 +6,14 @@
 #include <memory>
 namespace Gdiplus { class Bitmap; }
 namespace pc {
+/** Whether the menu has Link Play: with `link.menu=1`, or in a build for testers, which has `link-play-alpha.txt` beside the EXE. In `link.cpp`. */
+bool linkShown();
 /** Opens the page of the room. */
 void openRoom();
 /** Opens the page to type a code. The page of the room follows. */
 void openJoin();
+/** Opens the page to type how friends on the internet reach this home, for a router that does not say it. */
+void openAddress();
 /** Opens the page that holds the game until everybody is there. Before the first frame of a song. */
 void openBarrier();
 /** Opens the results of the last match. */

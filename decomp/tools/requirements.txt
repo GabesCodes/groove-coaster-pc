@@ -2,3 +2,4 @@ pefile
 unicorn
 capstone
 numpy
+cryptography

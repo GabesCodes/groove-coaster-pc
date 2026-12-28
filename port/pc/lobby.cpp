@@ -10,6 +10,7 @@
 #include "missions.hpp"
 #include "records.hpp"
 #include "room.hpp"
+#include "seal.hpp"
 #include "store.hpp"
 #include <objidl.h>
 namespace Gdiplus{using std::max;using std::min;}
@@ -72,7 +73,7 @@ public:
 };
 /** All that the pages show of the players. */
 std::wstring everything(){
-    std::wstring out=roomTrouble()+whyNotReady()+std::to_wstring(roomSong())+L"/"+std::to_wstring(mySeat())+L"/"+std::to_wstring(hostSeat());
+    std::wstring out=roomTrouble()+whyNotReady()+(roomIsInternet()&&isHost()?roomDoor():L"")+std::to_wstring(roomSong())+L"/"+std::to_wstring(mySeat())+L"/"+std::to_wstring(hostSeat());
     for(int n=0;n<kSeats;++n){
         const auto& p=roomPlayer(n);
         out+=L"|"+std::to_wstring(p.here)+nameOf(n)+std::to_wstring(p.avatar)+stateOf(n).first+std::to_wstring(p.state.difficulty)+
@@ -84,14 +85,16 @@ std::wstring everything(){
 /** The room. */
 class RoomPage:public Page {
     /** The buttons. */
-    enum Press {PRESS_READY,PRESS_SONG,PRESS_FRIEND,PRESS_LEAVE,PRESS_BACK};
+    enum Press {PRESS_COPY,PRESS_READY,PRESS_SONG,PRESS_FRIEND,PRESS_LEAVE,PRESS_BACK};
     int at=0;                      ///< The chosen button.
-    bool over=false;               ///< The room was left.
+    bool over=false,               ///< The room was left.
+        copied=false;              ///< The invitation is in the clipboard.
     Changes changes;               ///< What is shown.
     /** Those that there are now. */
     static std::vector<Press> buttons(){
         if(!inRoom())return {PRESS_BACK};
         std::vector<Press> all;
+        if(roomOpen()&&isHost()&&roomIsInternet())all.push_back(PRESS_COPY);
         if(roomOpen())all.push_back(PRESS_READY);
         if(roomOpen()&&isHost())all.push_back(PRESS_SONG);
         if(roomOpen()&&setting("link.menu",0)&&roomPlayers()<kSeats)all.push_back(PRESS_FRIEND);
@@ -108,6 +111,12 @@ public:
         if(m.up||m.down){at=(at+(m.up?many-1:1))%many;beep("SE_MOVE");return true;}
         if(!m.button)return changes(everything()+std::to_wstring(many));
         switch(all[size_t(at)]){
+        case PRESS_COPY:{
+            const auto invitation=roomInvitation();
+            copied=!invitation.empty()&&toClipboard(invitation);
+            beep(copied?"SE_KETTEI":"SE_CANCEL");
+            break;
+        }
         case PRESS_READY:setReady(!amReady());beep(amReady()||whyNotReady().empty()?"SE_KETTEI":"SE_CANCEL");break;
         case PRESS_SONG:beep("SE_KETTEI");openPicker([](int song,int){setRoomSong(song);});break;
         case PRESS_FRIEND:beep(callTestFriend()?"SE_KETTEI":"SE_CANCEL");break;
@@ -119,11 +128,16 @@ public:
     void draw(Sheet& s)override{
         theme::page(s,L"Link Play room");
         theme::strip(s,128,92);
-        s.write(L"Room code",84,140,20,PAINT_SOFT);
-        s.write(isHost()?L"Your friends choose Join a room\nand type this.":L"The host chooses the song.",84,166,18,PAINT_FAINT);
-        std::wstring code;
-        for(const char c:roomCode())code+=std::wstring(code.empty()?L"":L" ")+wchar_t(c);
-        s.write(code,630,146,46,PAINT_YELLOW,SIDE_RIGHT,true);
+        if(roomIsInternet()){      // the invitation has the host's address in it, so it is copied and never shown
+            s.write(L"Over the internet, encrypted",84,140,24,PAINT_WHITE,SIDE_LEFT,true);
+            s.write(isHost()?roomDoor():L"The host chooses the song.",84,178,19,!isHost()?PAINT_FAINT:doorOpen()?0xff8fe36b:PAINT_YELLOW,SIDE_LEFT,false,550);
+        }else{
+            s.write(L"Room code",84,140,20,PAINT_SOFT);
+            s.write(isHost()?L"Your friends choose Join a room\nand type this.":L"The host chooses the song.",84,166,18,PAINT_FAINT);
+            std::wstring code;
+            for(const char c:roomCode())code+=std::wstring(code.empty()?L"":L" ")+wchar_t(c);
+            s.write(code,630,146,46,PAINT_YELLOW,SIDE_RIGHT,true);
+        }
         for(int n=0;n<kSeats;++n){
             const float y=236.f+float(n)*98;
             const auto& p=roomPlayer(n);
@@ -148,9 +162,10 @@ public:
         const auto why=whyNotReady();
         const auto all=buttons();
         float y=762;
-        for(size_t i=0;i<all.size();++i,y+=60){
+        for(size_t i=0;i<all.size();++i,y+=all.size()>4?56:60){
             const bool on=std::min(at,int(all.size())-1)==int(i);
             switch(all[i]){
+            case PRESS_COPY:button(s,y,copied?L"Copied. Send it to your friends":L"Copy the invitation",on,!roomInvitation().empty());break;
             case PRESS_READY:button(s,y,amReady()?L"Not ready yet":L"Ready",on,why.empty());break;
             case PRESS_SONG:button(s,y,L"Choose the song…",on);break;
             case PRESS_FRIEND:button(s,y,L"Call a test friend",on);break;
@@ -160,15 +175,17 @@ public:
         }
         s.write(!roomTrouble().empty()?roomTrouble():amReady()?L"The song begins when everybody is ready.":!why.empty()?why:L"Everybody picks their own difficulty and item.",
                 360,1050,21,!roomTrouble().empty()?0xffffb0a4:PAINT_WHITE,SIDE_MIDDLE,false,640);
-        s.write(isHost()&&roomPlayers()<2?L"When Windows asks about the network, allow private networks.\nYour friends have to be on the same network as you.":
+        s.write(isHost()&&roomPlayers()<2&&roomIsInternet()?L"When Windows asks about the network, allow private and public ones.\nWhoever has the invitation can come in and can see your IP address.":
+                isHost()&&roomPlayers()<2?L"When Windows asks about the network, allow private networks.\nYour friends have to be on the same network as you.":
                 L"In a match there is no pause and no restart. Esc twice leaves it.\nEsc here goes back to the songs, and you stay in the room.",360,1092,18,PAINT_SOFT,SIDE_MIDDLE);
     }
 };
 /** Types a code: with the keyboard, or with the stick, a letter each. */
 class JoinPage:public Page {
     std::string code=std::string(size_t(kCodeSize),' '); ///< What is there so far.
-    int at=0;                      ///< The chosen place.
-    bool done=false;               ///< The page of the room was opened.
+    int at=0;                      ///< The chosen place. #kCodeSize is the button for an invitation.
+    bool done=false,               ///< The page of the room was opened.
+        none=false;                ///< The clipboard had no invitation.
     /** Whether all letters are there. */
     bool whole()const{return code.find(' ')==code.npos;}
     /** Goes into the room. */
@@ -179,27 +196,47 @@ class JoinPage:public Page {
         done=true;
         openRoom();
     }
+    /** Goes into the room of an invitation. False when there is none in the text. */
+    bool follow(const std::wstring& text){
+        std::string plain;
+        for(const wchar_t c:text)plain+=c<128?char(c):' ';
+        if(readInvitation(plain).secret.empty())return false;
+        beep("SE_KETTEI");
+        joinRoom(plain);
+        done=true;
+        openRoom();
+        return true;
+    }
 public:
     bool types()const override{return true;}
     bool update(const Moves& m)override{
         if(done||m.back){if(!done)beep("SE_CANCEL");closePage();return true;}
         const std::string all=kCodeLetters;
         bool changed=false;
+        if(m.typed.size()>1&&follow(m.typed))return true;              // Ctrl+V
+        if(m.typed.size()>20){beep("SE_CANCEL");none=true;return true;}
         for(const wchar_t c:m.typed){
-            if(c==8){if(code[size_t(at)]==' '&&at)--at;code[size_t(at)]=' ';changed=true;continue;}
+            if(c==8){at=std::min(at,kCodeSize-1);if(code[size_t(at)]==' '&&at)--at;code[size_t(at)]=' ';changed=true;continue;}
             const char up=c<128?char(toupper(int(c))):' ';
             if(all.find(up)==all.npos)continue;
+            at=std::min(at,kCodeSize-1);
             code[size_t(at)]=up;
             at=std::min(at+1,kCodeSize-1);
             changed=true;
         }
+        if(at==kCodeSize&&(m.up||m.down)){at=0;beep("SE_MOVE");return true;}
         if(m.up||m.down){
             const auto was=all.find(code[size_t(at)]);
             code[size_t(at)]=all[was==all.npos?0:(was+(m.up?1:all.size()-1))%all.size()];
             beep("SE_MOVE");
             return true;
         }
-        if(m.left||m.right){at=(at+(m.left?kCodeSize-1:1))%kCodeSize;beep("SE_MOVE");return true;}
+        if(m.left||m.right){at=(at+(m.left?kCodeSize:1))%(kCodeSize+1);beep("SE_MOVE");return true;}
+        if(m.button&&at==kCodeSize){
+            none=!follow(clipboardText());
+            if(none)beep("SE_CANCEL");
+            return true;
+        }
         if(m.button){
             if(!whole()&&code[size_t(at)]!=' '&&at+1<kCodeSize){++at;beep("SE_MOVE");}
             else go();
@@ -217,6 +254,40 @@ public:
         }
         s.write(L"With the stick: up and down for the letter, left and right for the place.\nButton or Enter: join.",360,560,21,PAINT_SOFT,SIDE_MIDDLE);
         s.write(L"There is no O, I, 0 or 1 in a code.",360,640,19,PAINT_FAINT,SIDE_MIDDLE);
+        s.write(L"Did a friend send you an invitation? Copy it, then:",360,740,24,PAINT_WHITE,SIDE_MIDDLE);
+        button(s,790,L"Paste the invitation",at==kCodeSize);
+        s.write(none?L"There is no invitation in the clipboard.":L"Or press Ctrl+V.",360,860,20,none?0xffffb0a4:PAINT_SOFT,SIDE_MIDDLE);
+    }
+};
+/** Types the player's address on the internet, for a router that does not tell it. */
+class AddressPage:public Page {
+    std::wstring text=[]{const auto was=settingText("link.address","");return std::wstring(was.begin(),was.end());}(); ///< What is there so far.
+public:
+    bool types()const override{return true;}
+    bool update(const Moves& m)override{
+        if(m.back){beep("SE_CANCEL");closePage();return true;}
+        if(m.button){
+            std::string plain;
+            for(const wchar_t c:text)plain+=char(c);
+            set("link.address",plain);
+            beep("SE_KETTEI");closePage();
+            return true;
+        }
+        for(const wchar_t c:m.typed){
+            if(c==8){if(!text.empty())text.pop_back();}
+            else if(c<128&&(isalnum(int(c))||c==L'.'||c==L'-'||c==L':')&&text.size()<100)text+=c;
+        }
+        return !m.typed.empty();
+    }
+    void draw(Sheet& s)override{
+        theme::page(s,L"My internet address");
+        s.write(L"Only needed when your router does not let friends in by itself.",360,300,23,PAINT_WHITE,SIDE_MIDDLE);
+        s.box(62,390,596,90,0xf08d166f,10,0xffffa3dc);
+        s.write(text.empty()?L"None":text,360,416,34,text.empty()?PAINT_FAINT:PAINT_YELLOW,SIDE_MIDDLE,true,570);
+        s.write(L"1. In your router, forward TCP port "+std::to_wstring(setting("link.port",kInternetPort))+L" to this computer.\n"
+                L"2. Type the address that your router has on the internet,\nor a name that leads to it. The router's page shows it.\n"
+                L"3. Host a room and copy the invitation.",100,540,22,PAINT_SOFT);
+        s.write(L"Button or Enter: keep.  Empty: none.",360,760,20,PAINT_FAINT,SIDE_MIDDLE);
     }
 };
 /** Waits before a song. The game is held meanwhile. */
@@ -330,6 +401,7 @@ public:
 };
 }
 void openRoom(){openPage(std::make_unique<RoomPage>());}
+void openAddress(){openPage(std::make_unique<AddressPage>());}
 void openJoin(){openPage(std::make_unique<JoinPage>());}
 void openBarrier(){openPage(std::make_unique<BarrierPage>());}
 void openMatchResult(){

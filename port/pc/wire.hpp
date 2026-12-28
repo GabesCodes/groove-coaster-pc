@@ -44,12 +44,12 @@ public:
     ~Wire();
     /**
      * Connects.
-     * @param place  Where the relay is.
+     * @param places Where the relay may be. All are tried at once, and the first one that has the room is used from then on.
      * @param code   Code of the room.
      * @param host   The player opens the room, instead of joining it.
      * @param key    His secret number, see newKey().
      */
-    void open(const WirePlace& place,const std::string& code,bool host,const std::string& key);
+    void open(const std::vector<WirePlace>& places,const std::string& code,bool host,const std::string& key);
     /** Leaves the room and says so to the others. Waits a moment for that, a quarter of a second at most. */
     void close();
     /** Sends a message. It begins with a letter, see `relay.hpp`. Nothing happens without a connection. */

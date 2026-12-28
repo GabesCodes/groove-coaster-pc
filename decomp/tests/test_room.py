@@ -19,6 +19,9 @@ does what a bad network does.
 9. menus: the same by hand, through the menus: one player hosts and chooses the song, the other types the code. Both say that they are ready,
    meet before the song and see it begin.
 10. strangers: a wrong code, a fifth player, another version, noise and lies from a player who does not follow the rules.
+11. internet: three players in a room for the internet. One comes over a slow line on which somebody listens, one finds the host among several
+    addresses. The router is `fake_router.py`.
+12. doors: strangers at the open port of such a room: silent ones, wrong rooms, noise, floods, and one who knows the room but not its secret.
 
 In every match the friend's play, as his hidden copy shows it, has to be his own: a sum over all that judge and score know is compared every
 half a second. What a player pressed himself is recorded as always, and gives the same song in every frame again.
@@ -40,6 +43,8 @@ import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import test_link  # noqa: E402
+from fake_router import Router  # noqa: E402
+from test_seal import LETTERS, Seal  # noqa: E402
 from test_link import OUT, ROOT, compare, game_data, presses, songs, watch  # noqa: E402
 
 HERE = OUT / f"room-{os.getpid()}"
@@ -67,8 +72,9 @@ def look_up(look, code, wait=60.0):
 class BadNetwork:
     """Stands between a player and the relay. Bytes keep their order, as they do on every connection of this kind."""
 
-    def __init__(self, look, code, delay=0.0, wobble=0.0, stalls=0.0, seed=1):
-        """delay and wobble are seconds each way. stalls is how often in a second everything stands still."""
+    def __init__(self, look, code, delay=0.0, wobble=0.0, stalls=0.0, seed=1, to=None):
+        """delay and wobble are seconds each way. stalls is how often in a second everything stands still. `to` is the relay's port if it is known."""
+        self.to, self.heard = to, bytearray()
         self.look, self.code, self.delay, self.wobble, self.stalls = look, code, delay, wobble, stalls
         self.dice, self.closed, self.pairs, self.refuses, self.connections, self.waits = random.Random(seed), False, [], False, 0, 0
         self.door = socket.create_server(("127.0.0.1", 0))
@@ -85,7 +91,7 @@ class BadNetwork:
             if self.refuses:
                 a.close()
                 continue
-            port = look_up(self.look, self.code)
+            port = self.to or look_up(self.look, self.code)
             if not port:
                 a.close()
                 continue
@@ -127,6 +133,7 @@ class BadNetwork:
             except OSError:
                 data = b""
             now = time.time()
+            self.heard += data
             if not data:
                 with more:
                     over[0] = True
@@ -277,12 +284,114 @@ def through(name, expect, **bad):
     net = BadNetwork(look, "TESTAA", **bad)
     host = Player(f"{name}-host", look, 21, "link.difficulty=2", host=True)
     host.reach("a room is open")
-    guest = Player(f"{name}-guest", look, 22, "link.difficulty=1", f"link.via=ws://127.0.0.1:{net.port}")
+    guest = Player(f"{name}-guest", look, 22, "link.difficulty=1", "link.name=SPYNAME", f"link.via=ws://127.0.0.1:{net.port}")
     codes = [p.finish() for p in (host, guest)]
     net.close()
+    expect(b"cSPYNAME"[1:] in unmasked(net.heard), f"{name}: at home the line can be read, so the test of the encryption would notice that")
     apart = [abs(a - b) for a, b in zip(host.begins(), guest.begins())]
     expect(codes == [0, 0] and agree([host, guest]) and right([host, guest]) and net.connections == 1 and apart and apart[0] < 150 and (not bad.get("stalls") or net.waits > 5),
            f"{name}: exit codes {codes}, {net.waits} times it stood still, the songs began {apart} ms apart; {text([host, guest])}")
+
+
+def unmasked(data):
+    """What somebody reads who listens on a line and knows the language of the relay: the messages of both sides, one after the other."""
+    out, at = bytearray(data), 0
+    while (at := data.find(b"\x82", at)) >= 0 and at + 2 <= len(data):
+        masked, size, head = data[at + 1] & 128, data[at + 1] & 127, at + 2
+        if size == 126:
+            size, head = int.from_bytes(data[head:head + 2], "big"), head + 2
+        if masked:
+            mask = data[head:head + 4]
+            out += bytes(b ^ mask[i & 3] for i, b in enumerate(data[head + 4:head + 4 + size]) if len(mask) == 4)
+        at += 1
+    return bytes(out)
+
+
+def invited(name, look, router, *sets):
+    """Starts a host for the internet. Returns the player and his invitation."""
+    note = HERE / f"{name}.txt"
+    host = Player(name, look, 71, "link.internet=1", f"link.port={next(ports)}", f"link.router={router.ask}", f"link.tell={note}", *sets, host=True)
+    end = time.time() + 90
+    while not note.exists() and time.time() < end and host.process.poll() is None:
+        time.sleep(.05)
+    return host, note.read_text() if note.exists() else ""
+
+
+def internet(expect):
+    """Part 11."""
+    look, router = next(ports), Router()
+    host, invitation = invited("internet-host", look, router, "link.difficulty=2", "link.players=3")
+    port = int(re.search(r"for the internet is open on port (\d+)", host.log())[1])
+    opened = dict(router.open)
+    net = BadNetwork(look, "", delay=.06, wobble=.03, to=port)
+    slow = Player("internet-slow", look, 72, "link.difficulty=1", "link.name=SPYNAME", f"link.via=ws://127.0.0.1:{net.port}", code=invitation)
+    host.reach("seat 1 is a player")
+    near = Player("internet-near", look, 73, "link.difficulty=0", code=f"Join:{invitation}")
+    players = [host, slow, near]
+    codes = [p.finish() for p in players]
+    net.close()
+    starts = [p.begins()[0] if p.begins() else 0 for p in players]
+    expect(codes == [0] * 3 and agree(players) and right(players) and all(len(p.shown()) == 2 for p in players) and max(starts) - min(starts) < 150,
+           f"internet: exit codes {codes}, points {[list(p.results().values()) for p in players]}, the songs began within {max(starts) - min(starts)} ms; {text(players[:2])}")
+    line, logs = unmasked(net.heard), "".join(p.log() for p in players)
+    expect(len(line) > 20000 and b"SPYNAME" not in line and invitation.encode() not in line and "is not genuine" not in logs, f"internet: {len(line)} bytes of the line do not show the player's name")
+    expect(opened == {port: ("127.0.0.1", port, 3600)} and not router.open and "203.0.113" not in logs and invitation[6:20] not in logs,
+           f"internet: the router opened port {port} and closed it in the end, and no log has the address or the invitation")
+    router.close()
+
+
+def doors(expect):
+    """Part 12."""
+    look, router = next(ports), Router()
+    host, invitation = invited("doors-host", look, router, "link.difficulty=2", "link.players=4")
+    port = int(re.search(r"for the internet is open on port (\d+)", host.log())[1])
+    room = Seal(base64.b32decode(invitation[6:].translate(str.maketrans(LETTERS, "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")) + "=" * (-len(invitation[6:]) % 8))[1:17]).room
+    dice = random.Random(12)
+    silent = [socket.create_connection(("127.0.0.1", port)) for _ in range(40)]
+    status = [Stranger(port, c).status for c in ("TESTAA", "0" * 32, room[:-1], room.upper(), room + "0", "")]
+    nobody = look_up(look, room, 1) or look_up(look, "TESTAA", 1)
+    for n in range(60):
+        with socket.create_connection(("127.0.0.1", port)) as s:
+            s.sendall(bytes(dice.randrange(256) for _ in range(dice.randrange(1, 9000))) if n % 2 else b"GET /v1/" + b"A" * dice.randrange(9000))
+    expect(status == [404] * 5 + [404] and nobody is None and host.process.poll() is None, f"doors: {status} for wrong rooms, nobody answers to a search, and noise does no harm")
+    guest = Player("doors-guest", look, 74, "link.difficulty=1", code=invitation)
+    came = host.reach("seat 1 is a player", 60)
+    for s in silent:
+        s.close()
+    # Somebody has heard the name of the room on the line. He gets a seat, but not a word.
+    spy = Stranger(port, room)
+    time.sleep(1)
+    spy.s.setblocking(False)
+    heard = spy.got
+    try:
+        while more := spy.s.recv(65536):
+            heard += more
+    except OSError:
+        pass
+    parts, at = [], 0
+    while at + 2 <= len(heard):
+        size, head = heard[at + 1] & 127, 2
+        if size == 126:
+            size, head = int.from_bytes(heard[at + 2:at + 4], "big"), 4
+        parts.append(heard[at + head:at + head + size])
+        at += head + size
+    sealed = [p[2:] for p in parts if p[:1] == b"M"]
+    spy.s.setblocking(True)
+    for p in sealed + [b"c" + number(1) + number(1) + number(3) + b"SPY" + number(0) * 3, b"g" + number(5) + number(1), b"", bytes(41)]:
+        spy.send(b"A" + p)
+        spy.send(b"T\0" + p)
+    pings = 0
+    flood = Stranger(port, room)
+    while pings < 5000 and flood.send(b"x" * 100, kind=9):
+        pings += 1
+    time.sleep(1)
+    log = host.log()
+    expect(came and spy.status == 101 and len(sealed) >= 2 and not any(b"HOST" in p for p in sealed) and "is not genuine" in log and "seat 2 is a player" not in log and pings < 5000
+           and host.process.poll() is None and guest.process.poll() is None,
+           f"doors: a friend comes in past 40 silent strangers; who knows the room without its secret gets {len(sealed)} messages that he cannot read, and his own do not count; a flood ends after {pings}")
+    host.process.kill()
+    guest.process.kill()
+    router.close()
 
 
 def lag(expect):
@@ -368,8 +477,8 @@ def menus(expect):
         folder.mkdir()
         return Player(name, look, 61 + host, "link.auto=0", "link.menu=1", "picture.wide=0", "wide.width=0", "wide.always=0", "test.from=3900", *sets, host=host, blind=False,
                       options=(*opens, folder, "--panel", "DDDDDB" + letters))
-    host = one("menus-host", "B" + "." * 90 + "DBBBB" + "." * 12 + "UB", "link.name=HOST", host=True)
-    guest = one("menus-guest", "DB" + "testaa" + "." * 40 + "B" + "." * 75 + "B", "link.name=GUEST", "link.avatar=3")
+    host = one("menus-host", "DB" + "." * 90 + "DBBBB" + "." * 12 + "UB", "link.name=HOST", host=True)
+    guest = one("menus-guest", "DDB" + "testaa" + "." * 40 + "B" + "." * 75 + "B", "link.name=GUEST", "link.avatar=3")
     ran = [p.reach("the song of match 1 runs") for p in (host, guest)]
     for p in (host, guest):
         p.process.kill()
@@ -472,7 +581,7 @@ def strangers(expect):
 
 def main():
     """Runs the test. Exit code 1 with a fault."""
-    parts = {"plain": plain, "four": four, "lag": lag, "loss": loss, "cut": cut, "guest": guest_ends, "host": host_ends, "leave": leave, "menus": menus, "strangers": strangers}
+    parts = {"plain": plain, "four": four, "lag": lag, "loss": loss, "cut": cut, "guest": guest_ends, "host": host_ends, "leave": leave, "menus": menus, "strangers": strangers, "internet": internet, "doors": doors}
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--only", nargs="*", choices=parts, default=list(parts))
     parser.add_argument("--exe", default=str(EXE))

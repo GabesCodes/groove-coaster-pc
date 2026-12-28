@@ -600,6 +600,15 @@ static void watchLast(){
     before=p.hProcess;
     flow::note("Shows %s",all.front().file.filename().string().c_str());
 }
+bool linkShown(){
+    static const bool testers=[]{
+        wchar_t exe[MAX_PATH]{};
+        GetModuleFileNameW(nullptr,exe,MAX_PATH);
+        std::error_code e;
+        return std::filesystem::exists(std::filesystem::path(exe).parent_path()/L"link-play-alpha.txt",e);
+    }();
+    return testers||setting("link.menu",0);
+}
 bool callTestFriend(){
     static HANDLE guests[kFriendsMost]{};
     int n=0;
@@ -609,7 +618,8 @@ bool callTestFriend(){
     guests[n]=nullptr;
     wchar_t exe[MAX_PATH]{};
     GetModuleFileNameW(nullptr,exe,MAX_PATH);
-    const auto name=roomCode();
+    const auto name=roomIsInternet()?roomInvitation():roomCode();
+    if(name.empty())return false;
     std::wstring line=L"\""+std::wstring(exe)+L"\" --headless --quick --free 99 --profile \""+(playFolder().parent_path()/L"link"/(L"friend-"+std::to_wstring(n+1))).wstring()+
         L"\" --set link.auto=1 --set volume.music=0 --set volume.effects=0 --set link.join="+std::wstring(name.begin(),name.end())+
         L" --set link.difficulty="+std::to_wstring(n%3)+L" --set link.look="+std::to_wstring(setting("link.look",kLookPort))+L" --set link.here="+std::to_wstring(setting("link.here",0));
@@ -633,10 +643,12 @@ void openLink(){
         const bool split=linkView()==LINK_SPLIT;
         const auto turn=[](const char* name,int usual){return [name,usual](int=0){set(name,!setting(name,usual));};};
         std::vector<Row> rows;
-        if(inRoom())rows.push_back({L"Your room…",std::wstring(roomCode().begin(),roomCode().end()),L"Players, song, and ready.",openRoom,{}});
+        if(inRoom())rows.push_back({L"Your room…",roomIsInternet()?L"Internet":std::wstring(roomCode().begin(),roomCode().end()),L"Players, song, and ready.",openRoom,{}});
         else{
-            rows.push_back({L"Host a room…",L"",L"Friends join with a short code. Nobody has to pay or set anything up.",[]{hostRoom();openRoom();},{}});
-            rows.push_back({L"Join a room…",L"",L"Type the code of the host.",openJoin,{}});
+            rows.push_back({L"Host over the internet…",L"",L"For friends you send an invitation. They can see your IP address.",[]{hostInternet();openRoom();},{}});
+            rows.push_back({L"Host at home…",L"",L"For friends on the same network, with a short code.",[]{hostRoom();openRoom();},{}});
+            rows.push_back({L"Join a room…",L"",L"With an invitation, or the code of a room at home.",openJoin,{}});
+            rows.push_back({L"My internet address",settingText("link.address","").empty()?L"Automatic":L"Typed in",L"Only if your router does not let friends in.",openAddress,{}});
         }
         rows.insert(rows.end(),{
             {L"Friends' view",split?L"Split view":L"Rival view",split?L"Their whole picture. Needs a good graphics card.":L"Their name, score and chain only.",

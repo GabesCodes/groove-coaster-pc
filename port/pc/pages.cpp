@@ -43,6 +43,7 @@ LRESULT CALLBACK listen(HWND h,UINT m,WPARAM w,LPARAM l){
         for(int i=0;i<5;++i)if(!booster&&w==keys[i]&&(i<4||!(l&0x40000000)))arrows[i]=true;
     }
     if(m==WM_PAINT&&paintSides(h))return 0;
+    if(m==WM_CHAR&&w==22){typed+=clipboardText();return 0;}               // Ctrl+V
     if(m==WM_CHAR&&(w>=32||w==8)){typed+=wchar_t(w);return 0;}
     return CallWindowProcW(before,h,m,w,l);
 }
@@ -198,6 +199,34 @@ void showPanel(){
 
 void dropPanel(){pages.clear();sheet.reset();dropPictures();held=false;}
 
+std::wstring clipboardText(){
+    std::wstring out;
+    if(!OpenClipboard(flow::window))return out;
+    if(const HANDLE h=GetClipboardData(CF_UNICODETEXT))if(const auto* p=static_cast<const wchar_t*>(GlobalLock(h))){
+        const size_t most=GlobalSize(h)/sizeof(wchar_t);
+        for(size_t i=0;i<most&&p[i]&&out.size()<2000;++i)if(p[i]>=32)out+=p[i];
+        GlobalUnlock(h);
+    }
+    CloseClipboard();
+    return out;
+}
+bool toClipboard(const std::string& text){
+    const HGLOBAL h=GlobalAlloc(GMEM_MOVEABLE,(text.size()+1)*sizeof(wchar_t));
+    if(!h)return false;
+    if(auto* p=static_cast<wchar_t*>(GlobalLock(h))){
+        std::copy(text.begin(),text.end(),p);
+        p[text.size()]=0;
+        GlobalUnlock(h);
+    }
+    bool good=false;
+    if(OpenClipboard(flow::window)){
+        EmptyClipboard();
+        good=SetClipboardData(CF_UNICODETEXT,h)!=nullptr;              // the clipboard owns it now
+        CloseClipboard();
+    }
+    if(!good)GlobalFree(h);
+    return good;
+}
 void watchWindow(){
     if(!before)before=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(flow::window,GWLP_WNDPROC,LONG_PTR(listen)));
 }

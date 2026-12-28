@@ -75,8 +75,18 @@ struct RoomPlayer {
 // ---- The room
 /** Opens a room on the local network, or on the relay that `link.relay` names. The player is its host. */
 void hostRoom();
-/** Goes into the room with this code. */
+/** Opens a room for friends on the internet. They come with roomInvitation(), straight to this computer, and everything is encrypted. */
+void hostInternet();
+/** Goes into the room with this code, or with an invitation, whatever stands around that. */
 void joinRoom(const std::string& code);
+/** Whether the room is one for the internet. */
+bool roomIsInternet();
+/** The host's invitation, for his friends. Empty while the router has not answered. It has his address in it, so it is never shown. */
+std::string roomInvitation();
+/** How friends on the internet can reach the host, in a sentence. */
+std::wstring roomDoor();
+/** Whether #roomDoor() is good news. */
+bool doorOpen();
 /** Leaves it. A song goes on. */
 void leaveRoom();
 /** Whether the player is in a room, or on his way into one. */

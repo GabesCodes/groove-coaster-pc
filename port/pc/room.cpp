@@ -18,10 +18,13 @@
 #include "recorder.hpp"
 #include "records.hpp"
 #include "room.hpp"
+#include "router.hpp"
+#include "seal.hpp"
 #include "song.hpp"
 #include "store.hpp"
 #include <algorithm>
 #include <cstdlib>
+#include <fstream>
 #include <utility>
 #undef timeGetTime
 #undef GetTickCount
@@ -47,6 +50,11 @@ constexpr unsigned kPatience=5000; ///< ms for which a lost player is still wait
 
 Wire wire;                         ///< The connection.
 std::unique_ptr<Relay> relay;      ///< The relay, in the game of the host.
+Router router;                     ///< His router, for a room on the internet.
+Seal seal;                         ///< Encrypts the messages in such a room.
+std::string secretOf;              ///< Its secret. Empty for a room at home.
+int doorPort=0;                    ///< Its port on this computer.
+int strange=0;                     ///< Messages that were not genuine.
 bool in=false;                     ///< See inRoom().
 std::string code;                  ///< See roomCode().
 std::wstring trouble;              ///< Why the last room has ended.
@@ -89,10 +97,13 @@ RoomResult myResult;               ///< The own result.
 ULONGLONG clock_(){return GetTickCount64();}
 /** Sends a message to all others, or to one seat. */
 void say(const Bytes& what,int to=-1){
+    if(me<0)return;
+    const auto sealed=seal.on()?seal.close(me,to,what):what;
+    if(sealed.empty())return;
     Bytes m;
     if(to<0)m.push_back('A');
     else{m.push_back('T');m.push_back(std::uint8_t(to));}
-    m.insert(m.end(),what.begin(),what.end());
+    m.insert(m.end(),sealed.begin(),sealed.end());
     wire.send(std::move(m));
 }
 /** Begins a message with numbers. */
@@ -317,7 +328,13 @@ void read(const Bytes& m){
         lose(p);p.here=p.known=p.other=false;p.state=RoomState();
         flow::note("Link: seat %d has left",seat);
         break;
-    case 'M':hear(seat,Bytes(m.begin()+2,m.end()));break;
+    case 'M':{
+        Bytes what(m.begin()+2,m.end()),plain;
+        if(!seal.on())hear(seat,what);
+        else if(seal.open(seat,me,what,plain))hear(seat,plain);
+        else if(!strange++)flow::note("Link: a message is not genuine and does not count");
+        break;
+    }
     }
 }
 /** Sends what the player has pressed since the last time. */
@@ -385,6 +402,7 @@ void playAlone(){
     if(!in&&!been){
         been=true;
         if(const auto join=settingText("link.join","");!join.empty())joinRoom(join);
+        else if(setting("link.internet",0))hostInternet();
         else hostRoom();
         return;
     }
@@ -400,11 +418,32 @@ void playAlone(){
     if(!mine.ready&&whyNotReady().empty())setReady(true);
 }
 /** Goes into a room. */
-void enter(const WirePlace& place,const std::string& name,bool host,const std::string& key=newKey()){
+void enter(const std::vector<WirePlace>& places,const std::string& name,bool host,const std::string& key=newKey(),const std::string& secret={}){
     code=name;in=true;trouble.clear();
+    secretOf=secret;strange=0;
+    seal.begin(secret);
     me=-1;song=-1;lastRound=round_;
     players={};mine={};mine.round=round_;
-    wire.open(place,code,host,key);
+    wire.open(places,code,host,key);
+}
+/** Where the player says that his home can be reached: `link.address`, a name or address, with a port if it is another one. */
+Address ownAddress(){
+    const auto text=settingText("link.address","");
+    if(text.empty())return {};
+    if(const auto colon=text.find(':');colon!=text.npos&&text.find(':',colon+1)==text.npos)
+        return {text.substr(0,colon),std::clamp(atoi(text.c_str()+colon+1),1,65535)};
+    return {text,doorPort};
+}
+/** For tests: writes the invitation into a file, once it is there. */
+void tell(){
+    static std::string last;
+    const auto file=settingText("link.tell","");
+    if(file.empty()||!in||!relay)return;
+    if(const auto now=roomInvitation();!now.empty()&&now!=last){
+        last=now;
+        std::ofstream(file+".new")<<now;
+        MoveFileExA((file+".new").c_str(),file.c_str(),MOVEFILE_REPLACE_EXISTING);
+    }
 }
 /** How the relay is found. The one of the settings, or the local network. */
 WirePlace usualPlace(){
@@ -425,19 +464,72 @@ void hostRoom(){
         flow::note("Link: a room is open on port %d",relay->port());
         place={L"127.0.0.1",relay->port(),false,0,false};
     }
-    enter(place,name,true,key);
+    enter({place},name,true,key);
+}
+void hostInternet(){
+    leaveRoom();
+    const auto secret=randomBytes(kSecretSize);
+    const auto key=newKey();
+    Seal names;
+    names.begin(secret);
+    const bool here=setting("link.here",0)!=0;
+    relay=std::make_unique<Relay>();
+    if(!relay->openInternet(names.room(),key,here,std::clamp(setting("link.port",kInternetPort),1024,65000))){
+        relay.reset();flow::note("Link: no room for the internet can be opened");trouble=L"Windows does not allow the game to open a room.";return;
+    }
+    doorPort=relay->port();
+    flow::note("Link: a room for the internet is open on port %d",doorPort);
+    // In a test nothing may ask the real router, or be reached from outside.
+    const auto ask=settingText("link.router","");
+    if(!here||!ask.empty())router.open(doorPort,ask);
+    enter({{L"127.0.0.1",doorPort,false,0,false}},names.room(),true,key,secret);
+}
+bool roomIsInternet(){return in&&!secretOf.empty();}
+std::string roomInvitation(){
+    if(!relay||!roomIsInternet()||router.state()==ROUTER_ASKS)return {};
+    Invitation v{secretOf,{}};
+    if(router.state()==ROUTER_OPEN)v.places.push_back({router.address(),router.port()});
+    if(const auto own=ownAddress();!own.host.empty())v.places.push_back(own);
+    // A friend in the same home, or in the same VPN, needs these.
+    if(setting("link.here",0))v.places.push_back({"127.0.0.1",doorPort});
+    else{
+        if(router.state()!=ROUTER_OPEN)if(const auto six=ownSix();!six.empty())v.places.push_back({six,doorPort});
+        for(const auto& a:homeAddresses())v.places.push_back({a,doorPort});
+    }
+    return v.places.empty()?"":writeInvitation(v);
+}
+bool doorOpen(){return router.state()==ROUTER_OPEN||(router.state()!=ROUTER_ASKS&&!ownAddress().host.empty());}
+std::wstring roomDoor(){
+    const auto port=std::to_wstring(doorPort);
+    switch(router.state()){
+    case ROUTER_ASKS:return L"Asking your router to let friends in…";
+    case ROUTER_OPEN:return L"Your router lets friends in.";
+    case ROUTER_SHARED:return L"Your provider shares your internet address. Let a friend host.";
+    default:return doorOpen()?L"Port "+port+L" has to be open in your router.":L"Your router does not help. Open TCP port "+port+L" there.";
+    }
 }
 void joinRoom(const std::string& name){
     leaveRoom();
+    if(const auto v=readInvitation(name);!v.secret.empty()){
+        std::vector<WirePlace> places;
+        for(const auto& a:v.places)places.push_back({std::wstring(a.host.begin(),a.host.end()),a.port,false,0,false});
+        if(const auto via=readPlace(settingText("link.via",""));!via.host.empty())places={via};
+        Seal names;
+        names.begin(v.secret);
+        enter(places,names.room(),false,newKey(),v.secret);
+        return;
+    }
     // For tests: through something that stands in for a bad network.
-    if(const auto via=readPlace(settingText("link.via",""));!via.host.empty()){enter(via,name,false);return;}
-    enter(usualPlace(),name,false);
+    if(const auto via=readPlace(settingText("link.via",""));!via.host.empty()){enter({via},name,false);return;}
+    enter({usualPlace()},name,false);
 }
 void leaveRoom(){
     if(in)flow::note("Link: leaves the room");
     wire.close();
     relay.reset();
+    router.close();
     in=false;me=-1;
+    secretOf.clear();seal.begin({});
     trouble.clear();
     for(auto& p:players)if(p.linked){p.linked=false;p.lost=clock_();}
     mine.ready=false;
@@ -543,11 +635,15 @@ void roomFrame(){
     if(!in)return;
     for(auto& line:wire.notes())flow::note("%s",line.c_str());
     if(relay)for(auto& line:relay->notes())flow::note("%s",line.c_str());
+    for(auto& line:router.notes())flow::note("%s",line.c_str());
+    tell();
     for(auto& m:wire.take())read(m);
     if(wire.state()==WIRE_OFF){
         static const wchar_t* const reasons[]={L"",L"Nobody has a room with this code on your network.",L"This code is taken. Try again.",L"This room is full.",
             L"The relay cannot be reached.",L"The connection was lost."};
-        const auto why=reasons[wire.end()];
+        static const wchar_t* const far_[]={L"",L"This room is closed. Ask for a new invitation.",L"Try again.",L"This room is full.",
+            L"The host cannot be reached. Is the room still open?",L"The connection was lost."};
+        const auto why=(secretOf.empty()?reasons:far_)[wire.end()];
         flow::note("Link: no connection, reason %d",wire.end());
         leaveRoom();
         trouble=why;

@@ -26,6 +26,10 @@
  *
  * - The text `ping` is answered with the text `pong`. Players send it every two seconds.
  *
+ * On the internet `CODE` is the name of the room that `seal.hpp` makes from its secret, and all messages between players are encrypted
+ * there. The relay cannot read them. A connection that has not asked for the room within #kGreeting ms ends, and there are never more
+ * than #kStrangers of them.
+ *
  * On a local network the host's game also answers those who look for its code, see findRelay() in `wire.cpp`: they ask everybody with a
  * broadcast, `GC4MAX-LINK? 1 CODE`, and only the game with that code answers, `GC4MAX-LINK! 1 CODE PORT`.
  */
@@ -37,7 +41,10 @@ namespace pc {
 constexpr int kSeats=4,            ///< Players in a room.
     kLookPort=47147,               ///< UDP port for those who look for a code.
     kMessageMost=16*1024;          ///< Bytes of a message at most.
-constexpr unsigned kSeatKept=60000,///< For so many ms a lost player gets his seat back.
+constexpr int kStrangers=8,        ///< Connections at most that have not asked for the room yet.
+    kInternetPort=47147;           ///< TCP port of a room for the internet, unless `link.port` names another one.
+constexpr unsigned kGreeting=5000, ///< See #kStrangers.
+    kSeatKept=60000,///< For so many ms a lost player gets his seat back.
     kSilent=10000;                 ///< After so many ms without a sign a player counts as lost.
 /** A running relay with one room. */
 class Relay {
@@ -55,6 +62,15 @@ public:
      * @return False when Windows does not allow it, or something else uses the port for looking.
      */
     bool open(const std::string& code,const std::string& host,bool here,int look);
+    /**
+     * Starts it for a room on the internet. It does not answer to those who look for a code.
+     * @param code  Name of the room, see `seal.hpp`.
+     * @param host  Secret number of the host.
+     * @param here  Only for this computer, for tests.
+     * @param port  The port. If something else uses it, one of the next three.
+     * @return False when Windows does not allow it.
+     */
+    bool openInternet(const std::string& code,const std::string& host,bool here,int port);
     /** The TCP port that it listens on. */
     int port()const;
     /** Lines for the log since the last question. The relay's thread must not write there itself. */
