@@ -52,8 +52,11 @@ Two to four players play the same song at the same time and see each other live,
 
 ![Four players in one match, each with a playfield of their own](docs/images/link-match.webp)
 
+![Two layouts of a match: an even split for two, and the own picture large with three friends beside it](docs/images/link-layouts.webp)
+
 - **Your own song never waits for the network.** It plays exactly as it does alone. A friend's play is shown a moment later instead.
 - **Everybody chooses their own difficulty.**
+- **Layouts:** a true 50/50 for two, yours large with the others beside it for three or four, and more. Each number of players has its own, and you choose your side.
 - **Queue:** everybody can add songs. The host can move, remove or lock them, or have the next one drawn by lot.
 - **Chat and stickers:** more than 100 of the arcade's own, with their sounds. Both can be silent or off.
 - **Match result:** score, hits and chain side by side right after the song, and a graph of who was ahead.

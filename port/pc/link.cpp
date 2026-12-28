@@ -2,6 +2,7 @@
  * @file
  * Friends beside the own song, see `link.hpp`.
  */
+#include "arrange.hpp"
 #include "link.hpp"
 #include "board.hpp"
 #include "copy.hpp"
@@ -432,42 +433,17 @@ static LinkLayout rivalLayout(SIZE window,int friends){
     return out;
 }
 LinkLayout linkLayout(SIZE window,int friends){
-    if(friends>0&&linkView()==LINK_RIVAL)return rivalLayout(window,friends);
-    LinkLayout out;
-    const double w=window.cx,h=window.cy;
-    const RECT middle=ownPlace(window);
-    const double own=middle.right-middle.left,gap=std::max(6.,std::floor(h/90));
-    out.own=middle;
-    if(friends<1||own<1)return out;
-    // Beside the own picture in the middle: the first one at the right, the second at the left, the third at the right again.
-    const int right=(friends+1)/2,left=friends/2;
-    const auto across=[&](int many){return ((w-own)/2-gap*(many+1))/many;};
-    const SIZE beside=inside(std::min(across(right),left?across(left):1e9),h);
-    // Or all in a row, with the own picture at the left end.
-    const SIZE row=inside((w-own-gap*(friends+1))/friends,h);
-    const bool inRow=row.cx>beside.cx*1.15;
-    const SIZE size=inRow?row:beside;
-    if(size.cx<120)return out;
-    const auto put=[&](double x){const LONG y=(window.cy-size.cy)/2;out.friends.push_back({LONG(x),y,LONG(x)+size.cx,y+size.cy});};
-    if(inRow){
-        const double all=own+friends*(size.cx+gap),from=std::floor((w-all)/2);
-        out.own={LONG(from),middle.top,LONG(from+own),middle.bottom};
-        for(int n=0;n<friends;++n)put(from+own+gap+n*(size.cx+gap));
-        return out;
-    }
-    // Close to the own picture, the first ones nearest. A little apart, so that nobody takes them for one.
-    const auto away=[&](int many,int n){return std::min(h/45,((w-own)/2-many*size.cx-(many-1)*gap)/2)+n*(size.cx+gap);};
-    for(int n=0;n<friends;++n)put(n%2?middle.left-away(left,n/2)-size.cx:middle.right+away(right,n/2));
-    return out;
+    return friends>0&&linkView()==LINK_RIVAL?rivalLayout(window,friends):arrange(window,friends,arrangementFor(friends+1),ownAtRight());
 }
 void testLayout(){
-    for(const SIZE s:{SIZE{3440,1440},SIZE{2560,1440},SIZE{1920,1080},SIZE{1920,1200},SIZE{1366,768},SIZE{3840,2160},SIZE{5120,1440},SIZE{1080,1920},SIZE{1280,1024}})
-        for(int n=1;n<=kFriendsMost;++n){
-            const auto l=linkLayout(s,n);
-            std::string all;
-            for(auto& f:l.friends){char t[60];sprintf_s(t," | %ld %ld %ld %ld",f.left,f.top,f.right,f.bottom);all+=t;}
-            flow::note("Layout: %ld %ld %d: %ld %ld %ld %ld%s",s.cx,s.cy,n,l.own.left,l.own.top,l.own.right,l.own.bottom,all.c_str());
-        }
+    for(int how=0;how<ARRANGEMENTS;++how)for(const bool right:{false,true})
+        for(const SIZE s:{SIZE{3440,1440},SIZE{2560,1440},SIZE{1920,1080},SIZE{1920,1200},SIZE{1366,768},SIZE{3840,2160},SIZE{5120,1440},SIZE{1080,1920},SIZE{1280,1024}})
+            for(int n=1;n<=kFriendsMost;++n){
+                const auto l=arrange(s,n,Arrangement(how),right);
+                std::string all;
+                for(auto& f:l.friends){char t[60];sprintf_s(t," | %ld %ld %ld %ld",f.left,f.top,f.right,f.bottom);all+=t;}
+                flow::note("Layout: %d %d %ld %ld %d: %ld %ld %ld %ld%s",how,right,s.cx,s.cy,n,l.own.left,l.own.top,l.own.right,l.own.bottom,all.c_str());
+            }
 }
 bool linkOn(){return setting("link.play",0)!=0&&!copying();}
 void setLink(bool on){set("link.play",on);}
@@ -535,6 +511,11 @@ void drawFriends(IDirect3DSurface9* to,SIZE size){
     d->BeginScene();
     flatStates(to,size);
     const float line=std::max(1.f,std::floor(unit*2));
+    if(split&&arrangementFor(count+1)==ARRANGE_EVEN){                  // around the own picture too, where all are alike. Not on it
+        const float x=float(layout.own.left),y=float(layout.own.top),w=float(layout.own.right-layout.own.left),h=float(layout.own.bottom-layout.own.top);
+        quad(nullptr,x-line,y,line,h,kTint[0]);quad(nullptr,x+w,y,line,h,kTint[0]);
+        if(y>0){quad(nullptr,x-line,y-line,w+2*line,line,kTint[0]);quad(nullptr,x-line,y+h,w+2*line,line,kTint[0]);}
+    }
     for(int n=0;n<count;++n){
         const auto& r=layout.friends[size_t(n)];
         const float x=float(r.left),y=float(r.top),w=float(r.right-r.left),h=float(r.bottom-r.top);
@@ -545,7 +526,8 @@ void drawFriends(IDirect3DSurface9* to,SIZE size){
             const D3DCOLOR c=kTint[n+1];
             quad(nullptr,x-line,y,line,h,c);quad(nullptr,x+w,y,line,h,c);
             if(r.top>0){quad(nullptr,x-line,y-line,w+2*line,line,c);quad(nullptr,x-line,y+h,w+2*line,line,c);}
-            quad(tag.texture.Get(),std::floor(x+10*unit),std::floor(y+h-tag.height-10*unit),tag.width,tag.height);
+            const float by_=std::min(1.f,w/(tag.width*3.2f)),edge=std::min(10*unit,w*.04f); // smaller in a small picture
+            quad(tag.texture.Get(),std::floor(x+edge),std::floor(y+h-tag.height*by_-edge),tag.width*by_,tag.height*by_);
             continue;
         }
         const auto& f=friends[size_t(n)];
@@ -678,6 +660,7 @@ void openLink(){
         rows.insert(rows.end(),{
             {L"Friends' view",split&&!slow?L"Split view":slow&&split?L"Rival, automatic":L"Rival view",split&&slow?L"Your computer was too slow for Split view. Press to try it again.":
                 split?L"Their whole picture. Needs a good graphics card.":L"Their name, score and chain only.",view,view},
+            {L"Match layout…",L"",L"Even split, yours large, and more: for two, three and four.",openArrangement,{}},
             {L"Friends' sharpness",setting("link.sharp",0)?overCard()?L"Full":L"Needs Faster display":L"Lower",L"Lower: 720 x 1280 pixels, as in the arcade.",turn("link.sharp",0),turn("link.sharp",0)},
             {L"Stickers and chat",talks[talkMode()],L"Silent: you see them, but hear nothing. Off: nothing from others.",{},[](int to){set("link.talk",(talkMode()+to+3)%3);}},
             {L"My internet address",settingText("link.address","").empty()?L"Automatic":L"Typed in",L"Only if your router does not let friends in.",openAddress,{}},

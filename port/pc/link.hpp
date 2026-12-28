@@ -6,8 +6,8 @@
  * stream and hands over its pictures (`copy.hpp`, `handover.hpp`). For the rival view the points and the chain in the stream are enough,
  * and there is no copy.
  *
- * The player's own song is not touched. His picture stays as large as it is without friends, and nothing is drawn on it. The running
- * game never waits for a copy. Everything here is off at first.
+ * The player's own song is not touched, and nothing is drawn on his picture. It stays as large as it is without friends, unless he has
+ * chosen a layout in which all are alike, see `arrange.hpp`. The running game never waits for a copy. Everything here is off at first.
  *
  * In a match (`room.hpp`) the streams arrive from the others while they play. Without a room, recorded plays of the same song can stand
  * in for friends, the newest first, and where there are none, the game's own demo player.
@@ -23,7 +23,7 @@ struct LinkLayout {
     std::vector<RECT> friends;     ///< The others, in their order. Empty when there is no room.
 };
 /**
- * Plans it. The own picture is as large as without friends and stays in the middle, unless the friends would be much smaller for that.
+ * Plans it, as the player wants it: see arrange(), or cards with points at the right of the own picture.
  * @param window   Size of the window.
  * @param friends  How many there are, 1 to 3.
  */

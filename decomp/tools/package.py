@@ -151,6 +151,8 @@ Play with friends
   If a friend reads "The host cannot be reached": usually Windows' firewall on the
   host's PC. Start, "Allow an app through Windows Firewall", gc471_pc.exe, both boxes.
   "Host at home" is for one home network, with a code of six letters.
+  "Match layout", in the room or the menu Link Play, divides the screen: an even split,
+  yours large with the others beside it, and more, for two, three and four players.
   Too slow in a match? "Friends' view" in the menu Link Play shows points only.
   Play.exe, Gameplay, switches Link Play off. The options then have their card again.
 

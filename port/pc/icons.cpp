@@ -110,7 +110,7 @@ void icon(Sheet& s,const std::wstring& name,float x,float y,float size){
         path.AddArc(-15,-15,30,30,-60,300);line({{0,-9},{0,0},{7,5}});
     }else if(name==L"Leave the match"||name==L"Leave the room"||name==L"Remove"){
         path.AddArc(-15,-15,30,30,-55,290);line({{0,-18},{0,-2}});
-    }else if(name==L"Friends' view"){
+    }else if(name==L"Friends' view"||name==L"Match layout"){
         for(int a:{-18,1})path.AddRectangle(Rect(a,-15,17,30));
     }else if(name==L"Friends' sharpness"){
         path.AddRectangle(Rect(-18,-14,36,24));line({{0,10},{0,16}});line({{-9,16},{9,16}});

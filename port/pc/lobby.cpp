@@ -5,6 +5,7 @@
 #include "theme.hpp"
 #include "../flow/flow.hpp"
 #include "../../decomp/src/result.h"
+#include "arrange.hpp"
 #include "cast.hpp"
 #include "finder.hpp"
 #include "lobby.hpp"
@@ -81,7 +82,7 @@ public:
 /** The room. */
 class RoomPage:public Hall {
     /** The buttons. */
-    enum Press {PRESS_READY,PRESS_COPY,PRESS_SONG,PRESS_FRIEND,PRESS_LEAVE,PRESS_BACK};
+    enum Press {PRESS_READY,PRESS_COPY,PRESS_SONG,PRESS_FRIEND,PRESS_LAYOUT,PRESS_LEAVE,PRESS_BACK};
     Press on=PRESS_READY;          ///< The chosen button.
     bool over=false,               ///< The room was left.
         copied=false,              ///< The invitation is in the clipboard.
@@ -94,6 +95,7 @@ class RoomPage:public Hall {
         if(roomOpen()&&isHost()&&roomIsInternet())all.push_back(PRESS_COPY);
         if(roomOpen()&&!together())all.push_back(PRESS_SONG);          // else it stands beside this, on top of the queue
         if(roomOpen()&&setting("link.test",0)&&roomPlayers()<kSeats)all.push_back(PRESS_FRIEND);
+        if(roomOpen())all.push_back(PRESS_LAYOUT);
         all.push_back(PRESS_LEAVE);
         return all;
     }
@@ -152,6 +154,7 @@ protected:
             openPicker([](int song,int){queueSong(song);},false);
             break;
         case PRESS_FRIEND:beep(callTestFriend()?"SE_KETTEI":"SE_CANCEL");break;
+        case PRESS_LAYOUT:beep("SE_KETTEI");openArrangement();break;
         case PRESS_LEAVE:beep("SE_CANCEL");leaveRoom();over=true;break;
         case PRESS_BACK:beep("SE_CANCEL");closePage();break;
         }
@@ -203,7 +206,8 @@ protected:
         int ready=0;
         for(int n=0;n<kSeats;++n)ready+=roomPlayer(n).here&&roomPlayer(n).state.ready;
         y=740;
-        for(size_t i=0;i<all.size();++i,y+=61){
+        const float step=std::min(61.f,305/float(all.size()));
+        for(size_t i=0;i<all.size();++i,y+=step){
             const bool here=focus&&at==int(i);
             const float left=x+50,wide=w-100;
             switch(all[i]){
@@ -211,6 +215,7 @@ protected:
             case PRESS_COPY:theme::button(s,left,y,wide,copied?L"Copied. Send it to your friends":L"Copy the invitation",L"",here,!roomInvitation().empty());break;
             case PRESS_SONG:theme::button(s,left,y,wide,L"Add a song…",L"",here,canQueue());break;
             case PRESS_FRIEND:theme::button(s,left,y,wide,L"Call a test friend",L"",here);break;
+            case PRESS_LAYOUT:theme::button(s,left,y,wide,L"Match layout…",L"",here);break;
             case PRESS_LEAVE:theme::button(s,left,y,wide,L"Leave the room",L"",here);break;
             case PRESS_BACK:theme::button(s,left,y,wide,L"Back",L"",here);break;
             }

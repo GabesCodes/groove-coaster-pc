@@ -16,7 +16,8 @@ Build gc471_pc and soft9 first and run `test_whole.py` once, whose plays are use
 4. Files that were cut off, changed or are none do no harm, and what is left of a play is still right.
 5. A play that was made in real time, 60 frames a second, while the computer now and then stands still, plays the same way again. A song
    that is played to its end is kept, one that is begun again is not. A button may be down already when the song begins.
-6. Friends beside the song: the own picture has the same pixels as without them, in several windows and with both views. The pictures of the
+6. Friends beside the song: the own picture has the same pixels as without them, in several windows, with both views and in every layout
+   in which it is as large as alone. In an even split everybody has the same size. The pictures of the
    friends, with the same chance for the sparks of hits, are the same whether they go through memory or over the graphics card, and with a graphics card that is late. The planned places
    never overlap, and the own one is as large as without friends.
 7. The pause menu, songs begun again, no play at all, a damaged play, a copy that is ended from outside, and a running game that is ended
@@ -277,10 +278,13 @@ def views(expect):
         return {p.name: np.asarray(Image.open(p).convert("RGB")).astype(int) for p in sorted((folder / "p").glob("*-wide.bmp"))}, code, log
     log = run("layout", "--pace")[2]
     places = {}
+    planned = {}
     for line in re.findall(r"Layout: (.*)", log):
         head, *rest = line.split(" | ")
-        (w, h, n), own = map(int, head.split(":")[0].split()), tuple(map(int, head.split(":")[1].split()))
-        places[w, h, n] = own, [tuple(map(int, r.split())) for r in rest]
+        (how, right, w, h, n), own = map(int, head.split(":")[0].split()), tuple(map(int, head.split(":")[1].split()))
+        planned[how, right, w, h, n] = own, [tuple(map(int, r.split())) for r in rest]
+        if not how and not right:
+            places[w, h, n] = planned[how, right, w, h, n]
 
     def apart(a, b):
         """Whether two places do not touch each other."""
@@ -294,10 +298,39 @@ def views(expect):
     expect(len(places) == 27 and good == 27 and sum(bool(o) for _, o in places.values()) > 18,
            f"places: in {good} of {len(places)} windows the own picture is as large as ever and nobody lies on another; {sum(bool(o) for _, o in places.values())} have room for friends")
 
+    def fine(how, right, w, h, n):
+        """Whether a layout keeps what it promises."""
+        own, others = planned[how, right, w, h, n]
+        all_, alone = [own, *others], min(w / 720, h / 1280) * 1280
+        size = [(r[2] - r[0], r[3] - r[1]) for r in all_]
+        if not (all(0 <= p[0] < p[2] <= w and 0 <= p[1] < p[3] <= h for p in all_) and all(apart(a, b) for i, a in enumerate(all_) for b in all_[:i])
+                and all(abs(a / b - 9 / 16) < .01 for a, b in size) and len(others) in (0, n)):
+            return False
+        seen = planned[how, 0, w, h, n]                                # the other side is the same in a mirror
+        if right and others and [(w - r[2], r[1], w - r[0], r[3]) for r in all_] != [seen[0], *seen[1]]:
+            return False
+        if not others or (how and planned[how, right, w, h, n] == planned[0, right, w, h, n]):
+            return how == 0 or max(w / 720, h / 1280) * 720 < 4 * w     # no room, or the usual layout stands in
+        middle = (own[0] + own[2]) / 2
+        if how == 1:                                                   # alike, and with two each in its own half
+            half = w / 4 if not right else w * 3 / 4
+            return len(set(size)) == 1 and size[0][1] <= alone + 1 and (n > 1 or w < h or (abs(middle - half) < 2 and abs((others[0][0] + others[0][2]) / 2 - (w - half)) < 2))
+        if how == 2:                                                   # as large as alone, the others clearly smaller and all on one side
+            return abs(size[0][1] - alone) < 2 and all(s[1] < alone * .63 for s in size[1:]) and all((r[0] >= own[2]) != bool(right) for r in others)
+        if how == 3:                                                   # just where it is alone
+            return abs(size[0][1] - alone) < 2 and abs(middle - w / 2) < 2 and all(s[1] < alone * .47 for s in size[1:]) and len({r[0] for r in others}) == 1
+        return abs(size[0][1] - alone) < 2
+    good = {how: [k for k in planned if k[0] == how and fine(*k)] for how in range(4)}
+    expect(len(planned) == 4 * 2 * 27 and all(len(g) == 54 for g in good.values()), f"layouts: {[len(g) for g in good.values()]} of 54 plans each are as they promise, on both sides")
+    own_way = {how: sum(planned[k][0] != planned[(0, *k[1:])][0] or planned[k][1] != planned[(0, *k[1:])][1] for k in planned if k[0] == how) for how in (1, 2, 3)}
+    expect(all(v > 24 for v in own_way.values()), f"and they are layouts of their own in {list(own_way.values())} of 54")
+
     big, usual = (3440, 1440), (1920, 1080)
     over = {"SOFT9_EX": "1"}
     jobs = {"off": (big,), "one": (big, "link.play=1"), "three": (big, "link.play=1", "link.friends=3"), "rival": (big, "link.play=1", "link.view=1", "link.friends=3"),
             "usual-off": (usual,), "usual-two": (usual, "link.play=1", "link.friends=2"),
+            "even-two": (usual, "link.play=1", "link.layout2=1"), "even-four": (usual, "link.play=1", "link.friends=3", "link.layout4=1"),
+            "large": (usual, "link.play=1", "link.friends=3", "link.layout4=2", "link.side=1"), "column": (usual, "link.play=1", "link.friends=3", "link.layout4=3"),
             "card": (big, "link.play=1", "link.friends=3", "picture.modern=1", over), "late": (big, "link.play=1", "link.friends=3", "picture.modern=1", dict(over, SOFT9_LATE="3"))}
 
     def job(name):
@@ -324,6 +357,19 @@ def views(expect):
         beside = sum(not np.array_equal(ran[off][0][k], v) for k, v in ran[name][0].items() if k in ran[off][0])
         expect(ran[name][1] == ran[off][1] == 0 and count > 6 and equal == count and len(shown) == want and all(int(a) > 5 and b == "0" for a, b in shown) and (beside > 5 or name in ("three", "card")),
                f"{name}: the own picture is the same in {equal} of {count}; {len(shown)} friends with {[int(a) for a, _ in shown]} pictures, and none of their checks is wrong")
+    for name, plan, n in (("even-two", (1, 0), 1), ("large", (2, 1), 3), ("column", (3, 0), 3)):
+        equal, count = same(cut("usual-off", places[*usual, 1][0]), cut(name, planned[*plan, *usual, n][0]))
+        shown = re.findall(r"Friend \d: (\d+) different pictures.*; (\d+) checks were wrong", ran[name][2])
+        expect(ran[name][1] == 0 and count > 6 and equal == count and len(shown) == n and all(int(a) > 5 and b == "0" for a, b in shown), f"{name}: the own picture is the same in {equal} of {count}, with {len(shown)} friends")
+    # In a split for four it is smaller. Compared with the one alone, made as small.
+    own, others = planned[1, 0, *usual, 3]
+    alike = []
+    for k, v in cut("usual-off", places[*usual, 1][0]).items():
+        less = np.asarray(Image.fromarray(v.astype("uint8")).resize((own[2] - own[0], own[3] - own[1]), Image.BILINEAR)).astype(float)
+        now = ran["even-four"][0][k][own[1]:own[3], own[0]:own[2]].astype(float)
+        if less.std() > 5:
+            alike.append(np.corrcoef(less.ravel(), now.ravel())[0, 1])
+    expect(ran["even-four"][1] == 0 and len(alike) > 4 and min(alike) > .9, f"even-four: the own picture is the usual one, smaller: alike to {min(alike or [0]):.3f} at least")
     for name in ("card", "late"):
         results = [same(cut("three", p), cut(name, p)) for p in places[*big, 3][1]]
         expect(ran[name][1] == 0 and all(a == b > 6 for a, b in results) and "over the graphics card" in (HERE / f"view-{name}/link/1/arcade.log").read_text(errors="replace"),

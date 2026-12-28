@@ -118,7 +118,7 @@ All of this category has smaller levels, also what is drawn pixel by pixel. Thos
 
 Friends play the same song on their own computers and see each other. They meet in a room, over the internet or on the local network. Without a room, recorded plays can stand in for them, for practice. `link.menu=0` in `pc.ini`, the switch in the options and in the launcher, takes Link Play out of the menus.
 
-**The own song is not touched.** It is judged, timed and drawn as without friends. Its picture keeps its size, nothing is drawn on it, and the running game never waits for anybody.
+**The own song is not touched.** It is judged, timed and drawn as without friends. Nothing is drawn on its picture, and the running game never waits for anybody. Its picture keeps its size, unless the player chooses the even split and the window has no room for all in that size.
 
 **A play is what the player presses.** The game reads ten switches once in each of its 60 frames a second, and the judge looks at them in the song's next frame. So the switches of every frame, with the chart, the item and the judge's delay, give the same song again. `plays.hpp` has the format: a head, then only the changes, about 100 bytes a second. Every 30 frames points, chain and a sum over the judge go along as a check. `recorder.hpp` writes it during a song, into `plays` in the profile, with `link.record=1` or while Link Play is on. Songs that the game's judge plays by itself are not kept. A live match is a play that is still arriving, and `PlayReader` already takes one in pieces.
 
@@ -126,7 +126,7 @@ Friends play the same song on their own computers and see each other. They meet 
 
 **Pictures go from program to program** (`handover.hpp`) as textures of the graphics card, with "Faster display" on. Otherwise they go through memory, with at most 720x1280 pixels. A picture is only looked at when the graphics card has finished it.
 
-**Two views.** The split view shows a friend's whole picture, `linkLayout()` plans the places. The rival view shows avatar, name, points and chain. All of that is in the stream, so it needs no copy.
+**Two views.** The split view shows a friend's whole picture. `arrange()` in `arrange.cpp` plans the places, in one of four layouts that the player chooses for each number of players (`link.layout2` to `link.layout4`), and for his own side (`link.side`). The rival view shows avatar, name, points and chain. All of that is in the stream, so it needs no copy.
 
 `gc471_pc --watch <file>` plays one recorded play in the window, or all that a `.txt` file names.
 

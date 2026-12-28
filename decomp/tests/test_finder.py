@@ -97,19 +97,23 @@ def read_marks(card):
     return {s for (s, d), at in rows[5].items() if d == 0 and int.from_bytes(data[at + 0x4C:at + 0x50], "little") == 1}
 
 
-def picture(name, size, letters, frame=3900):
+def picture(name, size, letters):
     """The page in a window of this size, or alone. Returns the picture."""
     folder = OUT / "finder" / name
-    shutil.rmtree(folder, ignore_errors=True)
-    folder.mkdir(parents=True)
-    shutil.copyfile(EXE, folder / "gc471_pc.exe")
-    shutil.copyfile(BUILD / "soft9/Release/d3d9.dll", folder / "d3d9.dll")
-    shutil.copyfile(OUT / "pc/card.sav", folder / "arcade.sav")
-    sets = [f"test.from={frame - 1}"] + ([] if not size else ["picture.wide=1", f"wide.width={size[0]}", f"wide.height={size[1]}", "wide.always=1"])
     env = dict(game_data(), **{k: str(folder) for k in ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP")})
-    subprocess.run([str(folder / "gc471_pc.exe"), "--fast", "--quick", "--auto", "--profile", str(folder), "--frames", str(frame + 2), "--shots", str(frame), str(folder),
-                    "--list", "U" * 400, *MENU, "--panel", letters, *[x for s in sets for x in ("--set", s)]], env=env, cwd=folder, check=True, timeout=500)
-    with Image.open(folder / (f"{frame:06d}-wide.bmp" if size else f"{frame:06d}.bmp")) as image:
+    for frame in (3900, 7800, 15600):                                  # on a busy computer the song list is ready later, and nothing is drawn before
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
+        shutil.copyfile(EXE, folder / "gc471_pc.exe")
+        shutil.copyfile(BUILD / "soft9/Release/d3d9.dll", folder / "d3d9.dll")
+        shutil.copyfile(OUT / "pc/card.sav", folder / "arcade.sav")
+        sets = [f"test.from={frame - 1}"] + ([] if not size else ["picture.wide=1", f"wide.width={size[0]}", f"wide.height={size[1]}", "wide.always=1"])
+        subprocess.run([str(folder / "gc471_pc.exe"), "--fast", "--quick", "--auto", "--profile", str(folder), "--frames", str(frame + 2), "--shots", str(frame), str(folder),
+                        "--list", "U" * 400, *MENU, "--panel", letters, *[x for s in sets for x in ("--set", s)]], env=env, cwd=folder, check=True, timeout=900)
+        shot = folder / (f"{frame:06d}-wide.bmp" if size else f"{frame:06d}.bmp")
+        if shot.exists():
+            break
+    with Image.open(shot) as image:
         image = image.convert("RGB")
         image.save(folder / "preview.png")
         return image
