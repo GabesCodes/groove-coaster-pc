@@ -2,7 +2,7 @@
 
 The newest is first. Each build has a tag, `pc-1` to `pc-29`, at the commit that it was made from. The songs are the arcade's in all of them.
 
-## PC-29
+## PC-29, 2026-12-28
 
 - **Discord covers:** the status on Discord can show the cover of the song. Off until you switch it on, under "Discord status" in the options or in the launcher. The game asks MusicBrainz for the title and artist then, and Discord loads the picture from the Cover Art Archive. About three of four songs have one. What was found is kept, so each song is asked for only once.
 - **The Groove Coaster icon** stands in the status whenever there is no certain match, in the menus, and with covers switched off, in place of a question mark.
