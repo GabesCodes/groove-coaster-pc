@@ -39,13 +39,16 @@ constexpr ULONGLONG kApart=4000,   ///< ms between two messages. Discord takes f
     kAgain=15000,                  ///< ms between two looks for Discord.
     kPatience=2000;                ///< ms for a piece of a message. Discord is on the same computer.
 constexpr size_t kLetters=120;     ///< Letters of a line at most.
+/** The picture without a cover: the invader with headphones on the front of the first soundtrack of Groove Coaster. Discord loads it from the
+ * Cover Art Archive, as it does with covers. */
+constexpr char kIcon[]="https://coverartarchive.org/release-group/e528d233-9b53-498e-914d-4d8658dcda4f/front-500";
 
 /** What friends see. */
 struct Status {
     std::string what,              ///< First line, in UTF-8.
         how,                       ///< Second line. May be empty.
-        cover,                     ///< Address of the picture of the song. Empty: Discord shows the one of the application.
-        title;                     ///< Title of the song, for whoever points at the picture. Only with #cover.
+        cover,                     ///< Address of the picture: the cover of the song, else #kIcon.
+        title;                     ///< For whoever points at the picture: title of the song, or name of the game.
     long long since=0;             ///< When the song began, in seconds since 1970. 0: no time is shown.
     int here=0;                    ///< Players in the room, 0 without one.
     /** The same. */
@@ -159,7 +162,7 @@ std::string order(const Status* s,unsigned nonce,bool simple){
         if(!s->how.empty())out+=",\"state\":"+quoted(s->how);
         if(s->since)out+=",\"timestamps\":{\"start\":"+std::to_string(s->since)+"}";
         if(s->here)out+=",\"party\":{\"id\":\"gc-"+std::to_string(GetCurrentProcessId())+"\",\"size\":["+std::to_string(s->here)+","+std::to_string(kSeats)+"]}";
-        if(!simple&&!s->cover.empty())out+=",\"assets\":{\"large_image\":"+quoted(s->cover)+",\"large_text\":"+quoted(s->title)+"}";
+        if(!simple)out+=",\"assets\":{\"large_image\":"+quoted(s->cover)+",\"large_text\":"+quoted(s->title)+"}";
         out+="}";
     }
     return out+"}}";
@@ -251,7 +254,7 @@ Status look(){
             // The status goes out at once, and again when there is a cover. Without Discord nobody would see it, so nobody is asked.
             if(plays&&state==DISCORD_ON)wantCover(id);
             s.cover=coverOf(id);
-            if(!s.cover.empty())s.title=plain(gameText(song->title));
+            s.title=plain(gameText(song->title));
         }
         runs=plays&&Tune()&&Tune()->Step()==STEP_PLAY;
         const auto add=[&](const wchar_t* more){how+=(how.empty()?L"":L"  ·  ")+std::wstring(more);};
@@ -275,6 +278,7 @@ Status look(){
     }else begun=0;
     if(inRoom())s.here=std::max(1,roomPlayers());
     s.what=plain(what);s.how=plain(how);
+    if(s.cover.empty()){s.cover=kIcon;s.title="Groove Coaster 4MAX";}
     return s;
 }
 }

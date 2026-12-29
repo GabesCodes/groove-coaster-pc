@@ -87,7 +87,7 @@ How to host and join: [Play with friends](#play-with-friends).
 - **Courses:** four new ones every day, two for each level, and up to twelve of your own.
 - No countdowns, coins or card reader. The song list opens where you left it.
 - **Discord status**, off until you switch it on: friends on Discord see the song you play, its difficulty and the time since it began. For this the game only talks to the Discord program on your own PC. It never sends your player name, and of a room only how many are in it.
-- **Discord covers**, off as well: the status also shows the cover of the song. For this the game sends title and artist to [MusicBrainz](https://musicbrainz.org), and asks the [Cover Art Archive](https://coverartarchive.org) whether there is a picture. Discord loads it from there. Songs without a certain match have no cover.
+- **Discord covers**, off as well: the status also shows the cover of the song. For this the game sends title and artist to [MusicBrainz](https://musicbrainz.org), and asks the [Cover Art Archive](https://coverartarchive.org) whether there is a picture. Discord loads it from there. Without a certain match, and while this is off, Discord shows the Groove Coaster icon.
 - Your card is copied by itself, and a damaged one is replaced by the newest copy.
 
 ## Setup

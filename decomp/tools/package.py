@@ -124,6 +124,7 @@ What the PC edition adds
   - Discord covers (off at first, under Discord status): the status also shows the
     cover of the song. Title and artist go to MusicBrainz for this, and Discord loads
     the picture from the Cover Art Archive. Not every song has one.
+    Then, and while this is off, it is the Groove Coaster icon.
   - Quick start (switch it on in the options): from the start of the program
     straight to the song list of Free Play, with your card.
   - The song list opens at the song you played last.

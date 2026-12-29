@@ -44,6 +44,7 @@ EXE = os.environ.get("GC_EXE", str(BUILD / "Release/gc471_pc.exe"))
 NUMBER = "123456789012345678"
 HERE = OUT / "discord"
 COVER = "https://coverartarchive.org/release-group/"
+ICON = COVER + "e528d233-9b53-498e-914d-4d8658dcda4f/front-500"          # the picture without a cover
 k = ctypes.WinDLL("kernel32", use_last_error=True)
 k.CreateNamedPipeW.restype = wintypes.HANDLE
 k.CreateNamedPipeW.argtypes = [wintypes.LPCWSTR] + [wintypes.DWORD] * 6 + [wintypes.LPVOID]
@@ -220,11 +221,11 @@ def others(expect):
     expect(runs["back"][0].visits == 2 and runs["back"][0].shown()[-1][1] is None and "it has gone" in runs["back"][1][1], f"and when it comes back: {runs['back'][0].visits} visits")
     expect(runs["unknown"][0].visits == 1 and "4000" in runs["unknown"][1][1], "an application that it does not know is only tried once")
     old = runs["old"][0].shown()
-    expect(len(old) > 2 and "status_display_type" in old[0][1] and all("status_display_type" not in a for _, a in old[1:] if a), "an older one gets what it knows")
+    expect(len(old) > 2 and "status_display_type" in old[0][1] and all("status_display_type" not in a and "assets" not in a for _, a in old[1:] if a), "an older one gets what it knows")
     expect("connected" not in runs["silent"][1][1] and "connected" not in runs["nobody"][1][1], "one that never answers counts as not there")
     own = re.search(r'DiscordApplication\[\]="(\d+)"', (ROOT / "port/version.hpp").read_text(encoding="utf-8"))
     expect(own and [w["client_id"] for _, kind, w in runs["good"][0].heard if kind == 0] == [own[1]], "without a number in the settings it is the one of the build")
-    expect(any(a and a["details"] == "Title screen" for _, a in runs["good"][0].shown()), f"the menus have a status too: {[a['details'] for _, a in runs['good'][0].shown() if a]}")
+    expect(any(a and a["details"] == "Title screen" and a["assets"]["large_image"] == ICON for _, a in runs["good"][0].shown()), f"the menus have a status too, with the icon: {[a['details'] for _, a in runs['good'][0].shown() if a]}")
 
 
 def group(n):
@@ -343,7 +344,7 @@ def covers(expect):
         runs = {n: f.result() for n, f in {n: pool.submit(j) for n, j in jobs.items()}.items()}
 
     def pictures(name):
-        """The address in every status during the song, None without one."""
+        """The address of the picture in every status during the song."""
         return [a.get("assets", {}).get("large_image") for _, a in runs[name][0] if a and TITLE in a["details"]]
 
     def paths(name):
@@ -360,25 +361,26 @@ def covers(expect):
         expect(where.path == "/ws/2/recording" and want == {"fmt": ["json"], "limit": ["15"], "query": [f'recording:("{TITLE}") AND artist:("{ARTIST}")']}, f"for title and artist: {want}")
         expect(all(re.fullmatch(r"GrooveCoasterPC/\d+ \( https://github.com/[\w/-]+ \)", q[3]) for q in asked), "with the name of the program")
     expect(paths("found") == (1, [9, 10]), f"the single without a picture, then the older album, and nothing wrong before them: {paths('found')}")
-    expect(pictures("found")[:1] == [None] and pictures("found")[-1] == right and next(a for _, a in shown if a and "assets" in a)["assets"]["large_text"] == TITLE,
-           f"the status goes out at once, and again with the cover: {pictures('found')}")
+    texts = {a["assets"]["large_image"]: a["assets"]["large_text"] for _, a in shown if a}
+    expect(pictures("found")[:1] == [ICON] and pictures("found")[-1] == right and texts == {ICON: "Groove Coaster 4MAX", right: TITLE},
+           f"the status goes out at once with the game's icon, and again with the cover: {pictures('found')}")
     apart = [b[0] - a[0] for a, b in zip(shown[:-1], shown[1:]) if b[1]]
     expect(min(apart) > 3.8, f"still never more often than every four seconds: {min(apart):.1f} s")
     expect(kept and re.fullmatch(rf"411\t{re.escape(right)}\t{today}", kept.strip()), f"it is kept: {kept}")
     expect(TITLE not in log, "the log does not have the title")
     for name, why in (("none", (1, [])), ("bare", (1, [9, 10, 8, 7]))):
-        expect(paths(name) == why and set(pictures(name)) == {None} and runs[name][3] == f"411\tnone\t{today}\n", f"{name}: no picture, and that is kept: {paths(name)}, {runs[name][3]!r}")
+        expect(paths(name) == why and set(pictures(name)) == {ICON} and runs[name][3] == f"411\tnone\t{today}\n", f"{name}: the icon, and that is kept: {paths(name)}, {runs[name][3]!r}")
     asks = [q[0] for q in runs["busy"][1] if q[1] == "GET"]
     expect(len(asks) == 3 and min(b - a for a, b in zip(asks, asks[1:])) >= 1 and pictures("busy")[-1:] == [right], f"a busy server is asked again, not faster than once a second: {[round(b - a, 1) for a, b in zip(asks, asks[1:])]}")
     for name in ("silent", "quit", "broken", "huge", "down"):
-        expect(set(pictures(name)) == {None} and runs[name][3] is None and paths(name)[1] == [] and paths(name)[0] == (name != "down"), f"{name}: no picture, nothing is kept, and it is not asked again and again")
+        expect(set(pictures(name)) == {ICON} and runs[name][3] is None and paths(name)[1] == [] and paths(name)[0] == (name != "down"), f"{name}: the icon, nothing is kept, and it is not asked again and again")
     expect("does not answer" in runs["silent"][2] and "makes no sense" in runs["broken"][2], "the log says why")
     expect("does not answer" not in runs["quit"][2] and runs["quit"][1] and runs["quit"][4][1] < usual - 300 / 60 + 3, f"quitting in the middle of an answer takes no longer: {runs['quit'][4][1]:.1f} s, {usual:.1f} s for 300 frames more")
     expect(runs["kept"][1] == [] and pictures("kept") and set(pictures("kept")) == {f"{COVER}{group(8)}/front-500"}, "what is kept is shown at once, and nobody is asked")
-    expect(runs["kept-none"][1] == [] and set(pictures("kept-none")) == {None}, "the same when there was none")
+    expect(runs["kept-none"][1] == [] and set(pictures("kept-none")) == {ICON}, "the same when there was none")
     expect(pictures("old-none")[-1:] == [right], "after 30 days it is asked again")
     expect(pictures("damaged")[-1:] == [right], "a damaged file is no harm")
-    expect(runs["off"][1] == [] and set(pictures("off")) == {None}, "switched off: no question and no picture")
+    expect(runs["off"][1] == [] and set(pictures("off")) == {ICON}, "switched off: no question, and the icon")
     expect(runs["no-status"][1] == [] and runs["no-status"][0] == [], "the same without the status")
     expect(runs["no-discord"][1] == [], "nobody is asked when Discord does not run")
     expect(runs["no-artist"][1] == [] and any(a and "V.I.P" in a["details"] for _, a in runs["no-artist"][0]), "no question for a song without an artist")
