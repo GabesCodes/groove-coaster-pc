@@ -4,51 +4,63 @@
 
 ![Groove Coaster 4MAX, PC Definitive Edition](port/launcher/banner.png)
 
-**The arcade game Groove Coaster 4MAX Diamond Galaxy, remastered for the PC.** Every song plays exactly as in the arcade. Around the songs there is what a game at home needs: a launcher, wide and sharp pictures, pause and restart, Free Play, records, missions, courses, and matches with friends.
+[**Download for Windows**](https://github.com/GabesCodes/groove-coaster-pc/releases/latest) · [Setup](#setup) · [Controls](#controls) · [Practice](#practice) · [Play with friends](#play-with-friends) · [What's new](CHANGELOG.md)
 
-![Song select laid out for a wide screen](docs/images/wide-select.webp)
+**Groove Coaster 4MAX Diamond Galaxy on Windows 10 and 11.** Play in portrait or see the stage extend across an ultrawide screen. Search by title or artist, loop a tricky passage in Practice, or build a song queue with up to three friends in Link Play.
 
-It is built on the [decompilation of the arcade version](https://github.com/GabesCodes/groove-coaster-decomp), which stays a project of its own: the arcade game as it was, without any additions.
+**Bring your own arcade data.** The download contains no game files. Version 4.71 gives you 873 songs. Adding the optional 4.74 update brings the total to 898.
 
-**There are no game files in this repository or in its downloads.** Songs, charts, pictures and sounds belong to Taito and the artists. To play you need your own copy of the game's data, see [Setup](#setup).
+![Song select with the selected jacket and song list arranged side by side](docs/images/wide-select.webp)
 
-## The songs are the arcade's
+## Arcade accuracy
 
-This is the one rule that nothing here may break: **charts, judging, timing, score, gauge, camera, effects and sound of a song stay exactly as in the arcade.**
+The PC edition builds on the [arcade decompilation](https://github.com/GabesCodes/groove-coaster-decomp). **Charts, timing, judgments, scoring, gauge, camera, effects and sound follow the arcade game.**
 
-- It is the original's code, recovered function by function. A test compares the machine code of everything that runs in a song with the arcade build.
-- Whole songs are played side by side with the original program's judge. In 309,629 frames, also with songs that were paused again and again, not one differs.
-- The game always judges 60 times a second, however many pictures your monitor shows.
-- Whatever touches a song, such as timing delays or a sharper picture, does nothing until you switch it on.
+- The [PC tests](decomp/tests/test_pc.py) compare the compiled song code with the arcade build, function by function.
+- The [full-song tests](decomp/tests/test_whole.py) replay the same inputs against the original judgment and scoring code. All 309,629 frames matched, including runs with repeated pauses.
+- Judging stays at 60 Hz. Timing offsets and display enhancements are opt-in.
 
 ## What the PC edition adds
-
-### A launcher
-
-![The launcher with its three presets, the game folders and the sound output](docs/images/launcher.webp)
-
-`Play.exe` has everything in one window: three presets, picture, sound, gameplay, controllers with a guided setup, and the folders of your game data.
-
-- **Arcade** keeps the original picture and countdowns, **Classic** keeps the upright picture and adds the conveniences, **PC Enhanced** uses your whole screen and your monitor's full speed.
-- **Get updates** fetches the newest build from this page and installs it. Your card, settings and controls stay.
-- **Quick Start** goes straight to the song list, with your card.
 
 ### Picture
 
 ![A song whose scenery goes on across a wide screen](docs/images/wide-song.webp)
 
-- **Wide picture:** the menus are laid out for 16:9 and 21:9, and the scenery of a song goes on to the edges of the screen. Track and notes stay where they are.
-- **Sharpness:** tracks and scenery with 2 or 3 times the pixels.
-- **Smooth motion:** as many pictures a second as your monitor can show, such as 120 or 144.
-- **Faster display** and **Variable refresh** bring the picture to the monitor sooner, also with G-Sync and FreeSync.
-- **HD artwork:** the menus can show sharper jackets, lettering, navigators and menu graphics from a pack in the folder `HD`. No pack is included here.
-- **Beside the picture:** if you prefer the upright picture, the sides show the song, your best result and today's missions.
+- **Wide picture** lays out menus for 16:9 and 21:9. During play, the scenery extends to the edges, even at 32:9. The track and notes stay in place.
+- **Sharpness** renders the track and scenery at 2× or 3× resolution.
+- **Smooth motion** follows your display's refresh rate, tested from 60 to 240 Hz. The game still judges inputs at 60 Hz.
+- For G-Sync or FreeSync, turn **Faster display** on and **Smooth motion** off to unlock **Variable refresh**.
+- Turn off **Wide picture** to use **Song and records on sides**. Your best result and today’s missions appear beside the portrait playfield.
+
+![The clock face in Night of Nights spans a 32:9 screen](docs/images/night-32x9.webp)
+
+### Practice
+
+![Bonetrousle on Hard. Skimming through the chart, marking a three-second loop and playing round three](docs/images/practice-loop.webp)
+
+**Stuck on a few seconds of a song?** Pause and choose **Practice this part** to start where you are, or open **Practice** from the song list.
+
+1. Move the stick left or right to skim through the chart. Push up to listen as you go. Taller bars mark busier passages.
+2. Press the left button to mark the start and the right button to mark the end. Choose a lead-in of 2, 4, 8 or 16 beats and select **Practice this part**.
+3. Compare your hits with your last and best rounds as the section loops. Press `F5` to retry immediately or `Esc` to adjust the loop.
+
+The game remembers the loop for each chart. Practice leaves scores, missions and trophies untouched. Choose **Play the whole song** for a scored run.
+
+### Optional HD artwork
+
+![The same jacket in song select with the original artwork on the left and HD artwork on the right](docs/images/jacket-comparison.webp)
+
+*Song select at the same scale. Original on the left, HD pack on the right.*
+
+With a separate pack in the `HD` folder, open **Picture → Artwork settings** in the launcher. Choose **Enhanced** to use everything installed, or **Custom** to pick song jackets, lettering, navigators, avatar icons, menu graphics and player titles individually. **Original** switches back to the arcade artwork. The download includes no HD pack.
+
+For the preview pack, we looked for higher-resolution originals first. On covers that needed different treatment for text and illustration, we isolated the lettering, upscaled the two layers separately and combined them again. That keeps small strokes legible without sharpening the entire illustration.
 
 ### Link Play (beta)
 
 ![A Link Play room in a wide window: chat and stickers, the players and the song, and the queue](docs/images/link-room.webp)
 
-Two to four players play the same song at the same time and see each other live, over the internet or at home. One of them hosts, right in the game. **No server, no account, nothing to pay.**
+**Play live with two to four people** over the internet or on a local network. One player hosts the room in-game. Everyone can join without an account or a dedicated server.
 
 ![Four players in one match, each with a playfield of their own](docs/images/link-match.webp)
 
@@ -67,6 +79,16 @@ Two to four players play the same song at the same time and see each other live,
 
 How to host and join: [Play with friends](#play-with-friends).
 
+### A launcher
+
+![The launcher with its three presets, the game folders and the sound output](docs/images/launcher.webp)
+
+`Play.exe` has everything in one window: three presets, picture, sound, gameplay, controllers with a guided setup, and the folders of your game data.
+
+- **Arcade** keeps the original picture and countdowns, **Classic** keeps the upright picture and adds the conveniences, **PC Enhanced** uses your whole screen and your monitor's full speed.
+- **Get updates** fetches the newest build from this page and installs it. Your card, settings and controls stay.
+- **Quick Start** goes straight to the song list, with your card.
+
 ### Sound and timing
 
 - **Three ways to play sound:** Standard as before, Modern with less delay beside other programs, Exclusive with the least delay.
@@ -74,21 +96,26 @@ How to host and join: [Play with friends](#play-with-friends).
 
 ### Menus
 
-![Six pages of the PC edition: records of every chart, three missions for today, four courses for today, finding a song, a paused song, and the options](docs/images/menus.webp)
+![Song finder showing matching titles alongside difficulties and best scores](docs/images/wide-finder.webp)
 
-![The song finder in a wide window: the chosen song with its jacket and charts, and the list of what was found](docs/images/wide-finder.webp)
+Search by **title, artist, difficulty or level**, then narrow the results to favorites or uncleared charts. Press `*` or both sticks together in the finder to toggle a favorite. Your filters and selection stay in place when you return.
 
-- **Pause, restart and leave** a song at any time. It goes on after a count of three.
-- **Practice** a part of a song: skim to it, set its start and end, and repeat it without a stop. Nothing of it counts.
-- **Free Play:** as many songs as you like. **Favorites** have their own tab.
-- **Find a song** by title, artist, difficulty or level, or show only your favorites or what you have not cleared. In a wide window the chosen song stands large beside the list, with your best results.
-- **Records** of all 2,867 charts: best scores, ranks, progress by level.
-- **Missions:** three new ones every day and long ones, for the game's own rewards.
-- **Courses:** four new ones every day, two for each level, and up to twelve of your own.
-- No countdowns, coins or card reader. The song list opens where you left it.
-- **Discord status**, off until you switch it on: friends on Discord see the song you play, its difficulty and the time since it began. For this the game only talks to the Discord program on your own PC. It never sends your player name, and of a room only how many are in it.
-- **Discord covers**, off as well: the status also shows the cover of the song. For this the game sends title and artist to [MusicBrainz](https://musicbrainz.org), and asks the [Cover Art Archive](https://coverartarchive.org) whether there is a picture. Discord loads it from there. Without a certain match, and while this is off, Discord shows the Groove Coaster icon.
-- Your card is copied by itself, and a damaged one is replaced by the newest copy.
+**Free Play** removes the song limit. Pause, retry or leave at any time. A three-count leads you back in after a pause. You can turn off countdowns and resume at the last song you selected, without coins or a card reader. The game automatically backs up your card and restores the latest copy if necessary.
+
+### Missions, records and courses
+
+![Today's missions and trophy rewards, records sorted by newest best score, and a custom three-song course](docs/images/missions-records-courses.webp)
+
+- **Missions** refresh daily. Earn 1 trophy for each of the 3 daily goals and 2 more for finishing all three. First clears and long-term missions also earn trophies toward in-game rewards.
+- **Records** cover all 2,867 charts. Filter by difficulty or level, sort by your latest personal bests and check the grade, score and date of each result.
+- **Courses** offer 4 daily sets and 2 per level. Build up to 12 of your own with the same song finder you use in Free Play.
+
+### Discord Rich Presence
+
+Both options are **off by default**. Enable **Discord status** under **Gameplay** in the launcher or in the game options. You can then turn on **Discord covers**.
+
+- **Discord status** shares your song, difficulty and elapsed time through the local Discord app. In a lobby it shares the player count. Your player name stays private.
+- **Discord covers** sends the song title and artist to [MusicBrainz](https://musicbrainz.org) and checks the [Cover Art Archive](https://coverartarchive.org) for artwork. Discord displays the Groove Coaster icon when covers are off or the match is uncertain.
 
 ## Setup
 
@@ -251,7 +278,7 @@ It is a beta: an earlier test build was played between two homes, but it has not
 
 ## All builds
 
-[CHANGELOG.md](CHANGELOG.md) tells what every build brought. Each has a tag, such as `pc-24`, and its source is in the history.
+[CHANGELOG.md](CHANGELOG.md) tells what every build brought. Each has a tag, such as `pc-29`, and its source is in the history.
 
 ## How it works
 
