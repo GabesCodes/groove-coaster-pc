@@ -253,6 +253,8 @@ For anything else, or to change this, open **Controls** in `Play.exe`. It works 
 | The same button and a stick up | Find a song |
 | Both hit buttons | Mark a favorite, in place of both sticks together |
 
+![The page Shortcuts of the launcher: a button for the menu, and combinations for a favorite, the song finder and Link Play](docs/images/launcher-shortcuts.webp)
+
 The menu leads to everything else: Link Play, the song finder, records, missions, courses and options. Combinations of the boosters alone count in menus only, because a song needs them itself. For the pause, take another button. Esc and F1 to F7 always work as well.
 
 **Profiles** keep the controls of several controllers or players. "Two sticks" is the default above, "Wai Wai Party" is for the controller of that name, "Keyboard" is the keyboard alone, and "YuanCon keyboard mode" is for YuanCon's Groove Coaster controller after holding its left and middle button for 2 seconds. That switches the controller to its keyboard mode, right and middle back to its Switch mode, so press shortcuts with the middle button only shortly. If a booster does not answer with that one, use **Guided setup**: YuanCon does not say which keys it sends. Everything is written to `controls.ini`, which you can also edit by hand. [config/controls.example.ini](config/controls.example.ini) explains it.
