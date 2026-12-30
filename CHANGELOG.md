@@ -2,7 +2,7 @@
 
 The newest is first. Each build has a tag, `pc-1` to `pc-30`, at the commit that it was made from. The songs are the arcade's in all of them.
 
-## PC-30, 2026-12-29
+## PC-30, 2026-12-30
 
 - **Shortcuts for controllers with few buttons,** under Controls > Shortcuts in the launcher. A button, or several controls held together, can open the menu, pause a song and go back. The same for favorites, the end of Free Play, the song finder, Link Play, options, records, missions, courses, and a restart. So the button in the middle of a YuanCon controller can be the menu button, and nobody needs the keyboard for it.
 - To set one, click it, hold what you want, and let go. "Both sticks together" for a favorite and "both sticks apart" for the end of Free Play are shortcuts now as well: change them, or switch them off.
