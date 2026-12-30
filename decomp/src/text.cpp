@@ -151,8 +151,11 @@ bool CFontTexture::Make(HWND window, IDirect3DDevice9* device, const wchar_t* te
                                     unsigned fillB = fillColor & 255;
                                     for (int row = 0; row < texHeight; row++) {
                                         for (int column = 0; column < columnCount; column++) {
-                                            // Takes it that a texture row has no padding.
+#ifdef PORT_FILES                  // the original takes it that a texture row has no padding
+                                            D3DCOLOR* pixel = out + column + row * (lock.Pitch / 4);
+#else
                                             D3DCOLOR* pixel = out + column + row * columnCount;
+#endif
                                             unsigned backSum = 0, edge = 0, fill = 0;
                                             for (int sy = 0; sy < samples; sy++) {
                                                 for (int sx = 0; sx < samples; sx++) {

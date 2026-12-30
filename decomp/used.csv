@@ -186,6 +186,7 @@ address,status,name,file,in_exe,reason
 0062bbc0,matched,CabinetLights::ShowNotes,announcer.cpp,replaced,cabinet lamps: none
 0062c830,stubbed,StartStage,voice.h,port,cabinet lamps: none
 006314f0,stubbed,SoundLog,custom.cpp,port,"empty in the original too, writes to the log here"
+00631e50,matched,CFontTexture::Make,text.cpp,changed,the original takes it that a texture row has no padding
 00633230,stubbed,HeadphoneChanged,common2d.cpp,port,headphone knob and vibration motors: none
 00633410,stubbed,StopVibration,sound.h,port,headphone knob and vibration motors: none
 006334d0,stubbed,SwitchRepeated,input.h,port,"booster switches: port/flow/controls.cpp, with the engine's rule for held buttons (00455C80, test_buttons.py)"

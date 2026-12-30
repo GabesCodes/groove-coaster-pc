@@ -8,6 +8,7 @@ The newest is first. Each build has a tag, `pc-1` to `pc-30`, at the commit that
 - To set one, click it, hold what you want, and let go. "Both sticks together" for a favorite and "both sticks apart" for the end of Free Play are shortcuts now as well: change them, or switch them off.
 - While you hold a combination in a menu, the game sees nothing of it. In a song the boosters only play, as in the arcade: there a shortcut needs another button.
 - **Guided setup** also asks for a menu button when the controller has no Start button that the game knows.
+- **Your name at the beginning of a song** is no longer flat and garbled with "Faster display" on. It depended on the graphics card, and also hit the word "Player" and your name at the top.
 
 ## PC-29, 2026-12-28
 

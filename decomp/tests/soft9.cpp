@@ -10,6 +10,8 @@
  * - `SOFT9_DUMP=<folder>;<n>`: the back buffer as BMP at every n-th Present.
  * - `SOFT9_EX=1`: there is also Direct3D 9Ex. As in Windows, its devices refuse the managed pool, and another program can open
  *   its render targets by their handle. Only StretchRect() reads and writes such a picture. It shares nothing with DXGI.
+ * - `SOFT9_PAD=<n>`: the rows of dynamic textures fill up to a multiple of so many bytes, as with the drivers of some graphics
+ *   cards. A program that takes the width for the length of a row writes a slanted picture then.
  * - `SOFT9_BLIND=1`: fills no pixels, to measure what a program needs besides the graphics card.
  * - `SOFT9_LATE=<n>`: a query says so many times that it is not finished, like a graphics card with much to do.
  *
@@ -187,7 +189,7 @@ bool isDepth(D3DFORMAT f){
 struct Image {
     UINT width=0,                  ///< Width in pixels.
         height=0,                  ///< Height in pixels.
-        pitch=0;                   ///< Bytes of a row, a multiple of 4.
+        pitch=0;                   ///< Bytes of a row, a multiple of 4. Can be more than the pixels need, see `SOFT9_PAD`.
     D3DFORMAT format=D3DFMT_UNKNOWN; ///< Format that the program asked for.
     std::vector<std::uint32_t> raw; ///< As the program sees it, or floats for depth.
     std::vector<std::uint32_t> decoded; ///< ARGB, for the formats that are not.
@@ -212,8 +214,8 @@ struct Image {
         if(map)common=static_cast<std::uint32_t*>(MapViewOfFile(map,FILE_MAP_ALL_ACCESS,0,0,raw.size()*4));
         return common!=nullptr;
     }
-    /** Makes a picture filled with 0. */
-    Image(UINT w,UINT h,D3DFORMAT f):width(w),height(h),pitch((w*(isDepth(f)?4:sizeOf(f))+3)&~3u),format(f){
+    /** Makes a picture filled with 0, whose rows are a multiple of `pad` bytes long. */
+    Image(UINT w,UINT h,D3DFORMAT f,UINT pad=4):width(w),height(h),pitch((w*(isDepth(f)?4:sizeOf(f))+pad-1)/pad*pad),format(f){
         raw.assign(size_t(pitch/4)*h,0);
         if(!wide())decoded.assign(size_t(w)*h,0);
     }
@@ -223,6 +225,8 @@ struct Image {
     bool opaque()const{return format!=D3DFMT_A8R8G8B8&&format!=D3DFMT_A1R5G5B5&&format!=D3DFMT_A4R4G4B4&&format!=D3DFMT_A8&&format!=D3DFMT_A8L8;}
     /** The pixels as ARGB. */
     std::uint32_t* pixels(){return wide()?raw.data():decoded.data();}
+    /** From one row of pixels() to the next, in pixels. */
+    int stride()const{return int(wide()?pitch/4:width);}
     /** The memory that the program locks. */
     std::uint8_t* bytes(){return reinterpret_cast<std::uint8_t*>(raw.data());}
     /** Decodes the picture after the program has changed it. */
@@ -253,7 +257,8 @@ struct View {
     struct Level {
         const std::uint32_t* pixels; ///< Its pixels as ARGB.
         int width,                 ///< Width in pixels.
-            height;                ///< Height in pixels.
+            height,                ///< Height in pixels.
+            stride;                ///< From one row to the next, in pixels.
     };
     Level levels[14];              ///< The levels, the largest first.
     int count=0;                   ///< Number of levels. 0 for no texture.
@@ -297,7 +302,7 @@ struct View {
             place(v,_mm_cvtss_f32(all<1>(at[i])),l.height,linear,y0,y1,fy);
             auto get=[&](int x,int y){
                 if(edge&&(unsigned(x)>=unsigned(l.width)||unsigned(y)>=unsigned(l.height)))return border;
-                return texel(l.pixels[size_t(y)*l.width+x]);
+                return texel(l.pixels[size_t(y)*l.stride+x]);
             };
             V c=get(x0,y0);
             if(linear){
@@ -1441,7 +1446,7 @@ public:
     }
     /** Gives a drawing context with a copy of the picture. */
     HRESULT STDMETHODCALLTYPE GetDC(HDC* out)override{
-        if(!out||dc||locked||!image->wide())return refuse("GetDC");
+        if(!out||dc||locked||!image->wide()||image->pitch!=image->width*4)return refuse("GetDC");
         settle();
         BITMAPINFO info{};
         info.bmiHeader={sizeof info.bmiHeader,LONG(image->width),-LONG(image->height),1,32,BI_RGB};
@@ -1474,8 +1479,11 @@ public:
     /** Makes all levels, each half as large as the one before. */
     Texture(Device* d,UINT w,UINT h,UINT count,DWORD usage,D3DFORMAT f,D3DPOOL pool):Resource(d,pool==D3DPOOL_DEFAULT){
         const bool lockable=pool!=D3DPOOL_DEFAULT||(usage&D3DUSAGE_DYNAMIC);
+        static const UINT most=UINT(std::max(4,_wtoi(variable(L"SOFT9_PAD").c_str())))&~3u;
+        const UINT pad=usage&D3DUSAGE_DYNAMIC?most:4;
+        if(w*sizeOf(f)%pad)note("rows are filled up to a multiple of %u bytes",pad);
         for(UINT i=0;i<count;++i){
-            levels.push_back(std::make_unique<Surface>(d,std::make_shared<Image>(w,h,f),usage,pool,lockable,this));
+            levels.push_back(std::make_unique<Surface>(d,std::make_shared<Image>(w,h,f,pad),usage,pool,lockable,this));
             releaseDevice(d);            // the texture counts, not its levels
             w=std::max(1u,w/2);h=std::max(1u,h/2);
         }
@@ -1815,7 +1823,7 @@ class Device final:public IDirect3DDevice9Ex {
                 if(image.get()==target->image.get())note("sampled the render target itself");
                 image->queued=queue.number;d->kept.push_back(image);
             }
-            v.levels[v.count++]={image->pixels(),int(image->width),int(image->height)};
+            v.levels[v.count++]={image->pixels(),int(image->width),int(image->height),image->stride()};
             v.opaque=image->opaque();
         }
         v.u=p[D3DSAMP_ADDRESSU];v.v=p[D3DSAMP_ADDRESSV];
@@ -2587,7 +2595,7 @@ public:
         FloatMode mode;
         View v;
         v.count=1;v.u=v.v=D3DTADDRESS_CLAMP;v.mag=v.min=filter>=D3DTEXF_LINEAR?2:1;v.opaque=f.opaque();
-        v.levels[0]={f.raw.data(),int(f.width),int(f.height)};
+        v.levels[0]={f.raw.data(),int(f.width),int(f.height),int(f.pitch/4)};
         const float sx=float(a.right-a.left)/float(b.right-b.left)/float(f.width),sy=float(a.bottom-a.top)/float(b.bottom-b.top)/float(f.height);
         const std::uint32_t force=t.opaque()?0xff000000:0;
         for(LONG y=b.top;y<b.bottom;++y)for(LONG x=b.left;x<b.right;x+=N){

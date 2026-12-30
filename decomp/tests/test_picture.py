@@ -3,6 +3,7 @@
     cmake --build --preset Win32 --target gc471_pc soft9
     python decomp/tests/test_picture.py             # four minutes, all processors
     python decomp/tests/test_picture.py --loose     # only part 5, one minute
+    python decomp/tests/test_picture.py --rows      # only part 6, half a minute
 
 Draws with the software renderer `soft9`, because the pictures have to be compared pixel by pixel.
 
@@ -15,6 +16,8 @@ Draws with the software renderer `soft9`, because the pictures have to be compar
    frames are never late.
 5. Nothing loose: a picture that is moved on may only show what one of the game's two frames has there, or close by. A
    note beside the track, or a bar missing in the song list, is seen, although it is only a few pixels of the picture.
+6. The faster display, with a graphics card whose textures have longer rows than the picture needs: the beginning of a song, with
+   the player's name, is the same in every pixel. Until PC-30 the name was slanted and flat there.
 
 That songs are judged the same meanwhile: `test_whole.py --arcade` runs without a display, so that is checked by hand, see
 `AGENTS.md`.
@@ -106,6 +109,34 @@ def nothing_loose(expect):
             expect(len(found) > 30 and usual <= 5 and some < len(found) * .3, text)
 
 
+def longer_rows(expect):
+    """Part 6: the beginning of a song with the usual display, with the faster one, and with that and longer rows."""
+    card = OUT / "pc/card.sav"
+    jobs = {"usual": (0, {}), "faster": (1, {"SOFT9_EX": "1"}), "rows": (1, {"SOFT9_EX": "1", "SOFT9_PAD": "256"})}
+
+    def play(name):
+        """One run. Returns its pictures, and what the Direct3D of the test has noted."""
+        modern, extra = jobs[name]
+        folder = HERE / f"rows-{name}"
+        folder.mkdir()
+        shutil.copyfile(card, folder / "arcade.sav")
+        settings = (f"picture.modern={modern}", "picture.wide=1", "wide.width=1920", "wide.height=1080", "list.open=0", "courses.always=1",
+                    "course.own-1=411:2 411:2 |x", "test.play=1", "test.seed=471", "test.end=300", "test.shots=1")
+        env = dict(game_data(), **{k: str(folder) for k in ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP")}, SOFT9_LOG=str(folder / "soft9.log"), **extra)
+        subprocess.run([str(HERE / "exe/gc471_pc.exe"), "--fast", "--quick", "--free", "9", "--profile", str(folder), "--shots", "25", str(folder / "pictures"),
+                        *(x for s in settings for x in ("--set", s))], env=env, cwd=folder, check=True)
+        log = folder / "soft9.log"
+        return {p.name: pixels(p) for p in (folder / "pictures").glob("*.bmp")}, log.read_text(errors="replace") if log.exists() else ""
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+        ran = dict(zip(jobs, pool.map(play, jobs)))
+    usual = ran["usual"][0]
+    for name in ("faster", "rows"):
+        found, log = ran[name]
+        same = sum(k in found and np.array_equal(v, found[k]) for k, v in usual.items())
+        expect(len(usual) >= 12 and same == len(usual) == len(found) and ("rows are filled up" in log) == (name == "rows"),
+               f"{same} of {len(usual)} pictures of a song's beginning are the same with the faster display{' and longer rows' if name == 'rows' else ''}")
+
+
 def pixels(path):
     """A picture as numbers."""
     return np.asarray(Image.open(path).convert("RGB")).astype(int)
@@ -124,8 +155,11 @@ def main():
         if not true:
             faults.append(what)
 
-    nothing_loose(expect)
-    if "--loose" in sys.argv:
+    if "--rows" not in sys.argv:
+        nothing_loose(expect)
+    if "--loose" not in sys.argv:
+        longer_rows(expect)
+    if "--loose" in sys.argv or "--rows" in sys.argv:
         print(f"{len(faults)} faults; {time.time() - clock:.0f}s")
         return int(bool(faults))
     subprocess.run([str(HERE / "exe/gc471_pc.exe"), "--headless", "--pace", "--profile", str(HERE / "pace")], check=True)
