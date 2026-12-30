@@ -200,6 +200,9 @@ Controls
     controller of that name. "Keyboard" is the keyboard alone. "YuanCon keyboard
     mode" is for YuanCon's controller after holding its left and middle button
     for 2 seconds. If a booster does not answer there, use "Guided setup".
+  - Shortcuts are for controllers with few buttons: Controls > Shortcuts. Click a
+    line, press a button or hold several controls together, and let go. So the
+    middle button of a YuanCon can open the menu and pause a song.
   - Controls are written to controls.ini. The keyboard always works.
   - F11 or Alt+Enter switches to full screen. Esc opens the menu, also to quit.
 

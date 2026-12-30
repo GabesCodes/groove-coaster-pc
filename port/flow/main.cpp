@@ -43,6 +43,7 @@
 #include "../pc/pages.hpp"
 #include "../pc/practice.hpp"
 #include "../pc/preview.hpp"
+#include "../pc/shortcuts.hpp"
 #include "../pc/sides.hpp"
 #include "../pc/speakers.hpp"
 #include "../pc/quick.hpp"
@@ -596,8 +597,9 @@ int run(){
             flow::pressForTest(bits);
         }
 #ifdef PC_EDITION
+        pc::shortcutsCount(boot==7&&!rush);
         if(pc::panelOpen()){                   // the game is held
-            flow::readControls();
+            pc::readWithShortcuts();
             pc::panelFrame(pc::menuKey());
             pc::watchSides();                  // the window can change its size meanwhile
             pc::expectShot(shotDue());
@@ -610,9 +612,10 @@ int run(){
         // the program (0063C860, 00638EC0, 0066CB60), then drawing (00458BB0). So a task sees the buttons of the frame
         // before, and the judge too. The original's settings for its input delay count on that.
 #ifdef PC_EDITION
-        if(!pc::copying())
-#endif
+        if(!pc::copying()&&!flow::replaying()){pc::readWithShortcuts();order("devices");}
+#else
         if(!flow::replaying()){flow::readControls();order("devices");}
+#endif
 #ifdef PC_EDITION
         flow::finishFiles(args.fast||rush);
         if(rush)flow::finishMovies();

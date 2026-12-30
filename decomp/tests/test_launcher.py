@@ -163,6 +163,71 @@ def keyboard(folder):
     print("ok  keys one by one and guided, reserved, repeated and cleared keys, and a controller by the same way")
 
 
+def shortcuts(folder):
+    """A controller like the YuanCon: guided setup with its last step, then shortcuts of one button and of several controls."""
+    for file in (folder / "control-profiles").glob("*.ini"):
+        file.unlink()
+    shutil.copy2(pathlib.Path(__file__).resolve().parents[2] / "config/controls.example.ini", folder / "controls.ini")
+    pad = Pad("Booster controller", 7, 7)
+
+    def held(*buttons, **more):
+        """Holds something for a moment."""
+        pad.press(*buttons, **more)
+        app.plug()
+        time.sleep(.25)
+
+    def saved():
+        """The shortcuts in controls.ini after a click on Save."""
+        app.click(886, 209)
+        text = (folder / "controls.ini").read_bytes().replace(b"\0", b"").decode("latin1")
+        return dict(re.findall(r"^(\w+)=(.*?)\r?$", text.split("[Shortcuts]")[1], re.M))
+
+    def row(n):
+        """The place of a line."""
+        return 276 + 27 * n + 11
+    app = Launcher(folder, "--controls")
+    app.pads = [pad]
+    app.plug()
+    user.PostMessageW(app.window, 0x219, 7, 0)
+    time.sleep(1)
+    app.click(411, 252)                       # Guided setup of the left booster, then the middle button
+    for one in ({"b": 1}, {"x1": 1000}, {"x2": -1000}):
+        held(*([one["b"]] if "b" in one else []), **{k: v for k, v in one.items() if k != "b"})
+        held()
+    app.snapshot("shortcuts-last-step")
+    held(9)
+    held()
+    assert saved()["Menu"] == "L.Button9"
+    app.click(714, 208)                       # the view with the shortcuts
+    app.click(494, row(1))
+    held(1)                                   # a hit button alone is refused, then both together
+    app.snapshot("shortcuts-asking")
+    held()
+    held(1)
+    held(1, 2)
+    held(2)
+    held()
+    app.click(494, row(3))
+    held(9)
+    held(9, x2=-1000)
+    held()
+    app.click(723, row(2))                    # none
+    app.snapshot("shortcuts")
+    now = saved()
+    assert (now["Favorite"], now["Find"], now["Stop"]) == ("L.Hit+R.Hit", "L.Up+L.Button9", ""), now
+    app.click(781, row(1))                    # the usual one again
+    app.click(494, row(9))                    # both sticks up are refused, Escape ends it
+    held(x2=-1000, x5=-1000)
+    held()
+    app.snapshot("shortcuts-refused")
+    user.SendMessageW(app.window, 0x100, 0x1B, 1 << 16 | 1)
+    now = saved()
+    assert (now["Favorite"], now["Restart"], now["Menu"]) == ("L.Right+R.Left", "", "L.Button9"), now
+    app.click(546, 208)
+    app.close()
+    print("ok  shortcuts: the last step of the guided setup, a combination, refused ones, none, and the usual one again")
+
+
 def exercise(folder):
     """Cover settings, conflict handling, simulated input capture, profiles, and real game startup."""
     ini = folder / "test-profile/pc.ini"
@@ -243,6 +308,7 @@ def exercise(folder):
         assert not (test / "test-profile/pc.ini").exists()
         app.close()
         keyboard(test)
+        shortcuts(test)
     print("ok  integrated controls, hot plug, simulated Xbox remap, profile save and in-game isolation")
     paths = game_data()
     app = Launcher(folder)

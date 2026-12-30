@@ -9,6 +9,7 @@
 #include "wide.hpp"
 #include "cast.hpp"
 #include "jump.hpp"
+#include "shortcuts.hpp"
 #include "../../decomp/src/input.h"
 #include "../../decomp/src/tune.h"
 #include "../../decomp/src/sound.h"
@@ -80,7 +81,7 @@ bool startButton(){
         if(!there[user])continue;
         XINPUT_STATE now{};
         if(read(user,&now)!=ERROR_SUCCESS){there[user]=false;continue;}
-        down|=(now.Gamepad.wButtons&(XINPUT_GAMEPAD_START|XINPUT_GAMEPAD_BACK))!=0;
+        down|=(now.Gamepad.wButtons&startButtons())!=0;
     }
     const bool pressed=down&&!was;
     was=down;
@@ -330,5 +331,6 @@ bool menuKey(){
 }
 int shortKey(){return std::exchange(function,0);}
 void pressMenuKey(){menu=true;}
+void pressShortKey(int key){function=key;}
 void setPanelOrders(const std::string& letters){orders=letters;}
 }

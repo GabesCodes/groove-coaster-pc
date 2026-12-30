@@ -48,6 +48,26 @@ void selectDevice(int side,int x){
     b.name=c?c->name:L"";b.type=c?c->type:L"";b.id=c?c->id:L"";
     change();
 }
+bool extras=false;                 ///< The page shows the shortcuts, not the boosters.
+void View::shortcutRows(){
+    using namespace shortcuts;
+    static const Set usual=standard();
+    label(L"Shortcuts",40,234,268,36,19,text,true);
+    label(L"One button, or several controls held together. For controllers with few buttons.",168,236,790,34,15,muted);
+    for(int a=0;a<ACTIONS;++a){
+        const int y=276+27*a;
+        const auto& now=mapping.shortcuts[size_t(a)];
+        const bool changed=now!=usual[size_t(a)],songs=a==MENU||a==RESTART;
+        label(mapper::kActionNames[a],40,y,196,24,15);
+        label(mapper::kActionKeys[a],236,y,40,24,14,muted,false,true);
+        const bool mine=chord.active()&&chord.what()==a;
+        button(mine?L"Press it now…":mapper::chordName(now,mapping,pads.all),284,y,420,23,[a]{askShortcut(a);},mine,14);
+        button(L"×",710,y,26,23,[a]{setShortcut(a,{});},false,15);
+        if(changed&&!usual[size_t(a)].empty())button(L"Default",744,y,74,23,[a]{setShortcut(a,usual[size_t(a)]);},false,14);
+        else label(a==STOP?L"Hold for a second":now.empty()?L"":onlyBoosters(now)?L"In menus":songs?a==MENU?L"In menus and songs":L"In songs":L"In menus",
+            752,y,208,24,14,muted);
+    }
+}
 void View::controls(){
     label(L"Profile",39,189,80,36,16,text,true);
     button(profile+L"   ▾",116,191,270,34,selectProfile);
@@ -59,14 +79,12 @@ void View::controls(){
         case 3:removeProfile();break;
         }
     });
-    const int total=count();
-    Text state=total?std::to_wstring(total)+(total==1?L" controller connected":L" controllers connected"):L"Keyboard available";
-    dot(572,208,4,total?good:muted);
-    label(state,586,190,219,36,15,muted);
-    if(listener.active())button(L"Cancel setup",812,191,148,34,[]{listener.stop();showStatus();},true);
+    segments(462,191,336,34,{L"Boosters",L"Shortcuts"},extras,[](int i){stopAsking();extras=i!=0;showStatus();});
+    if(asking()&&!(chord.active()&&lastStep))button(chord.active()?L"Cancel":L"Cancel setup",812,191,148,34,[]{stopAsking();showStatus();},true);
     else button(touched?L"Save changes":L"Save profile",812,191,148,34,[]{if(save())message=L"Profile saved. These controls apply at launch.";},touched);
-    box(500,241,1,303,edge);
-    for(int side=0;side<2;++side){
+    if(extras)shortcutRows();
+    else box(500,241,1,303,edge);
+    for(int side=0;side<2&&!extras;++side){
         const int x=40+side*485;
         auto& k=mapping[side].keys;
         auto* pad=controller(side);
@@ -119,12 +137,16 @@ void View::controls(){
             mapping[side].keys.threshold=std::max(1,n*10);change();
         });
     }
-    auto note=listener.active()?question():message;
+    auto note=asking()?question():message;
     if(note.empty())note=mapper::conflict(mapping,pads.all);
-    if(note.empty())note=L"Select a binding, then press a control.    Keyboard    ·    "+mapper::keyNames(mapping[0].keys)+
+    if(note.empty())note=mapper::shortcutConflict(mapping,pads.all);
+    const int total=count();
+    const Text state=total?std::to_wstring(total)+(total==1?L" controller connected":L" controllers connected"):L"No controller connected";
+    if(note.empty()&&extras)note=state+L".  Esc and F1 to F7 always work too. The boosters alone only count in menus, never in a song.";
+    if(note.empty())note=state+L".  Select a binding, then press a control.    Keyboard    ·    "+mapper::keyNames(mapping[0].keys)+
         L"    /    "+mapper::keyNames(mapping[1].keys);
     auto split=note.find(L'\n');
-    label(note.substr(0,split),38,555,925,split==Text::npos?40:21,14,listener.active()?accent:muted);
+    label(note.substr(0,split),38,555,925,split==Text::npos?40:21,14,asking()?accent:muted);
     if(split!=Text::npos)label(note.substr(split+1),38,576,925,21,14,warn);
 }
 }

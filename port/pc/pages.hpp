@@ -144,8 +144,10 @@ void watchWindow();
 bool menuKey();
 /** The window's key for a function, once for each press: `VK_F1` to `VK_F7`. 0 for none. */
 int shortKey();
-/** For tests: what menuKey() answers next. */
+/** The key for the menu was given in another way, by a shortcut or by a test: what menuKey() answers next. */
 void pressMenuKey();
+/** The same for shortKey(). */
+void pressShortKey(int key);
 /**
  * For tests: what the test player does in the next panel, a letter each time: `U` `D` `L` `R`, `B` the button, `M` the
  * key for the menu, `E` the right button, `<` and `>` hold a stick to a side for 40 frames, anything else is typed in small letters.

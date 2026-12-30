@@ -78,6 +78,26 @@ void picture(){
     DeleteObject(bitmap);
     DeleteDC(dc);
 }
+HWND front=nullptr;                ///< The program's window, from SetCooperativeLevel().
+/** What the program is told about the window in front, see bringToFront(). */
+HWND WINAPI inFront(){return front;}
+/**
+ * Lets the program believe that its window is in front, when there is a file `front` beside it. The game reads no controller otherwise,
+ * and without a display no window ever is. Changes the program's own table of the functions that it uses.
+ */
+void bringToFront(){
+    if(GetFileAttributesW(L"front")==INVALID_FILE_ATTRIBUTES)return;
+    auto* base=reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
+    const auto* head=reinterpret_cast<IMAGE_NT_HEADERS*>(base+reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
+    const auto real=reinterpret_cast<ULONG_PTR>(GetProcAddress(GetModuleHandleW(L"user32.dll"),"GetForegroundWindow"));
+    auto* d=reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base+head->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress);
+    for(;d->Name;++d)for(auto* t=reinterpret_cast<IMAGE_THUNK_DATA*>(base+d->FirstThunk);t->u1.Function;++t)if(t->u1.Function==real){
+        DWORD old=0;
+        VirtualProtect(&t->u1.Function,sizeof(ULONG_PTR),PAGE_READWRITE,&old);
+        t->u1.Function=reinterpret_cast<ULONG_PTR>(inFront);
+        VirtualProtect(&t->u1.Function,sizeof(ULONG_PTR),old,&old);
+    }
+}
 /** Makes a GUID from a number. */
 GUID guid(int n){GUID g{0x471,1,2,{3}};g.Data4[7]=BYTE(n);return g;}
 /** One simulated controller. Methods that Controls.exe does not use fail. */
@@ -120,7 +140,7 @@ struct Device : IDirectInputDevice8W {
     HRESULT __stdcall GetDeviceData(DWORD,LPDIDEVICEOBJECTDATA,LPDWORD,DWORD)override{return E_NOTIMPL;} ///< Not used.
     HRESULT __stdcall SetDataFormat(LPCDIDATAFORMAT)override{return DI_OK;} ///< Takes any.
     HRESULT __stdcall SetEventNotification(HANDLE)override{return E_NOTIMPL;} ///< Not used.
-    HRESULT __stdcall SetCooperativeLevel(HWND,DWORD)override{return DI_OK;} ///< Takes any.
+    HRESULT __stdcall SetCooperativeLevel(HWND h,DWORD)override{front=GetAncestor(h,GA_ROOT);bringToFront();return DI_OK;} ///< Takes any, and notes the window.
     HRESULT __stdcall GetObjectInfo(LPDIDEVICEOBJECTINSTANCEW,DWORD,DWORD)override{return E_NOTIMPL;} ///< Not used.
     HRESULT __stdcall GetDeviceInfo(LPDIDEVICEINSTANCEW)override{return E_NOTIMPL;} ///< Not used.
     HRESULT __stdcall RunControlPanel(HWND,DWORD)override{return E_NOTIMPL;} ///< Not used.

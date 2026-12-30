@@ -288,5 +288,30 @@ public:
         }
         return bits;
     }
+    /** What everything that belongs to the boosters reports, and not only what is bound to them. */
+    struct Around {
+        std::array<BYTE,256> keys{}; ///< The keyboard.
+        std::array<DIJOYSTATE2,2> pads{}; ///< The controller of each booster. Nothing is pressed on one that is not there.
+    };
+    /**
+     * Reads keyboard and controllers once more, for shortcuts (`port/shortcuts.hpp`). After read(), which it does not touch.
+     * @return Nothing pressed while the window is not in front.
+     */
+    Around around(){
+        Around out;
+        for(auto& p:out.pads)for(auto& hat:p.rgdwPOV)hat=0xffffffffu;
+        if(!active)return out;
+        if(!sample(keyboard.Get(),DWORD(out.keys.size()),out.keys.data(),false))out.keys={};
+        for(size_t side=0;side<2;++side){
+            const int n=bindings[side].device;
+            if(!n||n>count)continue;
+            auto& stick=sticks[size_t(n)-1];
+            DIJOYSTATE2 state{};
+            if(!sample(stick.handle.Get(),sizeof(state),&state,true))continue;
+            if(stick.xinput)readTriggers(stick.xinput,state);
+            out.pads[side]=state;
+        }
+        return out;
+    }
 };
 }

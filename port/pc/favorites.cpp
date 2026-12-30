@@ -7,6 +7,7 @@
 #include "../../decomp/src/selectmusic.h"
 #include "favorites.hpp"
 #include "free_play.hpp"
+#include "shortcuts.hpp"
 #include "sticks.hpp"
 #include <utility>
 
@@ -39,7 +40,10 @@ bool favoritesTouched(bool now){
     static bool touched=false;
     return now?touched=true:std::exchange(touched,false);
 }
-bool favoriteSign(){return sign()==SIGN_TOGETHER&&signFrames()==kHold&&canMark();}
+bool favoriteSign(){
+    if(!usualSign(shortcuts::FAVORITE))return favoriteShortcut()&&canMark();
+    return sign()==SIGN_TOGETHER&&signFrames()==kHold&&canMark();
+}
 const char* listHint(){
     return freePlay()?canMark()?"jf_pc_hint_both":"jf_pc_hint_stop":canMark()?"jf_pc_hint_favorite":"jf_pc_hint_off";
 }

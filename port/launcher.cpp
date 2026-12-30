@@ -208,7 +208,11 @@ void savePicture(){
 void activate(int at,int step=0){
     if(at<0||at>=int(targets.size()))return;
     auto action=targets[at];
-    if(listener.active()){listener.stop();refresh();return;}
+    if(asking()){                  // a click elsewhere cancels, but the last step of the guided setup is only an offer
+        const bool offer=chord.active()&&lastStep;
+        stopAsking();
+        if(!offer){refresh();return;}
+    }
     if(step){if(action.step)action.step(step);}
     else action.run();
     if(IsWindow(window))refresh();
@@ -219,7 +223,7 @@ void activate(int at,int step=0){
 void key(int vk){
     const int n=int(targets.size());
     if(vk==VK_ESCAPE){
-        if(listener.active())listener.stop();
+        if(asking())stopAsking();
         else if(page>4)navigate(tabOf(page));
         else PostMessageW(window,WM_CLOSE,0,0);
     }else if(vk==VK_TAB&&n){
@@ -228,7 +232,7 @@ void key(int vk){
         else focus=focus<0?(reverse?n-1:0):(focus+(reverse?n-1:1))%n;
     }else if(vk==VK_RETURN||vk==VK_SPACE){
         if(focus>=0)activate(focus);
-        else if(!controlsOnly&&!listener.active())play();
+        else if(!controlsOnly&&!asking())play();
     }else if(vk==VK_LEFT||vk==VK_RIGHT)activate(focus,vk==VK_LEFT?-1:1);
     if(IsWindow(window))refresh();
 }
@@ -290,7 +294,7 @@ LRESULT CALLBACK procedure(HWND h,UINT m,WPARAM w,LPARAM l){
     case WM_NEWS:newsChanged();return 0;
     case WM_PICTURE:savePicture();return 0;
     case WM_CLOSE:
-        listener.stop();
+        stopAsking();
         if(leave())DestroyWindow(h);
         return 0;
     case WM_DESTROY:PostQuitMessage(0);return 0;

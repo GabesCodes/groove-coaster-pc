@@ -10,6 +10,7 @@
 #include "cards.hpp"
 #include "free_play.hpp"
 #include "lobby.hpp"
+#include "shortcuts.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -666,11 +667,23 @@ void addBeside(Symbol& clip,int like,int depth,const char* symbol,const char* na
  * @param movie  The movie `selectmusic2_eng`.
  */
 void addToSongList(MovieData& movie){
-    const std::pair<const char*,const wchar_t*> hints[]={{"pc_hint_favorite_dds",L"Sticks together: favorite. Esc or Start: menu."},
+    std::pair<const char*,std::wstring> hints[]={{"pc_hint_favorite_dds",L"Sticks together: favorite. Esc or Start: menu."},
         {"pc_hint_both_dds",L"Sticks together: favorite. Apart: stop. Esc: menu."},{"pc_hint_stop_dds",L"Hold both sticks apart to stop. Esc: menu."}};
+    const auto menu=shortcutName(shortcuts::MENU);
+    if(!menu.empty()||!usualSign(shortcuts::FAVORITE)||!usualSign(shortcuts::STOP)){ // the player's own shortcuts, as many as there is room for
+        const auto favorite=usualSign(shortcuts::FAVORITE)?L"Sticks together":shortcutName(shortcuts::FAVORITE),
+            stop=usualSign(shortcuts::STOP)?usualSign(shortcuts::FAVORITE)?L"Apart":L"Sticks apart":shortcutName(shortcuts::STOP);
+        const std::wstring parts[]={(menu.empty()?L"Esc":menu)+L": menu.",favorite.empty()?L"":favorite+L": favorite.",stop.empty()?L"":stop+L": stop."};
+        const int which[][3]={{0,1,-1},{0,1,2},{0,2,-1}};
+        for(int i=0;i<3;++i){
+            auto& line=hints[i].second;
+            line=parts[0];
+            for(const int n:{which[i][1],which[i][2]})if(n>=0&&!parts[n].empty()&&line.size()+parts[n].size()<55)line+=L" "+parts[n];
+        }
+    }
     for(auto& [id,line]:hints){
         auto text=blank(420,24);
-        Canvas(text).write(line,17,false,kPurple,2,4,12,false);
+        Canvas(text).write(line.c_str(),17,false,kPurple,2,4,12,false);
         addPicture(movie,id,std::move(text),0,-12);
     }
     addSwitch(movie,"pc_hint",{{"jf_pc_hint_off",""},{"jf_pc_hint_favorite",hints[0].first},{"jf_pc_hint_both",hints[1].first},

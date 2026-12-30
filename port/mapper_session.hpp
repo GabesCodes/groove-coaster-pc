@@ -150,9 +150,11 @@ Controllers pads;                  ///< The controllers.
 mapper::Mapping mapping;           ///< What the window shows.
 std::wstring profile;              ///< Name of the profile that it shows.
 mapper::Listener listener;         ///< Asks the player for a control.
+mapper::ChordListener chord;       ///< Asks him for a shortcut.
 bool touched=false,                ///< The player has changed something and not saved it.
     saved=false,                   ///< Profile and `controls.ini` are as the window shows.
     foreign=false,                 ///< The step before was pressed on another controller.
+    lastStep=false,                ///< #chord asks for the menu at the end of the guided setup.
     takesKeys=false;               ///< The program lets the player choose keys too, and calls pressKey().
 std::wstring refused;              ///< Why the last key was not taken. Empty if it was.
 std::wstring message;              ///< What to tell the player until the next change. Empty for nothing.
@@ -189,8 +191,18 @@ std::wstring reason(DWORD error){
  */
 void complain(const std::wstring& s){MessageBoxW(window,s.c_str(),title,MB_OK|MB_ICONERROR);}
 
+/** Whether the player is asked for something. */
+bool asking(){return listener.active()||chord.active();}
+/** Ends that without a result. */
+void stopAsking(){listener.stop();chord.stop();}
 /** What the player is asked to do now. */
 std::wstring question(){
+    if(chord.active()){
+        std::wstring out=lastStep?L"Last step: press the button that opens the menu, such as the one in the middle. No button left? Just save.":
+            std::wstring(L"\"")+mapper::kActionNames[chord.what()]+L"\": press a button, or hold several controls together. Then let go.";
+        if(!chord.soFar().empty())out=L"Let go to keep it:  "+mapper::chordName(chord.soFar(),mapping,pads.all);
+        return refused.empty()?out:out+L"\n"+refused;
+    }
     if(listener.letGo())return L"Good. Now let go.";
     const std::wstring who=listener.side()?L"RIGHT booster: ":L"LEFT booster: ";
     const bool all=listener.steps(),key=listener.forKey();
@@ -221,6 +233,31 @@ void change(){touched=true;message.clear();showMapping();}
  * @param at    Which one: 0 to 3 up, down, left, right, 4 the button.
  */
 void clearKey(size_t side,size_t at){mapping[side].keys.keyboard[at]=0;change();}
+
+/**
+ * Asks the player for a shortcut.
+ * @param action  The shortcuts::Action.
+ * @param last    It is the end of the guided setup.
+ */
+void askShortcut(int action,bool last=false){
+    listener.stop();
+    refused.clear();
+    message.clear();
+    lastStep=last;
+    chord.begin(action,mapper::heldParts(mapping,pads.all,keysDown));
+    showStatus();
+}
+/** Sets a shortcut. @param action The shortcuts::Action. @param to Its controls, empty for none. */
+void setShortcut(int action,shortcuts::Combo to){mapping.shortcuts[size_t(action)]=std::move(to);change();}
+/** The controls of a booster are complete. After a guided setup a controller without a Start button is asked for one that opens the menu. */
+void taken(){
+    const bool steps=listener.steps();
+    mapping[listener.side()]=listener.result();
+    showControllers();
+    change();
+    const auto* c=controller(listener.side());
+    if(takesKeys&&steps&&mapping.shortcuts[shortcuts::MENU].empty()&&!(c&&c->xinput))askShortcut(shortcuts::MENU,true);
+}
 
 /** Looks for the controllers of the mapping again and tells the player if one has another number now. */
 void findAgain(){
@@ -388,7 +425,7 @@ void devicesChanged(){
     pads.open(window);
     for(auto& c:pads.all)after.push_back(c.id);
     if(before==after)return;
-    listener.stop();
+    stopAsking();
     message.clear();
     findAgain();
     showControllers();
@@ -418,15 +455,33 @@ void live(){
         stick[side]=at;
         redrawStick(side);
     }
+    if(chord.active()){
+        using Result=mapper::ChordListener::Result;
+        const auto now=mapper::heldParts(mapping,pads.all,keysDown);
+        const auto result=chord.feed(now);
+        if(now.empty())for(size_t i=0;i<pads.all.size();++i){
+            const int n=int(i)+1;
+            const auto& s=pads.all[i].state;
+            if(n!=mapping[0].keys.device&&n!=mapping[1].keys.device&&std::any_of(std::begin(s.rgbButtons),std::end(s.rgbButtons),[](BYTE b){return (b&128)!=0;})&&refused.empty()){
+                refused=L"No booster uses that controller. Choose it for one of them first.";
+                showStatus();
+            }
+        }
+        if(result==Result::waiting)return;
+        refused=result==Result::needed?L"The game needs that by itself. Hold another control with it.":
+            result==Result::faster?L"Both sticks the same way make the song list run faster. Take something else.":
+            result==Result::many?L"Four controls at most.":L"";
+        if(result==Result::done)setShortcut(chord.what(),chord.soFar());
+        else showStatus();
+        return;
+    }
     if(!listener.active())return;
     const auto result=listener.feed(pads.all);
     if(result==mapper::Listener::Result::waiting)return;
     foreign=result==mapper::Listener::Result::elsewhere;
     refused.clear();
     if(result!=mapper::Listener::Result::done){showStatus();return;}
-    mapping[listener.side()]=listener.result();
-    showControllers();
-    change();
+    taken();
 }
 /**
  * Notes that a key of the keyboard went down or up, and gives it to the booster that is asked for.
@@ -437,6 +492,10 @@ void live(){
  */
 bool pressKey(unsigned code,bool down,bool again){
     if(code<keysDown.size())keysDown[code]=down;
+    if(chord.active()){            // live() takes it
+        if(down&&!again&&!mapper::freeKey(code)){refused=L"The game or Windows needs that key. Press another one.";showStatus();}
+        return true;
+    }
     if(!listener.active()||!(listener.forKey()||listener.forEither()))return false;
     if(!down||again)return true;
     using Result=mapper::Listener::Result;
@@ -444,9 +503,7 @@ bool pressKey(unsigned code,bool down,bool again){
     refused=result==Result::reserved?L"The game or Windows needs that key. Press another one.":
         result==Result::repeated?mapper::keyName(code)+L" is taken already. Press another key.":L"";
     if(result!=Result::done){showStatus();return true;}
-    mapping[listener.side()]=listener.result();
-    showControllers();
-    change();
+    taken();
     return true;
 }
 /**
@@ -467,6 +524,7 @@ void ask(size_t side,Want what,bool steps){
         showStatus();
         return;
     }
+    chord.stop();
     foreign=false;
     refused.clear();
     message.clear();

@@ -45,7 +45,7 @@ int hit(int x,int y){
 void refresh(){InvalidateRect(window,nullptr,FALSE);}
 /** Activate a tab. Cancel any partially captured gesture. */
 void navigate(int to){
-    listener.stop();
+    stopAsking();
     page=to;
     hover=pressed=focus=-1;
     refresh();
@@ -158,6 +158,8 @@ struct View {
     void gameplay();
     /** Integrated controller editor. */
     void controls();
+    /** Its second view: what single buttons and combinations open. */
+    void shortcutRows();
     /** The newest build on GitHub. */
     void updates();
     /** Header, tabs, selected page and footer. */

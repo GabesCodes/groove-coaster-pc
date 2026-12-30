@@ -7,6 +7,7 @@
 #include "../../decomp/src/input.h"
 #include "courses.hpp"
 #include "free_play.hpp"
+#include "shortcuts.hpp"
 #include "sticks.hpp"
 
 namespace pc {
@@ -35,7 +36,9 @@ void beginFreePlay(){
 }
 void nextFreeSong(){Options()->SetStageCount(Options()->StageCount()+1);}
 bool watchForStop(){
-    if(stage!=Running||sign()!=SIGN_APART||signFrames()<kHold)return false;
+    if(stage!=Running)return false;
+    if(!usualSign(shortcuts::STOP)){if(!stopShortcut())return false;}
+    else if(sign()!=SIGN_APART||signFrames()<kHold)return false;
     stage=Stopped;
     return true;
 }

@@ -12,6 +12,7 @@
 #include "favorites.hpp"
 #include "finder.hpp"
 #include "pages.hpp"
+#include "shortcuts.hpp"
 #include "panels.hpp"
 #include "records.hpp"
 #include "room.hpp"
@@ -219,7 +220,7 @@ class Finder:public Page {
     bool sticks(const Moves& m){
         const unsigned typing=flow::typingBits();
         const auto held=[&](int n){return SwitchDown(SWITCH_LEFT+n)&&!(typing>>n&1);};
-        both=held(3)&&held(7)?both+1:0;
+        both=usualSign(shortcuts::FAVORITE)&&held(3)&&held(7)?both+1:0;
         if(both){
             turning=0;
             if(both!=kTogether)return false;
@@ -281,6 +282,7 @@ public:
         }
         const int last=int(shown.size())-1;
         if(line==ON_SONGS){
+            if(favoriteShortcut()&&!shown.empty()){star();return true;}
             if(!shown.empty()&&sticks(m))return true;
             if(m.up){if(at>0){--at;keep();}else line=ON_CHOICES;beep("SE_MOVE");return true;}
             if(m.down){if(at<last){++at;keep();}else line=ON_TEXT;beep("SE_MOVE");return true;}
@@ -361,7 +363,8 @@ private:
     /** What stands there when no song fits. */
     void drawNone(Sheet& s,float x,float y,float w)const{
         s.write(wish.favorites&&wish.text.empty()&&wish.reached==REACHED_ALL&&wish.difficulty<0&&!wish.level?L"No favorites yet.":L"No song fits.",x+w/2,y+130,25,PAINT_WHITE,SIDE_MIDDLE);
-        s.write(canMark()&&wish.favorites?L"The key * or both sticks together mark a song.":L"Try fewer letters, or another choice above.",x+w/2,y+172,19,PAINT_SOFT,SIDE_MIDDLE);
+        s.write(canMark()&&wish.favorites?L"The key *"+(usualSign(shortcuts::FAVORITE)?std::wstring(L" or both sticks together mark"):
+            shortcutName(shortcuts::FAVORITE).empty()?std::wstring(L" marks"):L" or "+shortcutName(shortcuts::FAVORITE)+L" mark")+L" a song.":L"Try fewer letters, or another choice above.",x+w/2,y+172,19,PAINT_SOFT,SIDE_MIDDLE);
         theme::button(s,x+w/2-170,y+222,340,L"Show all songs",L"",line==ON_SONGS,true,L"Restart");
     }
     /** What a song is in the room, or NULL. */

@@ -23,6 +23,8 @@ void pressForTest(unsigned bits){scripted=true;test=bits;}
 /** Ends what pressForTest() began: the devices are read again. For the quick start. */
 void releaseForTest();
 void releaseForTest(){scripted=false;test=0;}
+ButtonStates& buttonStates(){return now;}
+bool testPresses(){return scripted;}
 #endif
 unsigned typingBits(){return scripted?0:boosters.typing();}
 bool boosterKey(unsigned code){return !scripted&&boosters.uses(code);}

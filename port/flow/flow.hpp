@@ -15,6 +15,9 @@
 #include <functional>
 #include <memory>
 
+#ifdef PC_EDITION
+struct ButtonStates;
+#endif
 namespace flow {
 // ---- Files (files.cpp). Names are the original's, "data/..."
 /**
@@ -157,6 +160,12 @@ unsigned typingBits();
  * @return True if so. The keys can be chosen, see `controls.ini`.
  */
 bool boosterKey(unsigned code);
+#ifdef PC_EDITION
+/** The buttons of this frame, for `port/pc/shortcuts.cpp`, which changes them in menus. Nothing else may: songs use what readControls() gives. */
+ButtonStates& buttonStates();
+/** Whether a test presses the buttons, see pressForTest(). */
+bool testPresses();
+#endif
 
 // ---- The player's card, a file (saves.cpp)
 /**

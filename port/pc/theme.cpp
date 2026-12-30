@@ -1,5 +1,6 @@
 /** @file The PC menu backgrounds, lettering and selection strips. */
 #include "theme.hpp"
+#include "shortcuts.hpp"
 #include "wide.hpp"
 #include <cmath>
 #include <memory>
@@ -371,7 +372,9 @@ void controls(Sheet& s,bool settings,bool adjust){
     label(s,settings?L"Select":L"Change view",x,1253,20,160,ink,SIDE_MIDDLE,1.5f);
     if(settings)booster(s,x+164,1204,!adjust,adjust);
     else icon(s,L"Back",x+310,1204,45);
-    label(s,settings?adjust?L"Adjust":L"Confirm":L"Esc / Start",x+(settings?164:310),1253,20,160,ink,SIDE_MIDDLE,1.5f);
+    const auto own=shortcutName(shortcuts::MENU);
+    const std::wstring back=own.empty()?L"Esc / Start":own.size()<11?L"Esc / "+own:own.size()<19?own:L"Esc";
+    label(s,settings?adjust?L"Adjust":L"Confirm":back,x+(settings?164:310),1253,20,160,ink,SIDE_MIDDLE,1.5f);
 }
 void count(Sheet& s,const std::wstring& number){
     orbit(s,360,440,126);

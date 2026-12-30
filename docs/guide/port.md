@@ -29,6 +29,13 @@ A song counts frames: its clock is the number of frames that ran, and its music 
 
 "Restart" frees the song and starts it again with the game's own two functions. Leaving a song closes its screen, which the game does itself when it is told to end. `song.hpp` then gives back what choosing the song has already cost.
 
+**Shortcuts.** `port/shortcuts.hpp` has what a shortcut is, how `controls.ini` writes it, and the class that sees them, for the game and for the launcher alike. `Watcher` gets the ten switches of the boosters and is asked for all other buttons, once a frame:
+
+- **In a song nothing is changed.** There the game calls `flow::readControls()`, which has the arcade program's machine code, and the watcher only looks on. Combinations of the boosters alone do not count then. `test_shortcuts.py` plays the same songs with and without shortcuts and compares every frame of judge and score.
+- **In a menu** the switches go through the watcher first (`readWithShortcuts()` in `port/pc/shortcuts.cpp`). What belongs to a complete combination is kept away from the game until it is let go. A control that is a part of one waits up to five frames for the others, and is given to the game a little later when they do not come. All other controls are never delayed.
+- A button that is a shortcut and also begins a longer one counts when it is let go.
+- Both sticks together and apart, the usual signs, are left to `sticks.hpp` as before, unless the player has changed them.
+
 **Timing.** The cabinet has two settings in `system.cfg`: `JudgTimeOffset`, the judge's clock against the song, and `GameTimeOffset`, the music against the song. The calibration changes these two. With both delays at 0 they have the cabinet's values. `test_late.py` shows what it does: a player who is 100 ms late, with a delay of 100 ms, gets the same score, gauge, chain and grades as one who is punctual.
 
 ## How the PC edition draws more

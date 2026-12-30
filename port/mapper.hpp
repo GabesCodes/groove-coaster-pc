@@ -10,6 +10,7 @@
  */
 #pragma once
 #include "devices.hpp"
+#include "shortcuts.hpp"
 #include <algorithm>
 #include <array>
 #include <filesystem>
@@ -38,8 +39,10 @@ struct Booster {
         id,                        ///< Controller::id. Empty if nobody noted it.
         type;                      ///< Controller::type. Empty if nobody noted it.
 };
-/** The controls of the left and the right booster. */
-using Mapping=std::array<Booster,2>;
+/** The controls of the left and the right booster, and the shortcuts of the PC edition. */
+struct Mapping:std::array<Booster,2> {
+    shortcuts::Set shortcuts=shortcuts::standard(); ///< What opens menus and the like, see `shortcuts.hpp`.
+};
 
 /**
  * The game's names and values of a booster's controls.
@@ -64,7 +67,7 @@ inline bool same(const Mapping& a,const Mapping& b){
         const auto one=values(a[side].keys),two=values(b[side].keys);
         for(size_t i=0;i<one.size();++i)if(one[i].second!=two[i].second)return false;
     }
-    return true;
+    return a.shortcuts==b.shortcuts;
 }
 /**
  * What the game uses without `controls.ini`: a controller for each booster, or one for both.
@@ -121,6 +124,7 @@ inline Mapping read(const fs::path& file,int count){
         b.id=text(file,section,L"DeviceId");
         b.type=text(file,section,L"DeviceType");
     }
+    m.shortcuts=shortcuts::load(file.c_str());
     return m;
 }
 /**
@@ -159,6 +163,8 @@ inline DWORD write(const fs::path& file,const Mapping& mapping,const std::wstrin
             WritePrivateProfileStringW(section,L"DeviceId",mapping[side].id.c_str(),path)&&
             WritePrivateProfileStringW(section,L"DeviceType",mapping[side].type.c_str(),path);
     }
+    for(int a=0;a<shortcuts::ACTIONS;++a)
+        ok=ok&&WritePrivateProfileStringW(L"Shortcuts",shortcuts::kNames[a],shortcuts::write(mapping.shortcuts[size_t(a)]).c_str(),path);
     if(!ok)return failed();
     WritePrivateProfileStringW(nullptr,nullptr,nullptr,path);              // Windows keeps the file in memory otherwise
     if(!MoveFileExW(path,file.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))return failed();
@@ -273,6 +279,151 @@ inline std::wstring axisName(int n,bool flip){
     constexpr const wchar_t* names[]{L"None",L"Axis X",L"Axis Y",L"Axis Z",L"Axis X rotation",L"Axis Y rotation",
         L"Axis Z rotation",L"Slider 1",L"Slider 2"};
     return std::wstring(names[n])+(n&&flip?L", reversed":L"");
+}
+/**
+ * A control of a shortcut for the player.
+ * @param p    The control.
+ * @param m    The mapping, for the names of an Xbox controller's buttons.
+ * @param all  The connected controllers.
+ * @return Its name.
+ */
+inline std::wstring partName(const shortcuts::Part& p,const Mapping& m,const std::vector<Controller>& all){
+    using shortcuts::Part;
+    constexpr const wchar_t* ways[]{L"\x2191",L"\x2193",L"\x2190",L"\x2192"}; // arrows up, down, left, right
+    const int device=m[size_t(p.side)].keys.device;
+    const bool xbox=device&&size_t(device)<=all.size()&&all[size_t(device)-1].xinput;
+    const std::wstring side=p.side?L"Right ":L"Left ";
+    if(p.kind==Part::booster)return p.number==shortcuts::kHit?side+L"hit button":side+L"stick "+ways[p.number];
+    if(p.kind==Part::button)return buttonName(unsigned(p.number),xbox);
+    if(p.kind==Part::pad)return std::wstring(L"D-pad ")+ways[p.number%4];
+    return L"Key "+keyName(unsigned(p.number));
+}
+/**
+ * A shortcut for the player.
+ * @param c    Its controls.
+ * @param m    The mapping.
+ * @param all  The connected controllers.
+ * @return The names of its controls with `+` between them, `None` when it is empty.
+ */
+inline std::wstring chordName(const shortcuts::Combo& c,const Mapping& m,const std::vector<Controller>& all){
+    std::wstring out;
+    for(auto& p:c)out+=(out.empty()?L"":L"  +  ")+partName(p,m,all);
+    return out.empty()?L"None":out;
+}
+inline constexpr const wchar_t* kActionNames[shortcuts::ACTIONS]={L"Menu, pause and back",L"Mark a favorite",L"Stop Free Play",L"Find a song",L"Link Play",L"Options",
+    L"Records",L"Missions",L"Courses",L"Restart the song"}; ///< What the shortcuts are called in the window.
+inline constexpr const wchar_t* kActionKeys[shortcuts::ACTIONS]={L"Esc",L"",L"",L"F3",L"F7",L"F1",L"F2",L"F4",L"F6",L"F5"}; ///< The keys that always do the same.
+/**
+ * Everything that is held now, as controls of a shortcut.
+ * @param m     The mapping.
+ * @param all   The connected controllers.
+ * @param keys  The keys that are held, by their codes.
+ * @return The controls. What is bound to a booster is given as that booster's.
+ */
+inline shortcuts::Combo heldParts(const Mapping& m,const std::vector<Controller>& all,const std::array<bool,256>& keys){
+    using shortcuts::Part;
+    shortcuts::Combo out;
+    for(int side=0;side<2;++side){
+        const auto& k=m[size_t(side)].keys;
+        const bool there=k.device&&size_t(k.device)<=all.size();
+        unsigned bits=there?held(k,all[size_t(k.device)-1]):0;
+        for(size_t i=0;i<5;++i)if(k.keyboard[i]&&keys[k.keyboard[i]])bits|=1u<<i;
+        for(int i=0;i<5;++i)if(bits>>i&1)out.push_back({Part::booster,side,i});
+        if(!there||(side&&m[0].keys.device==k.device))continue;            // both on one controller: its other buttons once
+        const auto& s=all[size_t(k.device)-1].state;
+        const auto bound=[&](int n){
+            for(auto& b:m)if(b.keys.device==k.device&&std::find(b.keys.buttons.begin(),b.keys.buttons.end(),unsigned(n))!=b.keys.buttons.end())return true;
+            return false;
+        };
+        for(int n=1;n<=128;++n)if(s.rgbButtons[n-1]&128&&!bound(n))out.push_back({Part::button,side,n});
+        for(int pad=0;pad<4;++pad){
+            bool mine=false;
+            for(auto& b:m)mine|=b.keys.device==k.device&&b.keys.hat==pad+1;
+            if(!mine)for(int way=0;way<4;++way)if(shortcuts::padHolds(s.rgdwPOV[pad],way))out.push_back({Part::pad,side,pad*4+way});
+        }
+    }
+    for(int n=1;n<256;++n)if(keys[size_t(n)]&&freeKey(unsigned(n))&&
+        std::none_of(m.begin(),m.end(),[&](const Booster& b){return std::find(b.keys.keyboard.begin(),b.keys.keyboard.end(),unsigned(n))!=b.keys.keyboard.end();}))
+        out.push_back({Part::key,0,n});
+    std::sort(out.begin(),out.end());
+    return out;
+}
+/**
+ * Takes a shortcut from the player: everything that he holds at the same time, until he lets go of all of it.
+ *
+ * What is held at the beginning only counts after it was let go.
+ */
+class ChordListener {
+    bool running=false;            ///< Somebody is asked.
+    int action=0;                  ///< For which shortcuts::Action.
+    shortcuts::Combo rest,         ///< Held since before.
+        taken;                     ///< Held together so far.
+public:
+    /** What came of a call of feed(). */
+    enum class Result {
+        waiting,                   ///< Nothing new.
+        more,                      ///< Another control is held, see soFar().
+        needed,                    ///< The game needs that by itself, see shortcuts::NEEDED. It asks again.
+        faster,                    ///< See shortcuts::FASTER. It asks again.
+        many,                      ///< More than shortcuts::kMost. It asks again.
+        done                       ///< See soFar().
+    };
+    /** Whether somebody is asked now. */
+    bool active()const{return running;}
+    /** The action that it is for. */
+    int what()const{return action;}
+    /** What is taken so far. */
+    const shortcuts::Combo& soFar()const{return taken;}
+    /** Ends without a result. */
+    void stop(){running=false;}
+    /** Begins to ask. @param a The action. @param now What heldParts() says. */
+    void begin(int a,shortcuts::Combo now){running=true;action=a;rest=std::move(now);taken.clear();}
+    /**
+     * Looks at what is held. Called again and again while active().
+     * @param now  What heldParts() says.
+     * @return What happened.
+     */
+    Result feed(const shortcuts::Combo& now){
+        if(!running)return Result::waiting;
+        std::erase_if(rest,[&](auto& p){return std::find(now.begin(),now.end(),p)==now.end();});
+        bool any=false,fresh=false;
+        for(auto& p:now){
+            if(std::find(rest.begin(),rest.end(),p)!=rest.end())continue;
+            any=true;
+            if(std::find(taken.begin(),taken.end(),p)==taken.end()){taken.push_back(p);fresh=true;}
+        }
+        if(fresh){std::sort(taken.begin(),taken.end());return Result::more;}
+        if(any||taken.empty())return Result::waiting;
+        const auto wrong=taken.size()>shortcuts::kMost?Result::many:shortcuts::check(taken)==shortcuts::NEEDED?Result::needed:
+            shortcuts::check(taken)==shortcuts::FASTER?Result::faster:Result::done;
+        if(wrong==Result::done)running=false;
+        else taken.clear();
+        return wrong;
+    }
+};
+/**
+ * What the player should know about the shortcuts of a mapping.
+ * @param m    The mapping.
+ * @param all  The connected controllers.
+ * @return A sentence about the first thing, empty if there is nothing.
+ */
+inline std::wstring shortcutConflict(const Mapping& m,const std::vector<Controller>& all){
+    using namespace shortcuts;
+    for(int a=0;a<ACTIONS;++a)for(int b=a+1;b<ACTIONS;++b)if(!m.shortcuts[size_t(a)].empty()&&m.shortcuts[size_t(a)]==m.shortcuts[size_t(b)])
+        return std::wstring(L"The same shortcut is used twice: ")+kActionNames[a]+L", "+kActionNames[b]+L".";
+    for(int a=0;a<ACTIONS;++a)for(auto& p:m.shortcuts[size_t(a)]){
+        const auto n=unsigned(p.number);
+        bool twice=false;
+        for(auto& b:m){
+            const auto& k=b.keys;
+            twice|=p.kind==Part::button&&k.device&&k.device==m[size_t(p.side)].keys.device&&std::find(k.buttons.begin(),k.buttons.end(),n)!=k.buttons.end();
+            twice|=p.kind==Part::key&&std::find(k.keyboard.begin(),k.keyboard.end(),n)!=k.keyboard.end();
+        }
+        if(twice)return partName(p,m,all)+L" belongs to a booster and to \""+kActionNames[a]+L"\". Press that shortcut again to set it.";
+    }
+    const auto& again=m.shortcuts[RESTART];
+    if(!again.empty()&&onlyBoosters(again))return L"\"Restart the song\" needs another button: in a song the boosters only play.";
+    return {};
 }
 /**
  * Finds a control that does two things.
