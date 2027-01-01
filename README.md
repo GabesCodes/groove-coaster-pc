@@ -93,7 +93,7 @@ How to host and join: [Play with friends](#play-with-friends).
 
 ![The page IC cards of the launcher: one card with everything open, one that earns its songs, and a new one](docs/images/launcher-cards.webp)
 
-![A message for a new key in the song list, the page with the locked songs, and unlocking one](docs/images/locked-songs.webp)
+![The locked songs in a wide window: the jacket and levels of the chosen one, a search field, and how many keys there are](docs/images/locked-songs.webp)
 
 ### Sound and timing
 

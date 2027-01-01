@@ -28,10 +28,18 @@ bool chartOpen(int song,int difficulty);
 void keyResult();
 /** Whether there is a page with locked songs: for a card that earns them, in the song list. */
 bool hasLockedSongs();
-/** Opens the page. Nothing happens without one. */
+/** Opens the page, which is the song finder with these songs. Nothing happens without one. */
 void openLockedSongs();
+/** Whether the card has a key. */
+bool hasKey();
+/** Opens a song for a key. False when that is not possible. */
+bool unlockSong(int song);
+/** Closes all pages and plays a song that was just opened. */
+void playOpened(int song);
 /** "No keys", "1 key", "2 keys". */
 std::wstring keysText();
+/** The same, and how many songs there are to the next one. */
+std::wstring keysNews();
 /** Whether the song list closes for a song that was just opened. */
 bool openedSongBegins();
 /** Sets that song, in the place of the song list. False without one. */

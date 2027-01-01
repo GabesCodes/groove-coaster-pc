@@ -34,19 +34,25 @@ struct Entry {
         words,                     ///< Title, artist and reading, see plainText().
         order;                     ///< What it is sorted by.
 };
+/** What the page with the songs is for. */
+enum Purpose {FOR_LIST,            ///< The song list goes there.
+    FOR_ROOM,                      ///< A song for the queue of the room.
+    FOR_CHART,                     ///< A song and a difficulty for somebody else.
+    FOR_KEY,                       ///< A locked song, which a key opens.
+    PURPOSES                       ///< Number of these.
+};
 /**
- * The page. One for the song list, for the queue of a room, and for whoever wants a chart. In a wide window the chosen song stands large
+ * The page. One for the song list, for the queue of a room, for whoever wants a chart, and for songs that wait for a key. In a wide window the chosen song stands large
  * at the left and the list at the right, else the song is a strip above the list.
  */
 class Finder:public Page {
-    /** What the song is for. */
-    enum Purpose {FOR_LIST,        ///< The song list goes there.
-        FOR_ROOM,                  ///< A song for the queue of the room.
-        FOR_CHART,                 ///< A song and a difficulty for somebody else.
-        PURPOSES                   ///< Number of these.
-    };
     /** Where the cursor is. */
     enum Line {ON_TEXT,ON_CHOICES,ON_SONGS};
+    /** What the page asks about a locked song. */
+    enum Asking {ASK_NOTHING,      ///< Nothing, the player looks at the list.
+        ASK_KEY,                   ///< Whether to use a key.
+        ASK_PLAY                   ///< It is open now: whether to play it.
+    };
     /** The choices above the list. */
     enum Choice {CHOICE_ALL,CHOICE_FAVORITES,CHOICE_SHOW,CHOICE_DIFFICULTY,CHOICE_LEVEL,CHOICES};
     /** What stays for the next time. */
@@ -72,6 +78,7 @@ class Finder:public Page {
         open=-1,                   ///< The choice whose list is open, or -1.
         before=0,                  ///< What it was before that.
         chart=-1,                  ///< The chosen difficulty while the player chooses one, or -1.
+        asking=ASK_NOTHING,        ///< An #Asking.
         turning=0,                 ///< A stick to the side waits for its partner: -1 or 1.
         waited=0,                  ///< For so many frames.
         both=0;                    ///< Frames for which both sticks are together.
@@ -96,12 +103,16 @@ class Finder:public Page {
         if(which==CHOICE_SHOW)wish.reached=value;else if(which==CHOICE_DIFFICULTY)wish.difficulty=value-1;else wish.level=value;
         find();
     }
+    /** Whether the list takes what the player does, and not a question about the chosen song. */
+    bool browses()const{return chart<0&&asking==ASK_NOTHING;}
+    /** Whether a chart is shown. Those of a locked song are all that it has. */
+    bool there(int id,int d)const{return purpose==FOR_KEY?chartThere(id,d):chartOpen(id,d);}
     /** The chosen song, NULL when none fits. */
     const Entry* chosen()const{return shown.empty()?nullptr:shown[size_t(at)];}
     /** Whether a chart fits the choices. */
     bool fits(const Entry& e,int d)const{
         auto* card=CurrentSession();
-        if(!chartOpen(e.id,d))return false;
+        if(!there(e.id,d))return false;
         if(wish.level&&std::min(Avatars()->Song(e.id)->level[d],15)!=wish.level)return false;
         switch(wish.reached){
         case REACHED_NOT_PLAYED:return !card->PlayCount(e.id,d);
@@ -121,7 +132,7 @@ class Finder:public Page {
             if(!wanted.empty()&&e.words.find(wanted)==e.words.npos)continue;
             if(wish.favorites&&!isFavorite(e.id))continue;
             int charts=0,good=0;
-            for(int d=0;d<4;++d)if(wish.difficulty<0||d==wish.difficulty){charts+=chartOpen(e.id,d);good+=fits(e,d);}
+            for(int d=0;d<4;++d)if(wish.difficulty<0||d==wish.difficulty){charts+=there(e.id,d);good+=fits(e,d);}
             // Without a difficulty "not played" and "not cleared" mean the whole song, unless a level is asked for.
             const bool whole=wish.difficulty<0&&!wish.level&&wish.reached!=REACHED_ALL;
             if(whole?good==charts&&charts:good>0)shown.push_back(&e);
@@ -156,10 +167,11 @@ class Finder:public Page {
         if(wish.favorites&&!shown.empty()){at=std::min(row,int(shown.size())-1);keep();} // it has left this list
     }
     /** Whether the song can be taken now. */
-    bool possible()const{return chosen()&&(purpose!=FOR_ROOM||canQueue());}
+    bool possible()const{return chosen()&&(purpose==FOR_ROOM?canQueue():purpose!=FOR_KEY||asking==ASK_PLAY||hasKey());}
     /** What the button does with the song. */
     std::wstring action()const{
         if(chart>=0)return std::wstring(L"Take ")+difficultyName(chart);
+        if(purpose==FOR_KEY)return asking==ASK_PLAY?L"Play it now":asking==ASK_KEY?L"Use a key":hasKey()?L"Unlock":L"No keys yet";
         return purpose==FOR_LIST?L"Go to song":purpose==FOR_ROOM?L"Add to queue":wish.difficulty>=0&&chosen()&&chartOpen(chosen()->id,wish.difficulty)?std::wstring(L"Take ")+difficultyName(wish.difficulty):L"Choose a difficulty";
     }
     /** Gives the song away, or asks for its difficulty first. */
@@ -172,7 +184,8 @@ class Finder:public Page {
             flow::note("Found: song %d, one of %d",id,int(shown.size()));
             return goToSong(id,wish.difficulty);
         }
-        if(purpose==FOR_ROOM)give(id,-1);
+        if(purpose==FOR_KEY)asking=ASK_KEY;
+        else if(purpose==FOR_ROOM)give(id,-1);
         else if(wish.difficulty>=0&&chartOpen(id,wish.difficulty))give(id,wish.difficulty);
         else{                      // the one that the player had last, or the next easier one
             for(chart=std::clamp<int>(Options()->difficulty,0,3);chart>0&&!chartOpen(id,chart);)--chart;
@@ -198,6 +211,26 @@ class Finder:public Page {
         if(d<0||d>3)return false;
         beep("SE_MOVE");
         chart=d;
+        return true;
+    }
+    /** Reacts while the page asks about a locked song. */
+    bool updateAsking(const Moves& m){
+        const int id=chosen()->id;
+        if(m.back){
+            beep("SE_CANCEL");
+            if(asking==ASK_PLAY){                                      // it has left the list
+                const int row=at;
+                collect(*CurrentSession()->LockedSongs());
+                find();
+                if(!shown.empty()){at=std::min(row,int(shown.size())-1);keep();}
+            }
+            asking=ASK_NOTHING;
+            return true;
+        }
+        if(!m.button)return false;
+        beep("SE_KETTEI");
+        if(asking==ASK_PLAY){playOpened(id);return true;}
+        asking=unlockSong(id)?ASK_PLAY:ASK_NOTHING;
         return true;
     }
     /** Reacts while the list of a choice is open. */
@@ -236,10 +269,11 @@ class Finder:public Page {
     /** Whether the wide layout is used. */
     static bool together(){return pageWidth()>=kLeast;}
     static constexpr float kLeast=1500; ///< Width of the window for it.
-public:
-    /** Collects the songs of the list, or every song when `p` wants one. */
-    explicit Finder(std::function<void(int,int)> p={},bool wantsChart=true):pick(std::move(p)),purpose(!pick?FOR_LIST:wantsChart?FOR_CHART:FOR_ROOM),wish(wishes[purpose]){
-        for(int id:pick?everySong():songs){
+    /** Makes #all of these songs. find() has to follow, because #shown points into it. */
+    void collect(const std::vector<int>& ids){
+        shown.clear();
+        all.clear();
+        for(int id:ids){
             const auto* s=Avatars()->Song(id);
             if(!s||s->kind==3)continue;
             Entry e{id,gameText(s->title),gameText(s->artist),{},{}};
@@ -248,6 +282,15 @@ public:
             all.push_back(std::move(e));
         }
         std::stable_sort(all.begin(),all.end(),[](auto& a,auto& b){return a.order<b.order;});
+    }
+public:
+    /**
+     * Collects the songs.
+     * @param what  What the page is for.
+     * @param p     Gets what was chosen, for #FOR_ROOM and #FOR_CHART.
+     */
+    explicit Finder(Purpose what,std::function<void(int,int)> p={}):pick(std::move(p)),purpose(what),wish(wishes[what]){
+        collect(what==FOR_LIST?songs:what==FOR_KEY?*CurrentSession()->LockedSongs():everySong());
         // A course begins with the favorites each time, a room when the player looks for the first song there.
         const bool fresh=purpose==FOR_CHART||(purpose==FOR_ROOM&&wishRoom!=roomVisit());
         if(purpose==FOR_ROOM)wishRoom=roomVisit();
@@ -260,12 +303,13 @@ public:
         if(!canMark())wish.favorites=false;
         find();
     }
-    bool types()const override{return chart<0&&open<0;}
+    bool types()const override{return browses()&&open<0;}
     bool update(const Moves& m)override{
         if(picked){closePage();return true;}
         bool changed=castCount()!=std::exchange(pictures,castCount());
         if(purpose==FOR_ROOM)changed|=talkCount()!=std::exchange(talked,talkCount());
         if(chart>=0)return updateChart(m)|changed;
+        if(asking)return updateAsking(m)|changed;
         if(open>=0)return updateOpen(m)|changed;
         if(m.back){beep("SE_CANCEL");closePage();return true;}
         if(!m.typed.empty()){
@@ -313,7 +357,7 @@ public:
     }
 private:
     /** What stands over the page. */
-    std::wstring name()const{return chart>=0?L"Choose a difficulty":pick?L"Choose a song":L"Find a song";}
+    std::wstring name()const{return purpose==FOR_KEY?asking==ASK_PLAY?L"Song unlocked":asking?L"Use a key?":L"Locked songs":chart>=0?L"Choose a difficulty":pick?L"Choose a song":L"Find a song";}
     /** The field for the text. */
     void drawText(Sheet& s,float x,float y,float w)const{
         const bool on=line==ON_TEXT;
@@ -361,6 +405,7 @@ private:
     }
     /** What stands there when no song fits. */
     void drawNone(Sheet& s,float x,float y,float w)const{
+        if(all.empty()&&purpose==FOR_KEY){s.write(L"You have unlocked every song.",x+w/2,y+130,25,PAINT_WHITE,SIDE_MIDDLE);return;}
         s.write(wish.favorites&&wish.text.empty()&&wish.reached==REACHED_ALL&&wish.difficulty<0&&!wish.level?L"No favorites yet.":L"No song fits.",x+w/2,y+130,25,PAINT_WHITE,SIDE_MIDDLE);
         s.write(canMark()&&wish.favorites?L"The key *"+(usualSign(shortcuts::FAVORITE)?std::wstring(L" or both sticks together mark"):
             shortcutName(shortcuts::FAVORITE).empty()?std::wstring(L" marks"):L" or "+shortcutName(shortcuts::FAVORITE)+L" mark")+L" a song.":L"Try fewer letters, or another choice above.",x+w/2,y+172,19,PAINT_SOFT,SIDE_MIDDLE);
@@ -378,14 +423,14 @@ private:
     std::wstring rowShows(int n)const{
         const int id=shown[size_t(n)]->id;
         const auto* place=placeOf(id);
-        return L"row "+std::to_wstring(id)+(jacketThumb(id)?L"+":L"-")+(isFavorite(id)?L"*":L",")+(n==at?line==ON_SONGS&&chart<0?L"!":L"?":L"")+std::to_wstring(wish.difficulty)+L","+std::to_wstring(wish.level)+(place?place:L"");
+        return L"row "+std::to_wstring(id)+(jacketThumb(id)?L"+":L"-")+(isFavorite(id)?L"*":L",")+(n==at?line==ON_SONGS&&browses()?L"!":L"?":L"")+std::to_wstring(wish.difficulty)+L","+std::to_wstring(wish.level)+(place?place:L"");
     }
     /** A line of the list. */
     void drawRow(Sheet& s,int n,float x,float y,float w,float high,float apart)const{
         const auto& e=*shown[size_t(n)];
         const auto* song=Avatars()->Song(e.id);
         auto* card=CurrentSession();
-        const bool here=at==n,on=here&&line==ON_SONGS&&chart<0;
+        const bool here=at==n,on=here&&line==ON_SONGS&&browses();
         theme::strip(s,y,high,on,x,w);
         if(here&&!on)s.box(x,y,6,high,0x99ff2199);                     // still the chosen one
         const float art=high-10,left=x+art+24;
@@ -402,7 +447,7 @@ private:
         // The levels, and what the player has reached on each chart.
         for(int d=0;d<4;++d){
             const float cx=levelAt(d,x,w,apart);
-            if(!chartOpen(e.id,d)){s.write(L"–",cx,y+high/2-14,20,0x66b7aada,SIDE_MIDDLE);continue;}
+            if(!there(e.id,d)){s.write(L"–",cx,y+high/2-14,20,0x66b7aada,SIDE_MIDDLE);continue;}
             const bool faded=beside(e.id,d);
             const bool chain=card->FullChainCount(e.id,d)>0,clear=card->ClearCount(e.id,d)>0,played=card->PlayCount(e.id,d)>0;
             s.write(std::to_wstring(std::min(song->level[d],15)),cx,y+(played?4.f:high/2-15),22,faded?PAINT_FAINT:theme::difficulty(d),SIDE_MIDDLE,!faded);
@@ -419,10 +464,10 @@ private:
     }
     /** The tags of the difficulties that there are, in the middle of a place or from its left edge on. */
     void drawCharts(Sheet& s,int id,float x,float y,float w,float each,bool middle,bool results)const{
-        std::vector<int> there;
-        for(int d=0;d<4;++d)if(chartOpen(id,d))there.push_back(d);
-        if(middle)x+=(w-each*float(there.size())-8)/2;
-        for(const int d:there){
+        std::vector<int> charts;
+        for(int d=0;d<4;++d)if(there(id,d))charts.push_back(d);
+        if(middle)x+=(w-each*float(charts.size())-8)/2;
+        for(const int d:charts){
             const auto level=std::to_wstring(std::min(Avatars()->Song(id)->level[d],15));
             const bool on=chart==d,pale=chart>=0?!on:beside(id,d);
             theme::tag(s,x,y,each-14,std::wstring(difficultyName(d))+L"  "+level,pale?(theme::difficulty(d)&0xffffff)|0x70000000:theme::difficulty(d),on);
@@ -495,7 +540,7 @@ private:
         const bool room=purpose==FOR_ROOM;
         const auto l=large();
         const float middle=w/2;
-        const auto symbol=room?L"Add a song":purpose==FOR_LIST?L"Continue":L"Ready";
+        const auto symbol=room?L"Add a song":purpose==FOR_LIST?L"Continue":purpose==FOR_KEY&&asking!=ASK_PLAY?L"Locked songs":L"Ready";
         if(const auto* e=chosen()){
             // All of the title, in two lines or in three smaller ones.
             float size=33;
@@ -507,7 +552,8 @@ private:
             s.write(e->artist,middle,y+4,20,PAINT_SOFT,SIDE_MIDDLE,false,w-20);
             drawCharts(s,e->id,0,l.charts,w,std::min(150.f,(w-10)/4),true,true);
         }
-        theme::button(s,middle-190,l.button,380,action(),L"",false,possible(),symbol);
+        theme::button(s,middle-190,l.button,380,action(),L"",asking!=ASK_NOTHING,possible(),symbol);
+        if(purpose==FOR_KEY)s.write(keysNews(),middle,l.button+73,18,PAINT_YELLOW,SIDE_MIDDLE,false,w);
         if(room&&!canQueue())s.write(int(roomQueue().size())>=kQueueMost?L"The queue is full.":L"Only the host adds songs now.",middle,l.button+64,18,PAINT_YELLOW,SIDE_MIDDLE);
     }
     /** The hints. */
@@ -515,10 +561,11 @@ private:
         using H=theme::Hint;
         const bool room=purpose==FOR_ROOM;
         if(chart>=0)return {{H::SIDEWAYS,L"",L"Difficulty"},{H::BUTTON,L"",action()},{H::KEY,L"Esc",L"Back to the songs"}};
+        if(asking)return {{H::BUTTON,L"",action()},{H::KEY,L"Esc",asking==ASK_PLAY?L"Back to the songs":L"Keep the key"}};
         if(open>=0)return {{H::STICK,L"",L"Choose"},{H::BUTTON,L"",L"Take it"},{H::KEY,L"Esc",L"As before"}};
         if(line==ON_TEXT)return {{H::STICK,L"",L"Browse"},{H::BUTTON,L"",wish.text.empty()?L"To the songs":L"Clear"},{H::KEY,L"Esc",L"Back"}};
         if(line==ON_CHOICES)return {{H::STICK,L"",L"Browse"},{H::SIDEWAYS,L"",L"Choice"},{H::BUTTON,L"",L"Change"},{H::KEY,L"Esc",L"Back"}};
-        std::vector<H> some{{H::STICK,L"",L"Browse"},{H::SIDEWAYS,L"",wide?L"A page further":L"Page"},{H::BUTTON,L"",shown.empty()?L"Show all songs":wide?action():room?L"Add":purpose==FOR_LIST?L"Go there":L"Take it"}};
+        std::vector<H> some{{H::STICK,L"",L"Browse"},{H::SIDEWAYS,L"",wide?L"A page further":L"Page"},{H::BUTTON,L"",shown.empty()?L"Show all songs":wide||purpose==FOR_KEY?action():room?L"Add":purpose==FOR_LIST?L"Go there":L"Take it"}};
         if(canMark())some.push_back({H::KEY,L"*",L"Favorite"});
         some.push_back({H::KEY,L"Esc",room?L"Room":L"Back"});
         return some;
@@ -544,7 +591,7 @@ public:
         std::vector<Pane> out{
             {from,122,left,l.charts-122,L"frame",[=,this](Sheet& s){drawFrame(s,left);}},
             {from+left/2-l.art/2,l.top,l.art,l.art,L"jacket "+id+star+(e&&jacketLarge(e->id)?L"+":L"-")+(e&&jacketThumb(e->id)?L"+":L"-"),[this](Sheet& s){drawJacket(s);}},
-            {from,l.top+l.art+8,left,l.button+92-l.top-l.art,L"song "+id+L"/"+std::to_wstring(chart)+action()+std::to_wstring(wish.difficulty)+L","+std::to_wstring(wish.level)+std::to_wstring(possible()),[=,this](Sheet& s){drawLarge(s,left);}},
+            {from,l.top+l.art+8,left,l.button+92-l.top-l.art,L"song "+id+L"/"+std::to_wstring(chart)+std::to_wstring(asking)+action()+(purpose==FOR_KEY?keysNews():L"")+std::to_wstring(wish.difficulty)+L","+std::to_wstring(wish.level)+std::to_wstring(possible()),[=,this](Sheet& s){drawLarge(s,left);}},
             {list-edge,130,right+2*edge,first-130,L"choices "+wish.text+L"/"+choices+std::to_wstring(types())+L"/"+std::to_wstring(shown.size()),[=,this](Sheet& s){
                 drawText(s,edge,142,right);
                 drawChoices(s,edge+2,212,right-4,true);
@@ -558,7 +605,7 @@ public:
             out.push_back({list-edge,y-3,right+edge+6,step,rowShows(top+i),[=,this](Sheet& s){drawRow(s,top+i,edge,y,right,step-6,apart);}});
         }
         out.push_back({list+right+8,first,4,kWide*step-6,L"bar "+std::to_wstring(top)+L"/"+std::to_wstring(shown.size()),[=,this](Sheet& s){drawBar(s,0,first,kWide*step-6,kWide);}});
-        out.push_back({from,1158,all_,122,L"help "+std::to_wstring(line)+std::to_wstring(open>=0)+std::to_wstring(chart)+action()+std::to_wstring(shown.empty())+std::to_wstring(wish.text.empty()),[=,this](Sheet& s){
+        out.push_back({from,1158,all_,122,L"help "+std::to_wstring(line)+std::to_wstring(open>=0)+std::to_wstring(chart)+std::to_wstring(asking)+action()+std::to_wstring(shown.empty())+std::to_wstring(wish.text.empty()),[=,this](Sheet& s){
             theme::hints(s,help(true),all_/2,1202);
             s.write(kMarks,all_/2,1236,16,PAINT_SOFT,SIDE_MIDDLE);
         }});
@@ -583,8 +630,9 @@ public:
             float y=lines.size()>1?256.f:266.f;
             for(auto& l:lines){s.write(l,222,y,size,PAINT_WHITE,SIDE_LEFT,true,430);y+=size*1.22f;}
             s.write(e->artist,222,y+3,17,PAINT_SOFT,SIDE_LEFT,false,390);
-            if(canMark())theme::star(s,640,344,11,isFavorite(e->id));
-            drawCharts(s,e->id,214,360,440,109,false,false);
+            if(canMark()&&!asking)theme::star(s,640,344,11,isFavorite(e->id));
+            if(asking)theme::button(s,236,338,398,action(),L"",true,true,asking==ASK_PLAY?L"Ready":L"Locked songs");
+            else drawCharts(s,e->id,214,360,440,109,false,false);
         }else s.write(L"No song",360,310,22,PAINT_FAINT,SIDE_MIDDLE);
         drawHeads(s,60,412,600,44);
         if(shown.empty())drawNone(s,60,439,600);
@@ -592,6 +640,7 @@ public:
         for(int i=0;i<kSlim&&top+i<int(shown.size());++i)drawRow(s,top+i,60,439+float(i)*64,600,58,44);
         drawBar(s,668,439,kSlim*64-6,kSlim);
         if(open>=0)drawOpen(s,places[size_t(open)],198+theme::chipHeight+6,664);
+        if(purpose==FOR_KEY)s.write(keysNews(),360,1088,18,PAINT_YELLOW,SIDE_MIDDLE,false,600);
         if(purpose==FOR_ROOM){
             const auto& q=roomQueue();
             const auto& lines=talk();
@@ -628,8 +677,9 @@ std::wstring plainText(const std::wstring& s){
 void listOpened(const std::vector<int>& ids){songs=ids;found=-1;}
 void listClosed(){songs.clear();found=-1;}
 bool canFind(){return !songs.empty()&&flow::hasTask("CSelectMusicTask");}
-void openFinder(){if(canFind())openPage(std::make_unique<Finder>());}
-void openPicker(std::function<void(int,int)> pick,bool charts){openPage(std::make_unique<Finder>(std::move(pick),charts));}
+void openFinder(){if(canFind())openPage(std::make_unique<Finder>(FOR_LIST));}
+void openLockedFinder(){if(canFind())openPage(std::make_unique<Finder>(FOR_KEY));}
+void openPicker(std::function<void(int,int)> pick,bool charts){openPage(std::make_unique<Finder>(charts?FOR_CHART:FOR_ROOM,std::move(pick)));}
 void rememberPlace(int tab,int song,int difficulty){
     if(canMark())set("list.place",std::to_string(tab)+" "+std::to_string(song)+" "+std::to_string(difficulty));
 }

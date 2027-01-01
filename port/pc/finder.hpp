@@ -1,7 +1,7 @@
 /**
  * @file
  * Finds a song among all of the list: by letters of its title or artist, by difficulty and level, among the favorites, and by what the
- * player has reached. The same page gives a song to the queue of a room, and a chart to a course.
+ * player has reached. The same page gives a song to the queue of a room and a chart to a course, and shows the locked songs.
  */
 #pragma once
 #include <functional>
@@ -26,6 +26,8 @@ void listClosed();
 bool canFind();
 /** Opens the finder. Nothing happens when there is no list. */
 void openFinder();
+/** Opens the same page with the songs that wait for a key, see `keys.hpp`. Nothing happens when there is no list. */
+void openLockedFinder();
 /**
  * Opens the same page to choose a chart among all that there are, also without a list. It begins with the favorites, if
  * there are any. In a room it goes on where the player has left it.

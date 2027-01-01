@@ -169,18 +169,23 @@ def main():
     done = run(("cards-key", exe, 40000, ["--free", "3"], {"arcade.sav": first, "card.ini": "card.earn=1\n"}),
                ("cards-spend", exe, 30000, ["--quick", "--free", "1", "--list", "U" * 60, *KEY, "--panel", "DDBDBBB"],
                 {"arcade.sav": first, "card.ini": "card.earn=1\ncard.keys=1\n"}),
+               ("cards-search", exe, 9000, [*LIST, *KEY, "--panel", "DDB" "cosmic" "BBB"], {"arcade.sav": first, "card.ini": "card.earn=1\ncard.keys=2\n"}),
+               ("cards-on", exe, 9000, [*LIST, *KEY, "--panel", "DDB" "DBB" "M" "BB" "MMM"], {"arcade.sav": first, "card.ini": "card.earn=1\ncard.keys=3\n"}),
                ("cards-poor", exe, 9000, [*LIST, *KEY, "--panel", "DDBBMM"], {"arcade.sav": first, "card.ini": "card.earn=1\n"}),
-               ("cards-keep", exe, 9000, [*LIST, *KEY, "--panel", "DDBBDBMM"], {"arcade.sav": first, "card.ini": "card.earn=1\ncard.keys=1\n"}))
+               ("cards-keep", exe, 9000, [*LIST, *KEY, "--panel", "DDBBMMM"], {"arcade.sav": first, "card.ini": "card.earn=1\ncard.keys=1\n"}))
     kept = {n: ini(OUT / "pc" / n / "card.ini") for n in done}
     told = re.findall(r"Keys: (\d) songs for the next one, (\d+) keys", done["cards-key"][1])
     expect(told[:3] == [("1", "0"), ("2", "0"), ("0", "1")] and kept["cards-key"]["card.keys"] == "1", f"three finished songs give a key: {told}")
     expect(locked(file("cards-key"), price) == won, "and the card says that 49 songs are locked")
+    expect(len(set(kept["cards-on"]["card.open"].split())) == 2 and kept["cards-on"]["card.keys"] == "1", f"two songs one after the other: {kept['cards-on']}")
     opened = [int(n) for n in kept["cards-spend"].get("card.open", "").split()]
     card = file("cards-spend")
     expect(len(opened) == 1 and kept["cards-spend"]["card.keys"] == "0" and locked(card, price) == won - set(opened), f"the key opens song {opened}")
     rows, old = tables(card)[CHART], tables(first)[CHART]
     played = {s for (s, d), at in rows.items() if card[at + 0x24:at + 0x28] != first[old[s, d] + 0x24:old[s, d] + 0x28]}
     expect("is played at once" in done["cards-spend"][1] and played == set(opened), f"and it is played: {played}")
+    expect(ini(OUT / "pc/cards-search/card.ini") == {"card.earn": "1", "card.keys": "1", "card.open": "680"}
+           and "song 680 is played at once" in done["cards-search"][1], "a song is found by its letters")
     expect("card.open" not in kept["cards-poor"] and "card.open" not in kept["cards-keep"] and kept["cards-keep"]["card.keys"] == "1",
            "nothing opens without a key, or when the player says no")
 

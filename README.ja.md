@@ -96,7 +96,7 @@ PC 版は[アーケード版のデコンパイル](https://github.com/GabesCodes
 
 ![ランチャーの IC カードのページ。すべて開いたカード、曲を集めるカード、新しいカード](docs/images/launcher-cards.webp)
 
-![曲リストに出る鍵のお知らせ、ロックされた曲のページ、曲を開ける画面](docs/images/locked-songs.webp)
+![ワイド画面のロックされた曲。選んだ曲のジャケットとレベル、検索欄、持っている鍵の数](docs/images/locked-songs.webp)
 
 ### 音とタイミング
 
