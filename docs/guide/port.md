@@ -29,6 +29,8 @@ A song counts frames: its clock is the number of frames that ran, and its music 
 
 "Restart" frees the song and starts it again with the game's own two functions. Leaving a song closes its screen, which the game does itself when it is told to end. `song.hpp` then gives back what choosing the song has already cost.
 
+**Back from the settings of a song** (`wayback.hpp`). The arcade's screen for difficulty and items only reads the sticks and buttons, and only the song follows it. Here Esc, Start or both sticks apart end it like a course that is stopped: `Choose()` returns, `Finish()` takes neither choices nor item, and `credit.cpp` goes on with the song list, which opens at that song. So no new way through the program was needed. A single stick waits four frames before it turns the tab, as in the song list. Courses and matches keep their own ways out. The guide at the bottom gets a fourth picture, "Back", in `addBackGuide()` of `cards.cpp`: the word is the game's, from a guide that no screen here uses, and both sticks are the one of "Toggle setting", cut into its two halves. `layout.cpp` has the places for a wide window. `test_back.py` has the arcade program as its control.
+
 **Shortcuts.** `port/shortcuts.hpp` has what a shortcut is, how `controls.ini` writes it, and the class that sees them, for the game and for the launcher alike. `Watcher` gets the ten switches of the boosters and is asked for all other buttons, once a frame:
 
 - **In a song nothing is changed.** There the game calls `flow::readControls()`, which has the arcade program's machine code, and the watcher only looks on. Combinations of the boosters alone do not count then. `test_shortcuts.py` plays the same songs with and without shortcuts and compares every frame of judge and score.

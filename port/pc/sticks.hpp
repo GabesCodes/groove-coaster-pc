@@ -1,6 +1,6 @@
 /**
  * @file
- * Signs that the player gives with both sticks at once in the song list. The arcade game gives them no meaning.
+ * Signs that the player gives with both sticks at once in the song list and on the screen after it. The arcade game gives them no meaning.
  *
  * One stick alone changes the tab. The two sticks of a sign never move in the same frame, so a single one waits a
  * moment for its partner.
@@ -19,6 +19,8 @@ void readSticks();
 Sign sign();
 /** For how many frames in a row they have done so. */
 int signFrames();
+/** The sign has done its work: it means nothing more until the player lets go of a stick. */
+void forgetSign();
 /**
  * Whether a stick changes the tab in this frame, in the place of `IsAnyDown()`.
  *

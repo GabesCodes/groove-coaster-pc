@@ -171,6 +171,8 @@ def main():
                 {"arcade.sav": first, "card.ini": "card.earn=1\ncard.keys=1\n"}),
                ("cards-search", exe, 9000, [*LIST, *KEY, "--panel", "DDB" "cosmic" "BBB"], {"arcade.sav": first, "card.ini": "card.earn=1\ncard.keys=2\n"}),
                ("cards-on", exe, 9000, [*LIST, *KEY, "--panel", "DDB" "DBB" "M" "BB" "MMM"], {"arcade.sav": first, "card.ini": "card.earn=1\ncard.keys=3\n"}),
+               ("cards-away", exe, 9000, [*LIST, *KEY, "--panel", "DDBDBBB", "--repeat", "CDifficultyTask+60-63:90000:1024"],
+                {"arcade.sav": first, "card.ini": "card.earn=1\ncard.keys=1\n"}),
                ("cards-poor", exe, 9000, [*LIST, *KEY, "--panel", "DDBBMM"], {"arcade.sav": first, "card.ini": "card.earn=1\n"}),
                ("cards-keep", exe, 9000, [*LIST, *KEY, "--panel", "DDBBMMM"], {"arcade.sav": first, "card.ini": "card.earn=1\ncard.keys=1\n"}))
     kept = {n: ini(OUT / "pc" / n / "card.ini") for n in done}
@@ -184,6 +186,9 @@ def main():
     rows, old = tables(card)[CHART], tables(first)[CHART]
     played = {s for (s, d), at in rows.items() if card[at + 0x24:at + 0x28] != first[old[s, d] + 0x24:old[s, d] + 0x28]}
     expect("is played at once" in done["cards-spend"][1] and played == set(opened), f"and it is played: {played}")
+    away = [s for s in done["cards-away"][0] if s in ("CSelectMusicTask", "CDifficultyTask", "CGameMainTask")]
+    expect(away[:3] == ["CSelectMusicTask", "CDifficultyTask", "CSelectMusicTask"] and "song 13 was not played" in done["cards-away"][1]
+           and re.search(r"Back to the song list.*?List: tab \d+, row 13,", done["cards-away"][1], re.S), "the way back from it leads to the song in the list, where it is now")
     expect(ini(OUT / "pc/cards-search/card.ini") == {"card.earn": "1", "card.keys": "1", "card.open": "680"}
            and "song 680 is played at once" in done["cards-search"][1], "a song is found by its letters")
     expect("card.open" not in kept["cards-poor"] and "card.open" not in kept["cards-keep"] and kept["cards-keep"]["card.keys"] == "1",

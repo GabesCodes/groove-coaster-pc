@@ -44,7 +44,8 @@ class Layout {
     // the song list
     bool folder=false,             ///< The focus is on a folder.
         extra=false,               ///< The song in the focus has a chart for Extra.
-        listed=false;              ///< The list is there.
+        listed=false,              ///< The list is there.
+        back=false;                ///< The guide at the bottom has a fourth picture, see `guide` in `cards.hpp`.
     float free=0;                  ///< Middle of the room beside the navigator.
     int focusCall=-1,              ///< The call with jacket and titles of the song in the focus, or -1.
         navigator=-1;              ///< The call with the navigator, or -1. Its face comes in the next one.

@@ -310,7 +310,7 @@ inline std::wstring chordName(const shortcuts::Combo& c,const Mapping& m,const s
     for(auto& p:c)out+=(out.empty()?L"":L"  +  ")+partName(p,m,all);
     return out.empty()?L"None":out;
 }
-inline constexpr const wchar_t* kActionNames[shortcuts::ACTIONS]={L"Menu, pause and back",L"Mark a favorite",L"Stop Free Play",L"Find a song",L"Link Play",L"Options",
+inline constexpr const wchar_t* kActionNames[shortcuts::ACTIONS]={L"Menu, pause and back",L"Mark a favorite",L"Stop Free Play, or back",L"Find a song",L"Link Play",L"Options",
     L"Records",L"Missions",L"Courses",L"Restart the song"}; ///< What the shortcuts are called in the window.
 inline constexpr const wchar_t* kActionKeys[shortcuts::ACTIONS]={L"Esc",L"",L"",L"F3",L"F7",L"F1",L"F2",L"F4",L"F6",L"F5"}; ///< The keys that always do the same.
 /**

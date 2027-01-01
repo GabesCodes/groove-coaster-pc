@@ -108,6 +108,8 @@ Search by **title, artist, difficulty or level**, then narrow the results to fav
 
 **Free Play** removes the song limit. Pause, retry or leave at any time. A three-count leads you back in after a pause. You can turn off countdowns and resume at the last song you selected, without coins or a card reader. The game automatically backs up your card and restores the latest copy if necessary.
 
+**Picked the wrong song?** On the screen for difficulty and items, press **Esc** (Start on a controller) or hold both sticks apart for a moment. An animated **Back** at the bottom shows the sticks. The song list comes back at the same song, and nothing is used up. The arcade had no way back there.
+
 ### Missions, records and courses
 
 ![Today's missions and trophy rewards, records sorted by newest best score, and a custom three-song course](docs/images/missions-records-courses.webp)

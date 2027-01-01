@@ -23,7 +23,7 @@ namespace shortcuts {
 enum Action {
     MENU,                          ///< The menu, the pause in a song, and back.
     FAVORITE,                      ///< Marks the song in the list as a favorite.
-    STOP,                          ///< Ends Free Play. Has to be held for a second.
+    STOP,                          ///< Ends Free Play in the song list, and leads back to it from the settings of a song. Has to be held for a second.
     FIND,                          ///< The song finder.
     LINK,                          ///< Link Play.
     OPTIONS,                       ///< Options.

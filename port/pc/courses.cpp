@@ -8,6 +8,7 @@
 #include "../../decomp/src/result.h"
 #include "../../decomp/src/selectmusic.h"
 #include "../../decomp/src/soundtasks.h"
+#include "wayback.hpp"
 #include "courses.hpp"
 #include "favorites.hpp"
 #include "finder.hpp"
@@ -619,6 +620,7 @@ CourseView courseView(){
 }
 bool courseBegins(){return state==STATE_CHOSEN||matchBegins()||practiceBegins()||openedSongBegins();}
 bool nextCourseSong(){
+    backArrives();
     if(nextMatchSong()||nextPracticeSong()||nextOpenedSong())return true;
     if(state==STATE_STOPPED)dropCourse();
     if(state!=STATE_CHOSEN&&state!=STATE_RUNNING)return false;
@@ -669,7 +671,7 @@ void leaveCourse(bool restart){
         flow::note("Course: %s is stopped in song %d",running.key.c_str(),int(done.size())+1);
     }
 }
-bool courseStopped(){return state==STATE_STOPPED||matchStopped();}
+bool courseStopped(){return state==STATE_STOPPED||matchStopped()||goesBack();}
 bool courseSkipsSong(){
     decided=true;
     if(!courseStopped())return false;

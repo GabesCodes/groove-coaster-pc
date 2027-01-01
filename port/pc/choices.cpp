@@ -5,6 +5,7 @@
 #include "../flow/flow.hpp"
 #include "../../decomp/src/flow.h"
 #include "../../decomp/src/voice.h"
+#include "wayback.hpp"
 #include "courses.hpp"
 #include "display.hpp"
 #include "discord.hpp"
@@ -196,7 +197,7 @@ void applyVolumes(){
     for(int kind:{SOUND_SYSTEM,SOUND_EFFECT,SOUND_VOICE})GuideVoice()->SetVolume(kind,float(Rule()->unknown30[2])/100);
 }
 bool beginsFull(){return setting("window.full",0)!=0;}
-bool opensLastFolder(){return setting("list.open",1)!=0;}
+bool opensLastFolder(){return setting("list.open",1)!=0||cameBack();}
 bool noTimeLimits(){return freePlay()||!setting("menu.limits",0);}
 bool pausesAway(){return setting("song.away",0)!=0;}
 void neverQuit(){stays=true;}

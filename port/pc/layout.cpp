@@ -5,6 +5,7 @@
  * Numbers of the game's screen, such as the 53 pixels from line to line, are from `selectmusic.cpp` of the game and from
  * its movies.
  */
+#include "cards.hpp"
 #include "layout.hpp"
 #include "jacket.hpp"
 #include "ribbons.hpp"
@@ -133,6 +134,7 @@ Placement Layout::modeContent()const{auto p=at(20,431,listLeft,314,std::min(1.46
 void Layout::learn(const std::string& movie,const std::string& path){
     if(wide<kLeast)return;         // no room: as in the game, only its bands and colors go across the window
     if(path.starts_with("imc_title"))framed=true;
+    back=back||path.starts_with("imc_ctrl_anim/imc_ctrl/imc_ctrl_label4");
     numbered=numbered||path.starts_with("imc_tune");
     if(movie.starts_with("selectgame"))kind=GAME;
     if(movie.starts_with("custom"))kind=CUSTOM;
@@ -174,6 +176,11 @@ Places Layout::common(const std::string& path,const Area& area)const{
     // The three hints about stick and button: beside each other in the footer, each with its text on the right.
     if(path.starts_with("imc_ctrl_anim/imc_ctrl/imc_ctrl_label")){
         const int n=path[37]-'1'; // the digit after "label"
+        if(back&&n<4){             // four of them, closer together
+            const float line=(kFooter+1280)/2,each=std::min(460.f,(right-left)*.165f),from=(left+right)/2-each*1.5f+float(n)*each,fit=std::min(1.f,each/345),size=1.32f*fit/guide::kScale;
+            if(path.size()>38)return {at(guide::kFour[n],guide::kLine,from-(n==3?78.f:70.f)*fit,line,size)};
+            return {at(guide::kFour[n]-71*guide::kScale,guide::kLine+62*guide::kScale,from+4*fit,line,size)};
+        }
         const float middle=(kFooter+1280)/2,step=std::min(560.f,(right-left)*.2f),x=(left+right)/2-step*1.05f+float(n)*step;
         if(path.size()>38)return {at(97+float(n)*151,1137,x-70,middle,1.32f)};     // the booster itself
         return {at(26+float(n)*151,1199,x+4,middle,1.32f)};

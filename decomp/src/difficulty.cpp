@@ -831,6 +831,10 @@ static int Start(CSeq_Base* script)
     finished = false;
     timeUp = false;
     Common2D()->ShowControls(3, 1, 5, 11, false);
+#ifdef PC_EDITION
+    script->Movie()->GotoAt("imc_navi/imc_pc_back", pc::backHint());
+    pc::showBackGuide();
+#endif
     if (SpeaksAbroad(Options()->navigatorId)) {
         VoiceTask()->Say(VOICE_NAVIGATOR, Options()->navigatorId, 11, 0, 0, true, -1, NULL);
         VoiceTask()->Say(VOICE_NAVIGATOR, Options()->navigatorId, 11, 1, 0, false, -1, NULL);
@@ -1561,6 +1565,9 @@ static int Choose(CSeq_Base* script)
 {
     Rule();
     audition->Update();
+#ifdef PC_EDITION
+    pc::readSettings();
+#endif
     if (moving) {
     } else if (goBack) {
         if (finished) {
@@ -1582,6 +1589,18 @@ static int Choose(CSeq_Base* script)
         }
         goBack = false;
 #ifdef PC_EDITION
+    } else if (pc::wantsBack()) {          // the original has no way back to the song list
+        GuideVoice()->Start(SOUND_EFFECT, "SE_CANCEL", false, 0, 0, NULL);
+        if (buying) {
+            buyWindow->GotoFrame("jf_buyw_close", true);
+            moving = true;
+        } else {
+            if (Rule()->alternate == 0) {
+                Common2D()->time->Clear();
+                Common2D()->time->Hide();
+            }
+            pc::goBack();                  // the next frame ends the screen like a course that is stopped
+        }
     } else if (pc::courseStopped()) {
         Common2D()->HideControls();
         StageBgmTask()->Stop();
@@ -1610,11 +1629,19 @@ static int Choose(CSeq_Base* script)
             if (!refused) {
                 moving = true;
             }
+#ifdef PC_EDITION
+        } else if (pc::settingsTab() < 0) {
+#else
         } else if (Inputs()->IsMenuPressed(EITHER_LEFT)) {
+#endif
             if (ChangeTab(script, -1)) {
                 moving = true;
             }
+#ifdef PC_EDITION
+        } else if (pc::settingsTab() > 0) {
+#else
         } else if (Inputs()->IsMenuPressed(EITHER_RIGHT)) {
+#endif
             if (ChangeTab(script, 1)) {
                 moving = true;
             }

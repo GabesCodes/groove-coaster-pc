@@ -59,6 +59,8 @@ What the PC edition adds
       In a song: continue after a count of three, restart, or go back to the song
       list. F5 restarts at once. A song you leave does not count, and you get the
       item back.
+      On the screen for difficulty and items: back to the song list, if you chose
+      the wrong song. Holding both sticks apart does the same. Nothing is used up.
       Elsewhere: options (F1), records (F2), missions (F4), courses (F6), find a song (F3, in
       the song list), quit.
   - Practice: a part of a song again and again. "Practice this part" in the menu of a

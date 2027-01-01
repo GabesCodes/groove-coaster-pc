@@ -5,6 +5,13 @@
 #pragma once
 #include "../anim_movie.hpp"
 namespace pc {
+/** The guide at the bottom of a menu with four pictures, see ShowControls() and `layout.cpp`. In pixels of the screen. */
+namespace guide {
+constexpr float kFour[4]={45,150,260,370}, ///< Middle of each picture.
+    kMiddle=249,                   ///< That of the whole guide, as the game places it.
+    kLine=1137,                    ///< The same downwards.
+    kScale=.9f;                    ///< Size of a picture, so that there is room for four beside the navigator.
+}
 /**
  * Changes a movie right after it was read, before anybody plays it. May run on any thread.
  *

@@ -553,8 +553,77 @@ Symbol& clipAround(MovieData& movie,const char* name){
         if(c.name==name&&!c.symbol.empty())return s;
     throw std::runtime_error(std::string("No clip around ")+name);
 }
-/** The number of credits below the menus: always "FREE PLAY", which is the name of our own card. */
-void cleanCommon(MovieData& movie){hide(clipAround(movie,"imc_foot_credit"),"imc_foot_credit");}
+/**
+ * One half of the game's stick that moves to both sides: only the time in which it leans to one of them, and only the arrow there.
+ * @param movie  The movie.
+ * @param from   Name of the stick's symbol: the base, the knob, then the arrow at the right and that at the left. 120 frames, 60 for each side.
+ * @param id     Name of the new symbol.
+ * @param right  The side.
+ */
+void addHalfStick(MovieData& movie,const std::string& from,const char* id,bool right){
+    constexpr int kHalf=60,kKnob=2,kRightArrow=3,kLeftArrow=4;
+    const auto& whole=symbol(movie,from).timeline;
+    const auto* second=whole.find(kHalf+1);
+    if(whole.length!=2*kHalf||int(whole.frames.size())!=whole.length||!second)throw std::runtime_error("Another stick than expected");
+    const auto knob=std::find_if(second->commands.begin(),second->commands.end(),[](auto& c){return c.depth==kKnob;});
+    if(knob==second->commands.end())throw std::runtime_error("The stick has no knob");
+    Symbol half;
+    half.id=id;
+    for(int n=1;n<=kHalf;++n){
+        auto frame=*whole.find(n);                                     // the arrows do the same in both halves
+        std::erase_if(frame.commands,[&](auto& c){return c.depth==(right?kLeftArrow:kRightArrow);});
+        if(n==1&&right)for(auto& c:frame.commands)if(c.depth==kKnob)c.matrix=knob->matrix;
+        append(half.timeline,std::move(frame));
+    }
+    add(movie,std::move(half));
+}
+/**
+ * The guide at the bottom of the menus gets a layout with room for a fourth picture, "Back": both sticks, which lean apart again and again.
+ *
+ * All of it is the game's own: the word belongs to a guide that no screen of this edition uses, and the sticks are those of "Toggle setting".
+ * @param movie  The movie `common_eng`.
+ */
+void addBackGuide(MovieData& movie){
+    auto& texts=clipWith(movie,"jf_ctrl_tx14b").timeline;
+    std::string word,stick;
+    for(auto& c:frameAt(texts,"jf_ctrl_tx14").commands)if(c.depth==1)word=c.symbol;
+    for(auto& c:frameAt(texts,"jf_ctrl_tx14b").commands)if(c.depth==2&&!c.symbol.empty())stick=c.symbol;
+    if(word.empty()||stick.empty())throw std::runtime_error("No picture for the way back");
+    addHalfStick(movie,stick,"pc_stick_left",false);
+    addHalfStick(movie,stick,"pc_stick_right",true);
+    constexpr float kStick=.74f;
+    Symbol back;
+    back.id="pc_ctrl_back";
+    FrameDef one;
+    one.commands={put(1,word.c_str(),"",-1,59),put(2,"pc_stick_left","",-27,0),put(3,"pc_stick_right","",27,0)};
+    for(int i:{1,2})one.commands[size_t(i)].matrix.a=one.commands[size_t(i)].matrix.d=kStick;
+    one.actions={stop()};
+    one.script=true;
+    append(back.timeline,std::move(one));
+    add(movie,std::move(back));
+    FrameDef four;
+    four.labels={"jf_ctrl_pc_back"};
+    Command box;                                                       // what the frame before has behind its pictures
+    box.depth=1;box.remove=true;
+    four.commands={box};
+    const std::pair<int,int> places[]={{10,0},{6,1},{2,2}};           // depth of each picture, and its place from the left
+    for(auto& [depth,n]:places){
+        auto c=change(depth,guide::kFour[n]-guide::kMiddle,0,1);
+        c.matrix.a=c.matrix.d=guide::kScale;
+        four.commands.push_back(c);
+    }
+    auto last=put(14,"pc_ctrl_back","imc_ctrl_label4",guide::kFour[3]-guide::kMiddle,0);
+    last.matrix.a=last.matrix.d=guide::kScale;
+    four.commands.push_back(last);
+    four.actions={stop()};
+    four.script=true;
+    append(clipWith(movie,"jf_ctrl_3").timeline,std::move(four));
+}
+/** What all menus share: no number of credits, which would always be "FREE PLAY", the name of our own card, and a guide for the way back. */
+void cleanCommon(MovieData& movie){
+    hide(clipAround(movie,"imc_foot_credit"),"imc_foot_credit");
+    addBackGuide(movie);
+}
 /**
  * Repaints a text of a menu.
  * @param movie   The movie.
@@ -715,10 +784,30 @@ void addToSongList(MovieData& movie){
     symbol(movie,row->second).timeline.frames.at(0).commands.push_back(put(20,"pc_favorite_s","imc_pc_favorite",520,16));
 }
 }
+namespace {
+/**
+ * Adds the hint about the way back to the screen for difficulty and items. Hidden at first.
+ * @param movie  The movie `selectmode2_eng`.
+ */
+void addToSettings(MovieData& movie){
+    const auto own=shortcutName(shortcuts::MENU),stop=usualSign(shortcuts::STOP)?std::wstring():shortcutName(shortcuts::STOP); // the sticks have a picture
+    auto text=blank(420,24);
+    Canvas(text).write((L"Back to the songs: "+(own.empty()?L"Esc or Start":own)+(stop.empty()?L"":L" or "+stop)+L".").c_str(),17,false,kPurple,2,4,12,false);
+    addPicture(movie,"pc_back_dds",std::move(text),0,-12);
+    addSwitch(movie,"pc_back",{{"jf_pc_back_off",""},{"jf_pc_back_on","pc_back_dds"}});
+    // Below the navigator's words. These stand at the origin of their clip, so there is no place to begin from.
+    auto& navigator=symbol(movie,childOf(movie.root,"imc_navi"));
+    addBeside(navigator,1,2,"pc_back","imc_pc_back",0,0);
+    for(auto& f:navigator.timeline.frames)for(auto& c:f.commands)if(c.depth==2&&!c.symbol.empty()){
+        if(c.hasMatrix)throw std::runtime_error("The navigator's words have a place");
+        c.hasMatrix=true;c.matrix.tx=-183;c.matrix.ty=26;
+    }
+}
+}
 bool linkCard(){return linkPainted;}
 bool freePlayOffered(){return offered;}
 void addToMovie(const std::string& path,MovieData& movie){
-    const std::pair<const char*,void(*)(MovieData&)> all[]={{"/selectgame2_eng.rvb",addCards},{"/selectmusic2_eng.rvb",addToSongList},
+    const std::pair<const char*,void(*)(MovieData&)> all[]={{"/selectgame2_eng.rvb",addCards},{"/selectmusic2_eng.rvb",addToSongList},{"/selectmode2_eng.rvb",addToSettings},
         {"/common_eng.rvb",cleanCommon},{"/start2_eng.rvb",cleanStart},{"/gameover_eng.rvb",cleanEnd},{"/reward2_eng.rvb",cleanReward}};
     const auto change=std::find_if(std::begin(all),std::end(all),[&](auto& a){return path.ends_with(a.first);});
     if(change==std::end(all))return;
