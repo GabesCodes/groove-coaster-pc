@@ -9,6 +9,7 @@
 #include "courses.hpp"
 #include "favorites.hpp"
 #include "finder.hpp"
+#include "keys.hpp"
 #include "missions.hpp"
 #include "pages.hpp"
 #include "records.hpp"
@@ -168,7 +169,7 @@ std::vector<Mission> choose(int now){
     for(int id=0;id<=Avatars()->lastSong;++id){
         if(!Avatars()->Song(id))continue;
         bool there=false;
-        for(int d=0;d<4;++d)if(chartThere(id,d)){
+        for(int d=0;d<4;++d)if(chartOpen(id,d)){
             const auto c=readChart(id,d);
             there=true;
             known+=c.plays>0;
@@ -420,6 +421,7 @@ bool hasMissions(){return present&&canMark()&&!flow::hasTask("CGameMainTask");}
 void openMissions(){if(hasMissions())openPage(std::make_unique<Missions>());}
 
 void missionResult(const PlayResult& result){
+    keyResult();
     if(!present||!canMark())return;
     auto r=result;
     if(setting("missions.pretend",0)){r.noMiss=r.fullChain=true;r.rank=0;} // for tests: their player is not that good

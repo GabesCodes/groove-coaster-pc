@@ -36,6 +36,10 @@ Extract the whole ZIP to a writable folder on Windows 10 or 11. Start Play.exe.
   4. "Get updates" on Overview fetches the newest build and installs it.
   5. Create an IC card in game before using Quick Start. With a saved card,
      Quick Start opens Free Play song select on subsequent launches.
+  6. "IC card" at the bottom: choose between up to six cards, or make a new one.
+     Each card has its own scores. "Earn songs" locks 49 songs as in the arcade,
+     until you open them with keys: three finished songs give one. Spend them in
+     the song list: Esc, Locked songs.
 
 The launcher and game share test-profile\\pc.ini. Preferences save immediately.
 Play applies controller edits and startup options. To change audio or display
@@ -216,7 +220,8 @@ Game data
 Your card
   Saved in test-profile, next to this file, as arcade.sav. The game says so when
   it cannot be saved, or when a file of a song is missing or damaged.
-  test-profile\\arcade.log has the details.
+  test-profile\\arcade.log has the details. Further cards are in test-profile\\cards,
+  each in a folder of its own with its copies.
 
   Whenever the card has changed since the last start, the game puts a copy into
   test-profile\\card-copies and keeps the newest ones. If the card is ever

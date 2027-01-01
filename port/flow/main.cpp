@@ -522,10 +522,13 @@ int run(){
         return 12;
     }
 #ifdef PC_EDITION
-    if(const auto told=pc::copying()?std::wstring():pc::protectCard(args.profile.c_str());!told.empty()&&!args.headless)
+    const auto cards=pc::cardFolder();
+    if(const auto told=pc::copying()?std::wstring():pc::protectCard(cards.c_str());!told.empty()&&!args.headless)
         MessageBoxW(nullptr,told.c_str(),L"Groove Coaster",MB_OK|MB_ICONWARNING);
-#endif
+    flow::openSaves(cards.c_str());
+#else
     flow::openSaves(args.profile.c_str());
+#endif
 #ifdef PC_EDITION
     pc::prepareQuickStart(args.quick);
 #endif

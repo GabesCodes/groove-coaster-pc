@@ -143,6 +143,7 @@ py decomp\tools\hd_pack.py <artwork> <HD>  # a pack of HD pictures, never part o
 | `test_menu_style.py` | Draws thirteen PC menus with `soft9` and checks their headings and cursor or content. After `test_pc.py`. See `build/decomp/menu-style/<menu>/preview.png` | 3 to 5 min |
 | `test_late.py` | The PC edition's timing: a delay that is set makes up for a player who is as late. After `test_whole.py` | 40 s |
 | `test_mapper.py` | That the game understands what `Controls.exe` writes, and its window with simulated controllers. Unplug real Xbox controllers first: their triggers count instead of the simulated ones, and "An own controls" fails | 30 s |
+| `test_cards.py` | The PC edition's cards: several of them, each with its own files, and those that earn their songs: what is locked, keys, and everything open again. After `test_pc.py` | 1 min |
 | `test_shortcuts.py` | The PC edition's shortcuts: their rules, what the mapper takes, menus, pause, restart and favorites in the game, a simulated controller from `controls.ini` on, and that songs are the same with them. Needs `soft9` and the card of `test_pc.py` | 45 s |
 | `test_update.py` | "Get updates" against a stand-in for GitHub: whole updates, damaged and wrong downloads, a running game, closing in the middle. Works without a display | 10 s |
 | `test_append.py`, `test_lamps.py`, `test_profile.py` | Functions that do not match | 1 min each |

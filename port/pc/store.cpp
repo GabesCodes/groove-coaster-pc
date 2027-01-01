@@ -14,7 +14,11 @@ namespace fs=std::filesystem;
 namespace pc {
 namespace {
 fs::path file;                     ///< Full path of `pc.ini`. Empty before openSettings().
-std::map<std::string,std::string> values; ///< What is in it, also names that this version does not know.
+using Values=std::map<std::string,std::string>; ///< What is in such a file, also names that this version does not know.
+Values values;                     ///< What is in `pc.ini`.
+Values ofCard;                     ///< What is in `card.ini` of the card in use.
+int cardRead=-1;                   ///< The number of the card that #ofCard is from. -1 for none yet.
+constexpr int kLastCard=999;       ///< The highest number of a card.
 constexpr size_t kNewest=10,       ///< Copies of the card that stay in any case.
     kDays=14;                      ///< Days of which the newest copy stays.
 
@@ -47,6 +51,48 @@ bool replace(const fs::path& path,const std::string& text){
     std::error_code e;
     fs::rename(part,path,e);
     return !e;
+}
+/** Reads a file with settings. Empty without one. */
+Values readValues(const fs::path& path){
+    Values out;
+    std::ifstream in(path);
+    for(std::string line;std::getline(in,line);){
+        while(!line.empty()&&(line.back()=='\r'||line.back()==' '))line.pop_back();
+        const auto at=line.find('=');
+        if(line.empty()||line[0]=='#'||at==line.npos)continue;
+        out[line.substr(0,at)]=line.substr(at+1);
+    }
+    return out;
+}
+/** Number of the card in use. Anybody can write into the file, so a wrong number is the first card. */
+int cardInUse(){
+    const auto at=values.find("card.use");
+    if(at==values.end())return 0;
+    char* end=nullptr;
+    const long n=strtol(at->second.c_str(),&end,10);
+    return at->second.empty()||*end||n<0||n>kLastCard?0:int(n);
+}
+/** The folder of the card in use. */
+fs::path folderOfCard(){
+    const int n=cardInUse();
+    return n?file.parent_path()/"cards"/std::to_string(n):file.parent_path();
+}
+/** Whether a setting belongs to the card in use and not to the player's computer. Those of the first card stay in `pc.ini`, where builds
+ * before look for them. */
+bool belongsToCard(const std::string& name){
+    if(name.starts_with("card."))return name!="card.use";
+    if(!cardInUse())return false;
+    static const std::set<std::string> others{"missions.1","missions.2","missions.3","missions.day","missions.days","missions.trophies","list.place"};
+    return others.contains(name)||name.starts_with("course.best.");
+}
+/** The settings among which one is found. Reads `card.ini` when another card is in use than before. */
+Values& valuesFor(const std::string& name){
+    if(!belongsToCard(name))return values;
+    if(const int n=cardInUse();cardRead!=n){
+        ofCard=readValues(folderOfCard()/"card.ini");
+        cardRead=n;
+    }
+    return ofCard;
 }
 /** The time now as `2026-12-23-190512`. */
 std::string stamp(){
@@ -101,18 +147,20 @@ void keepLog(const wchar_t* folder){
 }
 void openSettings(const wchar_t* folder){
     file=fs::path(folder)/"pc.ini";
-    values.clear();
-    std::ifstream in(file);
-    for(std::string line;std::getline(in,line);){
-        while(!line.empty()&&(line.back()=='\r'||line.back()==' '))line.pop_back();
-        const auto at=line.find('=');
-        if(line.empty()||line[0]=='#'||at==line.npos)continue;
-        values[line.substr(0,at)]=line.substr(at+1);
-    }
+    values=readValues(file);
+    cardRead=-1;
+}
+std::wstring cardFolder(){
+    const auto folder=folderOfCard();
+    std::error_code e;
+    fs::create_directories(folder,e);
+    if(const int n=cardInUse())flow::note("Card %d is in use",n);
+    return folder.wstring();
 }
 std::string settingText(const char* name,const std::string& usual){
-    const auto at=values.find(name);
-    return at==values.end()?usual:at->second;
+    const auto& from=valuesFor(name);
+    const auto at=from.find(name);
+    return at==from.end()?usual:at->second;
 }
 int setting(const char* name,int usual){
     const auto text=settingText(name,"");
@@ -121,11 +169,15 @@ int setting(const char* name,int usual){
     return text.empty()||*end?usual:int(n);
 }
 void set(const char* name,const std::string& value){
-    if(const auto at=values.find(name);at!=values.end()&&at->second==value)return;
-    values[name]=value;
-    std::string text="# Settings of the PC edition. The game writes this file.\r\n";
-    for(auto& [n,v]:values)text+=n+"="+v+"\r\n";
-    if(file.empty()||!replace(file,text))flow::note("Cannot write pc.ini");
+    auto& into=valuesFor(name);
+    if(const auto at=into.find(name);at!=into.end()&&at->second==value)return;
+    into[name]=value;
+    const bool card=&into==&ofCard;
+    std::string text=card?"# What belongs to this card alone. The game and Play.exe write this file.\r\n":"# Settings of the PC edition. The game writes this file.\r\n";
+    for(auto& [n,v]:into)text+=n+"="+v+"\r\n";
+    std::error_code e;
+    if(card&&!file.empty())fs::create_directories(folderOfCard(),e);
+    if(file.empty()||!replace(card?folderOfCard()/"card.ini":file,text))flow::note("Cannot write %s",card?"card.ini":"pc.ini");
 }
 void set(const char* name,int value){set(name,std::to_string(value));}
 

@@ -41,8 +41,8 @@ PORT = {"anim_movie", "movies", "autoplay", "main"}
 # Files of port/ that run during a song and may only get new functions. What was there has to stay the same.
 ADDED = {"controls"}
 # Files in which only these functions may differ. The window: who makes the device, and who shows the finished picture.
-# The card reader has the card at once. Previews are opened beforehand, and nothing else plays music from the disk.
-ONLY = {"screen": ("openScreen", "endFrame"), "saves": ("CardReader", "cardPutAway"), "files": ("OpenStreamFile",)}
+# The card reader has the card at once, and a card can earn its songs: the game asks for them before the song list. Previews are opened beforehand, and nothing else plays music from the disk.
+ONLY = {"screen": ("openScreen", "endFrame"), "saves": ("CardReader", "cardPutAway", "OpenSongs", "OpenExtras"), "files": ("OpenStreamFile",)}
 # The recorded player of the tests. Only runs with `--replay`.
 TESTS = {"replay"}
 

@@ -88,6 +88,12 @@ How to host and join: [Play with friends](#play-with-friends).
 - **Arcade** keeps the original picture and countdowns, **Classic** keeps the upright picture and adds the conveniences, **PC Enhanced** uses your whole screen and your monitor's full speed.
 - **Get updates** fetches the newest build from this page and installs it. Your card, settings and controls stay.
 - **Quick Start** goes straight to the song list, with your card.
+- **IC cards:** keep up to six and choose one before you play. Each has its own scores, favorites, missions and coins. **New card** lets the game ask for a name and make one.
+- **Earn songs** is a choice for each card. Everything is open at first. With it 49 songs are locked as in the arcade's list, and every three finished songs give a key for one of them (Esc, **Locked songs**). Rank S on the other three charts opens a song's Extra chart, and rank S opens the levels above 10 one by one. Switch back at any time, and nothing you have earned is lost.
+
+![The page IC cards of the launcher: one card with everything open, one that earns its songs, and a new one](docs/images/launcher-cards.webp)
+
+![A message for a new key in the song list, the page with the locked songs, and unlocking one](docs/images/locked-songs.webp)
 
 ### Sound and timing
 

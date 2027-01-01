@@ -11,6 +11,7 @@
 #include "choices.hpp"
 #include "favorites.hpp"
 #include "finder.hpp"
+#include "keys.hpp"
 #include "pages.hpp"
 #include "shortcuts.hpp"
 #include "panels.hpp"
@@ -33,8 +34,6 @@ struct Entry {
         words,                     ///< Title, artist and reading, see plainText().
         order;                     ///< What it is sorted by.
 };
-/** Whether a chart can be chosen by this player: Extra has to be opened first. */
-bool chartOpen(int id,int d){return chartThere(id,d)&&(d<3||CurrentSession()->HasExtra(unsigned(id)));}
 /**
  * The page. One for the song list, for the queue of a room, and for whoever wants a chart. In a wide window the chosen song stands large
  * at the left and the list at the right, else the song is a strip above the list.

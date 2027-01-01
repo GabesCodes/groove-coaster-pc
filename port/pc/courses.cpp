@@ -12,6 +12,7 @@
 #include "favorites.hpp"
 #include "finder.hpp"
 #include "free_play.hpp"
+#include "keys.hpp"
 #include "missions.hpp"
 #include "pages.hpp"
 #include "practice.hpp"
@@ -616,9 +617,9 @@ CourseView courseView(){
     for(size_t i=0;i<running.songs.size();++i)v.songs.push_back({titleOf(running.songs[i]),chartName(running.songs[i]),i<done.size()?done[i].score:0});
     return v;
 }
-bool courseBegins(){return state==STATE_CHOSEN||matchBegins()||practiceBegins();}
+bool courseBegins(){return state==STATE_CHOSEN||matchBegins()||practiceBegins()||openedSongBegins();}
 bool nextCourseSong(){
-    if(nextMatchSong()||nextPracticeSong())return true;
+    if(nextMatchSong()||nextPracticeSong()||nextOpenedSong())return true;
     if(state==STATE_STOPPED)dropCourse();
     if(state!=STATE_CHOSEN&&state!=STATE_RUNNING)return false;
     if(std::exchange(again,false)){done.clear();flow::note("Course: %s begins again",running.key.c_str());}

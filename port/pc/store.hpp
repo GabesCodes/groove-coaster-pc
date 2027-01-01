@@ -4,6 +4,11 @@
  *
  * The card `arcade.sav` stays exactly what the arcade program can read. Everything that it has no place for goes into
  * `pc.ini`, a text file beside it.
+ *
+ * A player can have several cards and chooses one in Play.exe. The setting `card.use` is its number. 0 is the card beside `pc.ini`, as ever.
+ * Any other one has a folder of its own, `cards/<number>`, with the same files as the first. What belongs to one card alone is in `card.ini`
+ * beside it: how its songs are opened (`keys.hpp`), and for the cards with a number also the missions, the best results of courses and the
+ * last place in the song list. settingText() and set() find the right file by the name.
  */
 #pragma once
 #include <string>
@@ -18,6 +23,11 @@ void keepLog(const wchar_t* folder);
  * @param folder  Folder of the profile.
  */
 void openSettings(const wchar_t* folder);
+/**
+ * The folder of the card that is in use. Made if it is not there yet: the game then asks for a name, as for any new card.
+ * After openSettings(), and after the command line has set `card.use`.
+ */
+std::wstring cardFolder();
 /**
  * A setting that is a number.
  * @param name   Its name in the file.
@@ -44,7 +54,7 @@ void set(const char* name,int value);
  *
  * The newest ten stay, and the newest one of each of the last 14 days with a copy. A damaged card is set aside as
  * `arcade.sav.damaged` first, and the newest good copy takes its place. Before the game reads the card.
- * @param folder  Folder of the profile.
+ * @param folder  Folder of the card, see cardFolder().
  * @return Text for the player when a copy was put back, else empty.
  */
 std::wstring protectCard(const wchar_t* folder);

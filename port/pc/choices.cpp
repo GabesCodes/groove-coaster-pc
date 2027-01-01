@@ -11,6 +11,7 @@
 #include "finder.hpp"
 #include "flip.hpp"
 #include "free_play.hpp"
+#include "keys.hpp"
 #include "missions.hpp"
 #include "choices.hpp"
 #include "lobby.hpp"
@@ -175,6 +176,7 @@ void openGameMenu(){
         std::vector<Row> rows{{L"Continue",L"",L"",[]{closePanel();},{}}};
         if(canStopCourse())rows.push_back({L"Stop the course",L"",L"Back to the song list. Songs you have finished are saved.",[]{closePanel(stopCourse);},{}});
         if(canFind())rows.push_back({L"Find a song…",L"",L"Search all songs, or show what you have not cleared yet. Also F3.",openFinder,{}});
+        if(hasLockedSongs())rows.push_back({L"Locked songs…",keysText(),L"Your keys open them. Every three finished songs give a key.",openLockedSongs,{}});
         if(hasRecords())rows.push_back({L"Records…",L"",L"Your scores and progress on every chart. Also F2.",openRecords,{}});
         if(hasMissions())rows.push_back({L"Missions…",L"",L"Three for today, and long ones. They earn trophies. Also F4.",openMissions,{}});
         if(hasCourses())rows.push_back({L"Courses…",L"",L"Several songs in a row with one total. Also F6.",openCourses,{}});

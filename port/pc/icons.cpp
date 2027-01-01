@@ -72,6 +72,8 @@ void icon(Sheet& s,const std::wstring& name,float x,float y,float size){
         for(float a:{-12.f,0.f,12.f}){line({{-6,a},{16,a}});line({{-16,a},{-14,a}});}
     }else if(name==L"Find a song"||name==L"Choose another song"){
         round(-4,-4,12);line({{5,5},{17,17}});
+    }else if(name==L"Locked songs"||name==L"Unlock the song"){
+        round(-9,0,8);line({{-1,0},{18,0},{18,8}});line({{11,0},{11,7}});
     }else if(name==L"Quit the game"||name==L"Stop the course"||name==L"Delete it"||name==L"Take it out"){
         path.AddArc(-15,-15,30,30,-55,290);line({{0,-18},{0,-2}});
     }else if(name==L"Star"||name==L"Missions")

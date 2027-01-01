@@ -15,6 +15,7 @@
 namespace Gdiplus {using std::min;using std::max;}
 #include <gdiplus.h>
 #include <windowsx.h>
+#include <shellapi.h>
 #include <shlwapi.h>
 #include <dbt.h>
 #include <functional>
@@ -166,6 +167,7 @@ std::wstring list(const std::vector<std::wstring>& items){std::wstring s;for(aut
 #include "launcher/surface.hpp"
 #include "launcher/archive.hpp"
 #include "launcher/updates.hpp"
+#include "launcher/cards.hpp"
 #include "launcher/pages.hpp"
 #include "launcher/controls.hpp"
 
@@ -324,6 +326,7 @@ int run(HINSTANCE instance,int show){
     checkPaths();
     options=defaults;
     if(!controlsOnly&&!preferences()){errorBox(L"Could not read test-profile\\pc.ini. Check folder permissions.");return 1;}
+    readCards();
     profiles=std::make_unique<mapper::Profiles>(folder/L"control-profiles");
     takesKeys=true;
     pads.open(window);

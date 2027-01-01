@@ -228,8 +228,60 @@ def shortcuts(folder):
     print("ok  shortcuts: the last step of the guided setup, a combination, refused ones, none, and the usual one again")
 
 
+def cards(folder):
+    """The page with the IC cards: one that the game has still to make, choosing, earning songs, and what stays in the files."""
+    profile = folder / "test-profile"
+    ini = profile / "pc.ini"
+    second = profile / "cards/1"
+
+    def chosen():
+        """The number of the chosen card."""
+        return dict(line.split("=", 1) for line in ini.read_text().splitlines() if "=" in line).get("card.use")
+
+    def own():
+        """What belongs to the second card."""
+        return dict(line.split("=", 1) for line in (second / "card.ini").read_text().splitlines() if "=" in line)
+    profile.mkdir(exist_ok=True)
+    (profile / "arcade.sav").unlink(missing_ok=True)
+    ini.write_text("other.future=abc 123\n")
+    app = Launcher(folder)
+    app.click(640, 645)                       # the card in the footer leads to the page
+    app.snapshot("cards-first-run")
+    app.click(890, 218)                       # without any card there is nothing to add: the first one is still empty
+    assert not (profile / "cards").exists() and chosen() == "0"
+    shutil.copy2(OUT / "pc/card.sav", profile / "arcade.sav")
+    first = (profile / "arcade.sav").read_bytes()
+    app.click(890, 218)
+    assert chosen() == "1" and own() == {"card.earn": "0"} and not (second / "arcade.sav").exists()
+    app.click(890, 218)                       # that one is empty, so there is no third
+    assert sorted(p.name for p in (profile / "cards").iterdir()) == ["1"]
+    app.click(820, 346)                       # earn songs
+    assert own() == {"card.earn": "1"}
+    (second / "card.ini").write_text("card.earn=1\ncard.keys=2\ncard.open=11 149\nmissions.day=20270101\n")
+    shutil.copy2(OUT / "pc/card.sav", second / "arcade.sav")
+    app.click(300, 300)                       # the first one again
+    assert chosen() == "0"
+    app.snapshot("cards")
+    app.click(600, 346)                       # everything open, and nothing that was earned is lost
+    assert own() == {"card.earn": "0", "card.keys": "2", "card.open": "11 149", "missions.day": "20270101"}
+    app.click(890, 218)
+    assert chosen() == "2"
+    app.click(941, 392)                       # an empty card goes without a question
+    until(lambda: not (profile / "cards/2").exists(), "the empty card is still there")
+    assert chosen() == "0" and (second / "arcade.sav").exists()
+    app.click(300, 346)
+    app.click(100, 218)
+    app.snapshot("cards-overview")
+    assert chosen() == "1" and "other.future=abc 123" in ini.read_text()
+    assert (profile / "arcade.sav").read_bytes() == first
+    app.close()
+    shutil.rmtree(profile)
+    print("ok  IC cards: a new one, choosing, earning songs, removing an empty one, and the first one stays as it is")
+
+
 def exercise(folder):
     """Cover settings, conflict handling, simulated input capture, profiles, and real game startup."""
+    cards(folder)
     ini = folder / "test-profile/pc.ini"
     data = folder / "game-data.ini"
     app = Launcher(folder)

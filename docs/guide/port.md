@@ -88,6 +88,12 @@ A part is kept as `practice.<song>-<difficulty>` in `pc.ini`, in milliseconds. `
 
 `test_practice.py` gives the game the same switches in the same frames, once in a whole song and once in practice: every note of the part has to get the same grade at the same time, in every round. For tests: `test.song` has the song list take a chart, `test.practice=1` practices it, `test.part` has the log tell how a part of a whole song went, and `test.input` is a file with the switches of each frame.
 
+## Several cards, and songs to be earned
+
+**A card is a folder.** The first one is the folder of the profile, as ever, so nothing moves and older builds find it. Any other one is `cards/<number>` in it. `card.use` in `pc.ini` says which one the next start takes, and only Play.exe changes it (`launcher/cards.hpp`): in the running game the card is read once. A folder without `arcade.sav` is a new card, for which the game asks a name. `store.cpp` puts what belongs to one card into `card.ini` beside it. For the first card the missions, the results of courses and the last place stay in `pc.ini`.
+
+**Earning songs** (`keys.hpp`) leaves the original's rules alone that the port otherwise overrules: `OpenSongs()` gives all songs, `OpenExtras()` all Extra charts and levels. With `card.earn` the 49 songs with a price below 0 are not given, and `OpenExtras()` does nothing, so `CNesysCommTask::ListSongs()` decides. The shop with its prices was on the server. Ours is a page, and its rule is our own: three finished songs give a key, a key opens a song. The opened songs are in `card.ini`, not only on the card, because the arcade program opens everything on a card that it reads. Ready-made courses and matches can have locked songs, because they are the same for everybody.
+
 ## Finding a song
 
 `finder.cpp` is one page for three purposes: the song list goes to the song, a room gets it for its queue, or a course gets a song and a difficulty. `openFinder()` and `openPicker()` open it. Each purpose keeps its own letters, choices and song for the next time, those of a room as long as the player is in it.

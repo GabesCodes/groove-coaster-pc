@@ -5,7 +5,9 @@ namespace launch {
 void View::overview(){
     const int selected=activePreset();
     label(L"Play preset",38,188,250,44,20,text,true);
-    if(selected<0)label(options==defaults?L"Game defaults":L"Custom settings",640,188,168,44,15,accent,false,true);
+    auto usual=defaults;
+    usual["card.use"]=options["card.use"];
+    if(selected<0)label(options==usual?L"Game defaults":L"Custom settings",640,188,168,44,15,accent,false,true);
     button(L"Get updates",820,192,140,34,getUpdates);
     const Text names[]={L"Arcade",L"Classic",L"PC Enhanced"};
     const Text details[]={L"Original picture and countdowns",L"Portrait with PC conveniences",L"Widescreen and smooth motion"};
@@ -164,6 +166,7 @@ void View::draw(){
     case 4:controls();break;
     case 5:artwork();break;
     case 6:updates();break;
+    case 7:icCards();break;
     }
     box(0,603,Width,83,field);
     box(0,603,Width,1,edge);
@@ -173,9 +176,13 @@ void View::draw(){
     }else{
         toggle(40,631,options["start.quick"]!=0,[]{setOption("start.quick",!options["start.quick"]);});
         label(L"Quick Start",108,617,351,28,18,text,true);
-        std::error_code e;
-        bool card=fs::is_regular_file(profileDir()/L"arcade.sav",e);
-        label(card?L"Use IC card and open Free Play song select":L"Create an IC card in game first, then start at Free Play song select.",108,645,602,26,14,muted);
+        const auto& card=chosenCard();
+        label(card.made?L"Use IC card and open Free Play song select":L"Create an IC card in game first, then start at Free Play song select.",108,645,426,26,14,muted);
+        const bool hot=target(546,619,192,51,[]{readCards();navigate(7);});
+        box(546,619,192,51,hot?0x393344:panel,5,hot||page==7?accent:edge);
+        label(L"IC card",560,621,150,23,13,muted);
+        label(cardName(card),560,641,146,25,17,text,true);
+        label(L"›",708,619,24,51,20,hot?accent:muted,false,true);
         button(baseOK?L"▶    Play":L"Set up 4.71",752,619,208,51,play,true,20);
     }
     if(focus>=0&&focus<int(targets.size())){

@@ -12,6 +12,9 @@
 #include "flow.hpp"
 #include "../../decomp/src/flow.h"
 #include "../../decomp/src/params.h"
+#ifdef PC_EDITION
+#include "../pc/keys.hpp"
+#endif
 #include <filesystem>
 #include <fstream>
 
@@ -343,7 +346,11 @@ void OpenSongs(CNesysCommTask* session){
         session->music[i].entry.isOpen=files>0;
         session->music[i].hasExtra=files>1;
         if(!files)continue;
+#ifdef PC_EDITION
+        if(auto* row=session->SongRecord(int(i)))row->entry.tune.bought=!pc::songLocked(int(i));
+#else
         if(auto* row=session->SongRecord(int(i)))row->entry.tune.bought=1;
+#endif
     }
 }
 /**
@@ -351,6 +358,9 @@ void OpenSongs(CNesysCommTask* session){
  * @param session  The player's records.
  */
 void OpenExtras(CNesysCommTask* session){
+#ifdef PC_EDITION
+    if(pc::earnsSongs())return;                                        // the original's own rules, see ListSongs()
+#endif
     for(auto& state:session->extraStates)if(state==EXTRA_LOCKED)state=EXTRA_OPEN;
     session->levelLimit=15;
 }
