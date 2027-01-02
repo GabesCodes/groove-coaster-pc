@@ -25,7 +25,12 @@ const Values presets[]={
 Values options;                    ///< Values used on screen.
 std::set<std::string> written;     ///< Options that pc.ini has, whatever their value is.
 Settings paths;                    ///< Paths and version acknowledgement from game-data.ini.
-bool baseOK=false,updateOK=false;  ///< Results of checking required folders.
+bool baseOK=false,updateOK=false,  ///< Results of checking required folders.
+    switchOK=false;                ///< The same for the folder with the Switch songs.
+/** The folders of the game data. */
+enum DataFolder {FOLDER_BASE,FOLDER_UPDATE,FOLDER_SWITCH,FOLDERS};
+/** Their names in game-data.ini. */
+constexpr const char* folderKeys[FOLDERS]={"game471","diff474","switch"};
 bool controlsOnly=false;           ///< Opened from a running game.
 Text arguments;                    ///< Arguments forwarded to the game.
 /** The PC profile belonging to this build. */
@@ -112,10 +117,17 @@ bool hasUpdate(const fs::path& path){
     std::error_code e;
     return !path.empty()&&fs::is_directory(path/L"stage",e)&&fs::is_directory(path/L"model",e);
 }
+/** Whether a folder looks like one with the Switch songs. The game looks closer, see port/pc/pack.cpp. */
+bool hasSwitch(const fs::path& path){
+    std::error_code e;
+    return !path.empty()&&fs::is_regular_file(path/L"pack.ini",e)&&fs::is_regular_file(path/L"boot"/L"stage_param.dat",e)&&
+        fs::is_directory(path/L"stage",e)&&fs::is_directory(path/L"model",e);
+}
 /** Refresh indicators when a drive is connected or a folder has moved. */
 void checkPaths(){
     baseOK=!paths["game471"].empty()&&missing(paths["game471"]).empty();
     updateOK=hasUpdate(paths["diff474"]);
+    switchOK=hasSwitch(paths["switch"]);
 }
 /** Persist a folder choice without losing a known good path on failure. */
 bool changePaths(Settings next){
@@ -128,27 +140,34 @@ bool changePaths(Settings next){
     return true;
 }
 /** Native Windows folder picker. Never writes in either data directory. */
-void browse(bool update,bool remove=false){
-    auto selected=remove?fs::path{}:choose(update?L"4.74 update folder containing stage and model":L"4.71 folder containing data");
+void browse(DataFolder which,bool remove=false){
+    static constexpr const wchar_t* captions[FOLDERS]={L"4.71 folder containing data",L"4.74 update folder containing stage and model",
+        L"Switch songs folder containing pack.ini"};
+    auto selected=remove?fs::path{}:choose(captions[which]);
     if(selected.empty()&&!remove)return;
-    if(!remove&&update&&!hasUpdate(selected)){errorBox(L"Select the 4.74 update folder containing both stage and model.");return;}
-    if(!update){
+    if(!remove&&which==FOLDER_UPDATE&&!hasUpdate(selected)){errorBox(L"Select the 4.74 update folder containing both stage and model.");return;}
+    if(!remove&&which==FOLDER_SWITCH&&!hasSwitch(selected)){
+        errorBox(L"Select the Switch songs folder containing pack.ini.");return;
+    }
+    if(which==FOLDER_BASE){
         if(selected.filename()==L"data"&&missing(selected.parent_path()).empty())selected=selected.parent_path();
         const auto gone=missing(selected);
         if(!gone.empty()){errorBox(L"Choose the folder containing the 4.71 data folder. Missing files or folders\n"+list(gone));return;}
     }
     auto next=paths;
-    next[update?"diff474":"game471"]=selected;
-    if(!update)next.erase("accepted");
+    next[folderKeys[which]]=selected;
+    if(which==FOLDER_BASE)next.erase("accepted");
     changePaths(next);
 }
 /** Check versions again immediately before creating the game. Keep the previous warning and explicit choice. */
 void play(){
     if(profileInUse(profileDir())){errorBox(L"The game is already running.");return;}
     checkPaths();
-    if(!baseOK){browse(false);return;}
+    if(!baseOK){browse(FOLDER_BASE);return;}
     if(!paths["diff474"].empty()&&!updateOK&&MessageBoxW(window,
         L"The update folder is unavailable. Play with 4.71 only this time?",name,MB_YESNO|MB_ICONWARNING)!=IDYES)return;
+    if(!paths["switch"].empty()&&!switchOK&&MessageBoxW(window,
+        L"The folder with the Switch songs is unavailable. Play without them this time?\n\nTheir scores are kept.",name,MB_YESNO|MB_ICONWARNING)!=IDYES)return;
     if(const auto odd=different(paths["game471"]);!odd.empty()&&paths["accepted"]!=paths["game471"]){
         if(MessageBoxW(window,(L"These files differ from the 4.71 files this build was checked with:\n"+list(odd)+L"\n\nPlay anyway?").c_str(),
                        name,MB_OKCANCEL|MB_ICONWARNING)!=IDOK)return;
@@ -164,7 +183,8 @@ void play(){
     fs::create_directories(profileDir(),e);
     if(e){errorBox(L"Cannot create test-profile. Choose a writable folder.");return;}
     if(!SetEnvironmentVariableW(L"GC471_GAME_DIR",paths["game471"].c_str())||
-       !SetEnvironmentVariableW(L"GC474_DIFF_DIR",updateOK?paths["diff474"].c_str():nullptr)){
+       !SetEnvironmentVariableW(L"GC474_DIFF_DIR",updateOK?paths["diff474"].c_str():nullptr)||
+       !SetEnvironmentVariableW(L"GC_SWITCH_DIR",switchOK?paths["switch"].c_str():nullptr)){
         errorBox(L"Could not pass the data folders to the game.");return;
     }
     Text command=L"\""+game.wstring()+L"\" --profile \""+profileDir().wstring()+L"\" "+arguments;

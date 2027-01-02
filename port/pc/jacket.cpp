@@ -10,7 +10,7 @@
 namespace pc {
 Jacket jacketFor(IDirect3DBaseTexture9* sheet,float size){
     HdPart better;
-    if(hdOn()&&findHd(hdSourceOf(sheet),{1,1,196,196},size/196,better))return {better.texture,0,0,1,1,true};
+    if(hdThere()&&findHd(hdSourceOf(sheet),{1,1,196,196},size/196,better))return {better.texture,0,0,1,1,true};
     constexpr float kSize=196,kWidth=512,kHeight=256;                  // PART_JACKET begins at (1, 1)
     return {sheet,1.5f/kWidth,1.5f/kHeight,(kSize+.5f)/kWidth,(kSize+.5f)/kHeight};
 }

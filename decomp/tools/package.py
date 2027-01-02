@@ -27,7 +27,8 @@ README = """Groove Coaster 4MAX, PC Definitive Edition
 
 Extract the whole ZIP to a writable folder on Windows 10 or 11. Start Play.exe.
   1. On Overview, choose your 4.71 folder containing data.
-  2. Optionally choose your 4.74 update folder containing stage and model.
+  2. Optionally choose your 4.74 update folder containing stage and model, and
+     a folder with Switch songs, if you have one.
   3. Choose a preset or adjust individual settings, then press Play.
      Your first start uses the game defaults until you choose a preset.
      Arcade uses the original picture and timers. Classic keeps portrait with PC
@@ -247,10 +248,12 @@ Controls
   - F11 or Alt+Enter switches to full screen. Esc opens the menu, also to quit.
 
 Game data
-  game-data.ini holds the folders. Change either folder on Overview.
+  game-data.ini holds the folders. Change them on Overview.
     game471   folder that contains the 4.71 "data" folder
     diff474   folder of the update from 4.71 to 4.74, with "stage" and "model"
               in it. Empty for the songs of 4.71 only
+    switch    folder with the Switch songs, with "pack.ini" in it. Empty without
+              them. The game and your card work without it
   Nothing in those folders is changed. No original executable is used.
 
 Your card
@@ -258,6 +261,9 @@ Your card
   it cannot be saved, or when a file of a song is missing or damaged.
   test-profile\\arcade.log has the details. Further cards are in test-profile\\cards,
   each in a folder of its own with its copies.
+
+  Scores of the Switch songs are in switch.sav beside it, so the card also works
+  without that folder.
 
   Whenever the card has changed since the last start, the game puts a copy into
   test-profile\\card-copies and keeps the newest ones. If the card is ever

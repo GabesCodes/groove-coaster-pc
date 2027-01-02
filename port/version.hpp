@@ -4,7 +4,7 @@
 #pragma once
 /** The number of this build. Raise it by one for every package that is given to players. Its release has the tag
  * `pc-<number>`. */
-constexpr int BuildNumber=31;
+constexpr int BuildNumber=32;
 /** Owner and name of the repository on GitHub that has the releases. */
 constexpr wchar_t UpdateRepository[]=L"GabesCodes/groove-coaster-pc";
 /** Number of the application at https://discord.com/developers/applications under whose name Discord shows the status. It is no secret. Empty:

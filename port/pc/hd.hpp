@@ -7,6 +7,9 @@
  * texture which file of the game it is, and playAt() asks findHd() for each rectangle that it draws. If the better picture is
  * there it is drawn, at the same place, with the same color. If not, the game's own is, and the better one gets loaded.
  *
+ * The folder with the Switch songs (`pack.hpp`) can bring an index of its own, for jackets only. Those are the very covers of its
+ * songs in full size, so they are used whatever the player has chosen here, except where a pack has something better.
+ *
  * All categories share one thread that reads, one budget, and one list of textures. The code that loads the game's files knows
  * nothing of all this. In a song nothing is read, and nothing of a song asks for pictures.
  *
@@ -39,6 +42,8 @@ int hdInstalled(HdCategory category);
 bool hdUses(HdCategory category);
 /** Whether any is. */
 bool hdOn();
+/** Whether there can be a better picture at all: hdOn(), or the Switch songs brought their covers. */
+bool hdThere();
 /** The budget that the player has chosen in MB, 16 to 512, or 0 for the automatic one. `hd.cache` in `pc.ini`. */
 int hdBudget();
 /** Chooses one. */
@@ -133,7 +138,7 @@ bool findHdLine(int line,float scale,HdPart& out);
  * @param[out] width   Its width.
  * @param[out] height  Its height.
  * @param[out] mark    What hdMark() must say about the file of the game, or the picture is not for it.
- * @return Its path. Empty when there is none or its category is not used.
+ * @return Its path. Empty when there is none or it is not used.
  */
 std::filesystem::path hdFile(const std::string& source,const HdRect& part,unsigned& width,unsigned& height,std::string& mark);
 

@@ -4,7 +4,7 @@
  * class, with the rules listed in `loaders.h`.
  *
  * Menus and tables come from the installed 4.71 data. Songs come first from the list of the 4.74 songs, see
- * `port/library.hpp`. The way of a file: `OpenFile()` makes it, `Request()` puts it into the reader's queue, readLoop()
+ * `port/library.hpp`. In the PC edition the folder with the Switch songs comes last, see `port/pc/pack.hpp`. The way of a file: `OpenFile()` makes it, `Request()` puts it into the reader's queue, readLoop()
  * reads it, and finishFiles() hands it over between two frames.
  */
 #include "flow.hpp"
@@ -13,6 +13,7 @@
 #include "../../decomp/src/sound.h"
 #ifdef PC_EDITION
 #include "../pc/ownsongs.hpp"
+#include "../pc/pack.hpp"
 #include "../pc/preview.hpp"
 #endif
 #include <condition_variable>
@@ -50,7 +51,12 @@ library::File locate(const char* name){
     if(!MultiByteToWideChar(932,0,n.c_str(),-1,wide,MAX_PATH))return {};
     if(songFile(n))if(auto listed=library::findListed(wide))return listed;
     if(auto installed=library::findInstalled(wide))return installed;
+#ifdef PC_EDITION
+    if(auto listed=library::findListed(wide))return listed;
+    return pc::findPacked(wide);
+#else
     return library::findListed(wide);
+#endif
 }
 /** Largest file that is read, in bytes: 256 MB. */
 constexpr size_t kLimit=256*1024*1024;
@@ -136,6 +142,7 @@ bool readFile(const char* name,std::vector<char>& out){
         const size_t size=cut?bytes.size()*kept/100:bytes.size();
         out.assign(reinterpret_cast<const char*>(bytes.data()),reinterpret_cast<const char*>(bytes.data())+size);
 #ifdef PC_EDITION
+        pc::addPackRows(name,out);                                     // first: custom songs get numbers behind all others
         pc::addOwnSongs(name,out);
 #endif
         return true;

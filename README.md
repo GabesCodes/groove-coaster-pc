@@ -151,17 +151,19 @@ For **Windows 10 or 11**.
 
 ### 2. Game data
 
-**You have to bring your own game files. None are included.** There are two ways to play:
+**You have to bring your own game files. None are included.** Only the 4.71 data is needed:
 
 | You have | Songs |
 |---|---|
 | The 4.71 data only | 873 |
 | The 4.71 data plus the 4.74 update folder | all 898 |
+| Either of them plus a folder with the Switch songs | 199 more |
 
 - **A 4.71 dump on its own is enough.** The update is optional.
 - **4.71 is the base.** The code, menus, settings and song list come from it. The update only adds files that 4.71 lacks: those of 25 songs, and a few pictures and voices. The added songs run under the 4.71 rules.
 - The 4.71 song list already names all 898 songs. Without the update, the 25 songs without files are not offered in song select.
 - **Keep the update in its own folder,** with `stage` and `model` in it. Do not merge it into the 4.71 folder: it has its own settings and song list, which would replace those of 4.71.
+- **The Switch songs are optional, too.** The game can also play songs, avatars and navigators of the Switch game that the arcade does not have, from a third folder in the formats of this one. You bring that folder yourself: none is included, and neither is a tool that makes one. The game's own files, songs and card stay as they are, and everything runs without it. More about it: [Game files](docs/guide/gamefiles.md#switch-songs).
 - The files must already be readable. This project does not decrypt anything.
 - Only the files of one dump have been tested so far. `Play.exe` warns if the settings (`system.cfg`) or the song list (`stage_param.dat`) differ from those.
 
@@ -171,7 +173,7 @@ How the folders should look, and checksums to compare yours with: [Game files](d
 
 1. Start `Play.exe`.
 2. On **Overview**, choose the folder that **contains** the 4.71 `data` folder, not `data` itself.
-3. If you have the update, choose its folder, too.
+3. If you have the update, choose its folder, too. The same for a folder with the Switch songs.
 4. Choose a preset, or set everything yourself, and press **Play**.
 
 Nothing in your game folders is ever changed. The keys, and how to set up a controller, are under [Controls](#controls).
@@ -315,7 +317,7 @@ It is a beta: an earlier test build was played between two homes, but it has not
 
 ## All builds
 
-[CHANGELOG.md](CHANGELOG.md) tells what every build brought. Each has a tag, such as `pc-31`, and its source is in the history.
+[CHANGELOG.md](CHANGELOG.md) tells what every build brought. Each has a tag, such as `pc-32`, and its source is in the history.
 
 ## How it works
 

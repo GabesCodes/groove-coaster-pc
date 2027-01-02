@@ -368,7 +368,7 @@ public:
     void draw(Sheet& s)override{
         theme::page(s,L"Link Play");
         const int song=matchSongNow();
-        if(song>=0&&song<=Avatars()->lastSong){
+        if(song>=0&&song<=Avatars()->lastSong&&Avatars()->Song(song)){
             place(s,jacketPicture(song),290,140,140,140);
             theme::lettering(s,gameText(Avatars()->Song(song)->title),360,306,28,600,PAINT_WHITE,SIDE_MIDDLE);
         }

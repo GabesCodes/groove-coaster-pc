@@ -3,12 +3,17 @@
     python decomp/tools/hd_pack.py <artwork> <pack>
     python decomp/tools/hd_pack.py <artwork> <pack> --only jackets navigators
     python decomp/tools/hd_pack.py <artwork> <pack> --report coverage.csv
+    python decomp/tools/hd_pack.py <artwork> <pack> --switch <folder>     # also covers for the optional Switch songs
 
 `<artwork>` has the six prepared collections: `remaster/pack` (jackets), `typography/pack`, `navigators/pack`,
 `avatars/pack`, those that `menu-graphics-pc19.json` names (menus), and `titles/pack` (titles of the player). Artwork from before
 there were titles, and with the shorter list `menu-graphics-combined.json`, makes a pack without what it does not have, and says so.
 `<pack>` becomes the folder `HD` that is put beside `Play.exe`. The artwork is only read, and its files are copied as they are. Needs the folders of the game, like the tests: every picture is compared with the file of the
 game that it replaces, and one that does not belong to it is left out and named.
+
+With `--switch` and the folder with the Switch songs, the pictures of `switch/pack` come along: jackets by its `index.tsv`, and
+lettering, navigators, their heads and avatars by its `pictures.tsv`. The game itself uses the covers in full size of that folder,
+`HD/jackets` in it, wherever the pack has none. The marks are those of the files in the folder, so a pack fits to folders with the same sheets.
 
 A pack has a folder for each category, each with an `index.tsv`. Its first line is `gc-hd`, the version, and the name
 of the category, with tabs between them. Each other line is a picture that takes the place of a rectangle of a file of
@@ -51,13 +56,15 @@ SOURCES = {"jackets": "remaster/pack", "typography": "typography/pack", "navigat
 MENUS = ("menu-graphics-pc19.json", "menu-graphics-combined.json")     # name every selected picture of the menus. The first one that is there counts
 TITLES = "pack/manifest.json"
 JACKET = (1, 1, 196, 196)               # PART_JACKET of selectmusic.h
+SWITCH_MOST = {"jackets": 8, "navigators": 6, "avatars": 8, "menus": 8}  # how far a Switch picture may be from its place, see unlike(). Lettering has same_letters()
 
 
 class Game:
     """The files of the game, found as in `port/flow/files.cpp`."""
 
-    def __init__(self):
-        """Reads the list of the 4.74 songs."""
+    def __init__(self, switch=None):
+        """Reads the list of the 4.74 songs. `switch` is the folder with the Switch songs."""
+        self.switch = switch
         env = game_data()
         self.installed = pathlib.Path(env["GC471_GAME_DIR"]) / "data"
         self.update = pathlib.Path(env["GC474_DIFF_DIR"]) if env.get("GC474_DIFF_DIR") else None
@@ -78,6 +85,8 @@ class Game:
                         return place
             return None
         plain = self.installed / name
+        if re.search(r"/(\d{4}_)?ww_", name):                         # no file or folder of the game begins like that
+            return self.switch / name if self.switch and (self.switch / name).exists() else None
         if name.startswith(("stage/", "model/")):
             return from_list() or (plain if plain.exists() else None)
         return plain if plain.exists() else from_list()
@@ -153,16 +162,29 @@ def unlike(small, path):
     with Image.open(path) as picture:
         large = np.asarray(picture.convert("RGBA")).astype(np.float32)
     h, w = small.shape[:2]
+
+    def seen(pixels):
+        """The colors as strong as they are seen."""
+        return np.concatenate((pixels[:, :, :3] * (pixels[:, :, 3:] / 255), pixels[:, :, 3:]), 2)
     if large.shape[1] % w or large.shape[0] % h:
         with Image.open(path) as picture:
-            large = np.asarray(picture.convert("RGBA").resize((w, h), Image.BOX)).astype(np.float32)
+            large = seen(np.asarray(picture.convert("RGBA").resize((w, h), Image.BOX)).astype(np.float32))
     else:
         a, b = large.shape[0] // h, large.shape[1] // w
-        alpha = large[:, :, 3:] / 255
-        large = np.concatenate((large[:, :, :3] * alpha, large[:, :, 3:]), 2).reshape(h, a, w, b, 4).mean((1, 3))
-        small = small.astype(np.float32)
-        small = np.concatenate((small[:, :, :3] * (small[:, :, 3:] / 255), small[:, :, 3:]), 2)
+        large = seen(large).reshape(h, a, w, b, 4).mean((1, 3))
+    small = seen(small.astype(np.float32))
     return float(np.abs(small.astype(np.float32) - large).mean())
+
+
+def same_letters(small, path):
+    """How much the letters of a line lie where they are in the game's file, 0 to 1. Their edges may be wider or softer, so only what
+    is not white counts."""
+    from PIL import Image
+    h, w = small.shape[:2]
+    with Image.open(path) as picture:
+        large = np.asarray(picture.convert("RGBA").resize((w, h), Image.BOX))
+    a, b = ((255 - p[:, :, 1].astype(np.float32)) * p[:, :, 3] for p in (small, large))
+    return float((a * b).sum() / max(np.linalg.norm(a) * np.linalg.norm(b), 1))
 
 
 class Maker:
@@ -173,9 +195,9 @@ class Maker:
         self.game, self.artwork, self.out = game, artwork, out
         self.report, self.lines, self.files = [], collections.defaultdict(list), {}
 
-    def add(self, category, what, source, rect, png, method, name="", check=None):
-        """Adds a picture after check(pixels of the file of the game) has said that it belongs there."""
-        file = self.artwork / SOURCES[category] / png
+    def add(self, category, what, source, rect, png, method, name="", check=None, file=None):
+        """Adds a picture after check(pixels of the file of the game) has said that it belongs there. `file` is where it is, if not at `png`."""
+        file = file or self.artwork / SOURCES[category] / png
         found = self.game.picture(source)
         why = ""
         if not found:
@@ -257,6 +279,37 @@ def songs(make, only):
                     left, top, right, bottom = lettering["rectsLTRB"][field]
                     make.add("typography", f"{what} {field}", source, (left, top, right - left, bottom - top), picture["path"], "smooth", "",
                              lambda p, t=track: digest(p) == t["sheetPixelsSha256"])
+
+
+def switch_songs(make, only):
+    """Pictures for the optional Switch songs. Their artwork names the file and the place of each, and has to look like what is there."""
+    folder = make.artwork / "switch/pack"
+    lines = [("jackets", source, *JACKET, png, "smooth", "") for source, png in rows(folder / "index.tsv")]
+    if (folder / "pictures.tsv").is_file():
+        lines += rows(folder / "pictures.tsv")
+    for category, source, x, y, w, h, png, method, name in lines:
+        if category not in only:
+            continue
+        x, y, w, h = map(int, (x, y, w, h))
+        file, most = folder / png, SWITCH_MOST.get(category)
+        # The file of the game has no face where a navigator's moves, so the figure is compared without it, and a face not at all.
+        moves = [tuple(map(int, line[2:6])) for line in lines if line[1] == source and line[8]] if category == "navigators" else []
+
+        def same(pixels, box=(x, y, w, h), file=file, most=most, face=moves[:1], name=name):
+            """Whether the picture looks like the place in the file of the game."""
+            if name:
+                return True
+            left, top, width, height = box
+            part = pixels[top:top + height, left:left + width].copy()
+            if part.shape[:2] != (height, width):
+                return False
+            for u, v, across, down in face:
+                from PIL import Image
+                with Image.open(file) as picture:
+                    part[v:v + down, u:u + across] = np.asarray(picture.convert("RGBA").resize((width, height), Image.BOX))[v:v + down, u:u + across]
+            return unlike(part, file) < most if most else same_letters(part, file) > .5
+        make.add(category, f"switch {pathlib.PurePosixPath(source).name} {png}", source, (x, y, w, h),
+                 f"switch/{png.split('/', 1)[1]}", method, name, same, file)
 
 
 def navigators(make):
@@ -400,13 +453,14 @@ def main():
     parser.add_argument("pack", type=pathlib.Path)
     parser.add_argument("--only", nargs="+", choices=list(SOURCES), default=list(SOURCES))
     parser.add_argument("--report", type=pathlib.Path)
+    parser.add_argument("--switch", type=pathlib.Path)
     a = parser.parse_args()
     if a.artwork.resolve() == a.pack.resolve() or a.artwork.resolve() in a.pack.resolve().parents:
         raise SystemExit("The pack must be outside of the artwork, which is only read")
     if "titles" in a.only and not (a.artwork / SOURCES["titles"] / TITLES).is_file():
         print("titles: the artwork has none, so the pack goes without")
         a.only = [c for c in a.only if c != "titles"]
-    make = Maker(Game(), a.artwork, a.pack)
+    make = Maker(Game(a.switch), a.artwork, a.pack)
     if {"jackets", "typography"} & set(a.only):
         songs(make, a.only)
     if "navigators" in a.only:
@@ -417,6 +471,8 @@ def main():
         menus(make)
     if "titles" in a.only:
         titles(make)
+    if a.switch:
+        switch_songs(make, a.only)
     if twins := make.unique():
         raise SystemExit(f"{twins[0]} and {twins[1]} have the same mark")
     print(f"{make.looked} different pictures of the game, each with a mark of its own")

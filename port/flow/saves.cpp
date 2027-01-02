@@ -15,6 +15,7 @@
 #ifdef PC_EDITION
 #include "../pc/keys.hpp"
 #include "../pc/ownsongs.hpp"
+#include "../pc/pack.hpp"
 #endif
 #include <filesystem>
 #include <fstream>
@@ -103,10 +104,15 @@ bool store(const CNesysCommTask& s){
     if(file.empty())return false;
     const auto part=fs::path(file).concat(L".new");
 #ifdef PC_EDITION
-    // The card has only what the game knows without custom songs. Their scores go into a file of their own.
-    const auto [records,extra,coins,rest]=pc::takeOwnOut(file,s.records,s.extra,s.coins);
+    // The card has only what the game knows by itself. The scores of custom songs go into a file of their own, and what belongs to the folder
+    // with the Switch songs into another. Custom songs first, because they stand behind the others in the lists.
+    const auto own=pc::takeOwnOut(file,s.records,s.extra,s.coins);
+    const auto [records,owned,extra,packed]=pc::takePackOut(file,own.records,s.owned,own.extra);
+    const auto& coins=own.coins;
+    const bool rest=own.good&&packed;
 #else
     const auto& records=s.records;
+    const auto& owned=s.owned;
     const auto& extra=s.extra;
     const auto& coins=s.coins;
     constexpr bool rest=true;
@@ -116,7 +122,7 @@ bool store(const CNesysCommTask& s){
         put(out,magic);put(out,s.card);put(out,coins);put(out,s.trophies);put(out,extra);
         put(out,unsigned(records.size()));
         for(auto& kind:records)putGroups(out,kind);
-        putGroups(out,s.owned);
+        putGroups(out,owned);
         putRows(out,s.regions);putRows(out,s.unlocks);putRows(out,s.eventRewards);putRows(out,s.messages);
         put(out,magic);
         out.close();
@@ -149,6 +155,7 @@ bool read(CNesysCommTask& s){
     if(!takeRows(in,s.regions,true)||!takeRows(in,s.unlocks,true)||!takeRows(in,s.eventRewards,true)||!takeRows(in,s.messages,true))return false;
     if(!take(in,mark)||memcmp(mark,magic,8))return false;
 #ifdef PC_EDITION
+    pc::putPackIn(file,s.records,s.owned,s.extra);
     pc::putOwnIn(file,s.records);
 #endif
     return true;
@@ -201,6 +208,9 @@ void newCard(CNesysCommTask& s){
 #endif
     for(auto& kind:s.owned)giveAll(kind);
     if(s.owned.size()>OWN_GOODS)for(auto& row:s.owned[OWN_GOODS])row.entry.count=99;
+#ifdef PC_EDITION
+    pc::beginPackCard(file);
+#endif
 }
 /**
  * Counts the trophies: one for each chart that was cleared. The number never gets smaller.

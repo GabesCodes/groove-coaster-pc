@@ -32,25 +32,29 @@ void View::overview(){
         if(selected==i)icon(0xe73e,x+260,249,30,27,18,accent);
     }
     label(L"Game files",38,337,300,40,20,text,true);
-    for(int i=0;i<2;++i){
-        const int y=383+i*54;
-        auto path=paths[i?"diff474":"game471"].wstring();
-        bool ready=i?updateOK:baseOK;
-        label(i?L"4.74 Update":L"4.71 Base",40,y,122,40,17,text,true);
-        label(i?L"Optional":L"Required",160,y,88,40,14,muted);
+    const Text folders[]={L"4.71 Base",L"4.74 Update",L"Switch Songs"};
+    const Text hints[]={L"Choose the 4.71 folder containing data",L"Choose the update folder containing stage and model",
+        L"Choose the Switch songs folder containing pack.ini"};
+    for(int i=0;i<FOLDERS;++i){
+        const int y=380+i*45,h=38;
+        const auto which=DataFolder(i);
+        auto path=paths[folderKeys[i]].wstring();
+        bool ready=i==FOLDER_BASE?baseOK:i==FOLDER_UPDATE?updateOK:switchOK;
+        label(folders[i],40,y,122,h,17,text,true);
+        label(i?L"Optional":L"Required",160,y,88,h,14,muted);
         int w=i&&!path.empty()?664:710;
-        bool hot=target(250,y,w,40,[i]{browse(i!=0);});
-        box(250,y,w,40,hot?panel:field,5,hot?accent:edge);
-        icon(ready?0xe73e:path.empty()&&i?0xe710:0xe7ba,257,y,34,40,17,ready?good:i&&path.empty()?muted:warn);
+        bool hot=target(250,y,w,h,[which]{browse(which);});
+        box(250,y,w,h,hot?panel:field,5,hot?accent:edge);
+        icon(ready?0xe73e:path.empty()&&i?0xe710:0xe7ba,257,y,34,h,17,ready?good:i&&path.empty()?muted:warn);
         if(!ready&&!path.empty())path=L"Check folder   ·   "+path;
-        if(path.empty())path=i?L"Choose the update folder containing stage and model":L"Choose the 4.71 folder containing data";
-        label(path,299,y,w-96,40,16,ready?text:muted);
-        icon(0xe838,250+w-43,y,40,40,18,hot?accent:text);
-        if(w<710)button(L"×",923,y,37,40,[]{browse(true,true);},false,20);
+        if(path.empty())path=hints[i];
+        label(path,299,y,w-96,h,16,ready?text:muted);
+        icon(0xe838,250+w-43,y,40,h,18,hot?accent:text);
+        if(w<710)button(L"×",923,y,37,h,[which]{browse(which,true);},false,20);
     }
-    box(40,505,920,1,edge);
-    label(L"Audio output",38,526,280,44,20,text,true);
-    segments(481,529,482,41,{L"Standard",L"Modern",L"Exclusive"},options["sound.way"],[](int i){setOption("sound.way",i);});
+    box(40,521,920,1,edge);
+    label(L"Audio output",38,537,280,44,20,text,true);
+    segments(481,540,482,41,{L"Standard",L"Modern",L"Exclusive"},options["sound.way"],[](int i){setOption("sound.way",i);});
 }
 void View::picture(){
     label(L"Sharpness",40,197,250,42,18,text,true);

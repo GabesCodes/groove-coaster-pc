@@ -169,7 +169,7 @@ bool tour(int part,int parts,int frames){
         const auto* all=Avatars();
         int n=0,first=0;
 #ifdef PC_EDITION
-        first=pc::setting("tour.from",0);                              // 2000 for custom songs alone
+        first=pc::setting("tour.from",0);                              // 1000 for the Switch songs, 2000 for custom songs alone
 #endif
         for(int i=0;i<all->songCount;++i)if(all->songs[i].id>=first)for(int d=0;d<4;++d)
             if(all->songs[i].chart[d]&&*all->songs[i].chart[d]&&n++%parts==part)charts.push_back({all->songs[i].id,d});

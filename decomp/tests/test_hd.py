@@ -289,9 +289,11 @@ CUSTOM = ("--repeat", "-CCustomTask:60:16", "--repeat", "CCustomTask+40-60000:14
 TITLES = ("--repeat", "-CCustomTask:60:16", "--repeat", "CCustomTask+40-42:5000:8", "--repeat", "CCustomTask+70-72:5000:8")   # to the list of titles
 
 
+# Frames in which a movie is looked at, and how to get there. The song before the result is a short or a long one: with --fast it depends on
+# how soon the song list is there.
 AT = {"selectmusic2_eng": (2700, 2780, ("--auto", "--list", "U" + "T" * 9)), "common_eng": (2700, 2780, ("--auto", "--list", "U" + "T" * 9)),
       "custom2_eng": (1400, 1500, CUSTOM), "selectmode2_eng": (3180, 3720, ("--auto", "--list", "BDDB", "--repeat", "CDifficultyTask+54-56:5000:8")),
-      "result_eng": (11000, 13000, ("--auto", "--free", "1")), "demo2_eng": (1580, 1660, ()), START: (1700, 1780, ("--auto",)),
+      "result_eng": (9500, 13000, ("--auto", "--free", "1")), "demo2_eng": (1580, 1660, ()), START: (1700, 1780, ("--auto",)),
       "selectgame2_eng": (2400, 2480, ("--auto",)), "trophy_eng": (2400, 2480, ("--auto",)), "reward2_eng": (11600, 13300, ("--auto", "--free", "1", "--list", "BDDDDB")),
       "gameover_eng": (11600, 13300, ("--auto", "--free", "1", "--list", "BDDDDB"))}
 

@@ -68,6 +68,7 @@ std::wstring wide(const std::string& s){
  * - `game471`: folder of the 4.71 game.
  * - `diff474`: folder of the update from 4.71 to 4.74. Empty when the player has none, not in the file before the
  *   question.
+ * - `switch`: folder with the Switch songs, see `port/pc/pack.hpp`. Empty or missing without them.
  * - `accepted`: the 4.71 folder that the player wants to use although files in it differ.
  */
 using Settings=std::map<std::string,fs::path>;

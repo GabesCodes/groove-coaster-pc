@@ -1563,6 +1563,9 @@ void NavigatorWindow::Draw()
             float heightNo = 180.0f;
             float left = FaceX(figure->id);
             float newTop = FaceY(figure->id);
+#ifdef PC_EDITION
+            pc::packedFace(figure->id, &left, &newTop);        // the places above are only known for the game's own
+#endif
             texture->Data()->GetLevelDesc(0, &desc);
             float sheetWidth = (float)desc.Width;
             float sheetHeight = (float)desc.Height;

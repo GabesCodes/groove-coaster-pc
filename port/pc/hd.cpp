@@ -3,6 +3,7 @@
  * Finds, reads and keeps the HD pictures, see `hd.hpp`.
  */
 #include "hd.hpp"
+#include "pack.hpp"
 #include "song.hpp"
 #include "store.hpp"
 #include "tape.hpp"
@@ -58,18 +59,22 @@ struct Entry {
         height=0;                  ///< Its height.
     bool nearest=false;            ///< Pixel art.
     std::string name;              ///< A navigator's face, `e0m1`, or empty. In #HD_MENUS a group, whose pictures are seen together.
+    bool own=false,                ///< A cover that the Switch songs brought, not one of the pack.
+        behind=false;              ///< And the pack has one for the same place.
 };
 /** All indexes. Never changed once it is made, so every thread may read it. */
 struct Table {
     int pack=0;                    ///< Which reading of the pack it is, see #packs. No two have the same.
-    fs::path folder;               ///< The folder of the pack.
+    fs::path folder,               ///< The folder of the pack.
+        covers;                    ///< That of the covers that the Switch songs brought. Empty without them.
     std::vector<Entry> entries;    ///< The lines.
     std::unordered_map<std::string,std::vector<int>> bySource; ///< Places in #entries for each file of the game.
     std::unordered_map<std::string,std::string> byMark; ///< The files of the game by their marks.
     std::set<std::pair<unsigned,unsigned>> sizes; ///< Width and height of them. No other texture has to be compared.
     std::unordered_map<std::string,std::vector<int>> groups; ///< Lines of #HD_MENUS by file and group.
     std::set<std::string> movies;  ///< Movies that #HD_MENUS has pictures for, such as `common_eng`.
-    int count[HD_CATEGORIES]{};    ///< Pictures of each category.
+    int count[HD_CATEGORIES]{},    ///< Pictures of each category in the pack.
+        own=0;                     ///< Covers that the Switch songs brought.
 };
 /** A picture. */
 struct Image {
@@ -213,9 +218,10 @@ std::string groupOf(const Entry& e){return movieOf(e.source)+" "+e.name;}
  * Reads the index of a category. Throws when it is none, or a line of it makes no sense: then the whole category is not used.
  * @param at        The category.
  * @param[out] out  Gets the lines.
+ * @param own       Of the covers that the Switch songs brought. Read them after the pack.
  */
-void readIndex(HdCategory at,Table& out){
-    const auto file=out.folder/kKinds[at].name/L"index.tsv";
+void readIndex(HdCategory at,Table& out,bool own=false){
+    const auto file=(own?out.covers:out.folder)/kKinds[at].name/L"index.tsv";
     std::ifstream in(file,std::ios::binary);
     if(!in)return;                                                     // the category is not there
     std::error_code e;
@@ -267,6 +273,9 @@ void readIndex(HdCategory at,Table& out){
         if(f[9]!="smooth"&&f[9]!="nearest")bad("neither smooth nor nearest");
         n.nearest=f[9]=="nearest";
         n.name=f[10];
+        n.own=own;
+        if(const auto lines=out.bySource.find(n.source);own&&lines!=out.bySource.end())
+            n.behind=std::any_of(lines->second.begin(),lines->second.end(),[&](int i){return out.entries[size_t(i)].category==at&&out.entries[size_t(i)].place==n.place;});
         lines.push_back(std::move(n));
         if(lines.size()>100000)throw std::runtime_error("the index has too many lines");
     }
@@ -279,7 +288,7 @@ void readIndex(HdCategory at,Table& out){
         out.entries.push_back(std::move(n));
     }
     out.sizes.merge(sizes);
-    out.count[at]=int(lines.size());
+    (own?out.own:out.count[at])=int(lines.size());
 }
 /** The indexes, read when they are first needed. */
 std::shared_ptr<const Table> tables(){
@@ -289,24 +298,31 @@ std::shared_ptr<const Table> tables(){
     t->folder=folder();
     for(int i=0;i<HD_CATEGORIES;++i)try{readIndex(HdCategory(i),*t);}
         catch(const std::exception& e){flow::note("HD %s cannot be used: %s",kKinds[i].name,e.what());}
+    if(!packFolder().empty()){
+        t->covers=packFolder()/L"HD";
+        try{readIndex(HD_JACKETS,*t,true);}catch(const std::exception& e){flow::note("The covers of the Switch songs cannot be used: %s",e.what());}
+    }
     counts.index=since(begun);
-    if(!t->entries.empty())flow::note("HD pictures: %d jackets, %d letterings, %d of navigators, %d of avatars, %d of menus, %d titles, read in %.0f ms",
+    if(t->own)flow::note("Covers of the Switch songs in full size: %d",t->own);
+    if(t->entries.size()>size_t(t->own))flow::note("HD pictures: %d jackets, %d letterings, %d of navigators, %d of avatars, %d of menus, %d titles, read in %.0f ms",
                                       t->count[0],t->count[1],t->count[2],t->count[3],t->count[4],t->count[5],counts.index);
     t->pack=++packs;
     return table=std::move(t);
 }
 /** Whether a category is switched on, there or not. */
 bool chosen(HdCategory c){return hdMode()==HD_ENHANCED||(hdMode()==HD_CUSTOM&&hdChosen(c));}
+/** Whether a line is used now. */
+bool inUse(const Entry& e){return e.own?!e.behind||!chosen(e.category):chosen(e.category);}
 
 // ---- reading
 /** The key of a line's picture. */
-std::string keyOf(const Entry& e){return std::string(kKinds[e.category].name)+"/"+e.file;}
+std::string keyOf(const Entry& e){return std::string(e.own?"switch/":"")+kKinds[e.category].name+"/"+e.file;}
 /** Whether a category has smaller levels for pixel art too, because much of it is seen smaller than it is, or moves. */
 bool shrinks(HdCategory c){return c==HD_MENUS||c==HD_TITLES;}
 /** Whether a line's picture has smaller levels. */
 bool hasLevels(const Entry& e){return !e.nearest||shrinks(e.category);}
 /** Path of a line's picture. */
-fs::path fileOf(const Table& t,const Entry& e){return t.folder/kKinds[e.category].name/fs::path(std::u8string(e.file.begin(),e.file.end()));}
+fs::path fileOf(const Table& t,const Entry& e){return (e.own?t.covers:t.folder)/kKinds[e.category].name/fs::path(std::u8string(e.file.begin(),e.file.end()));}
 /** A piece of a figure, kept for the next face of the same one. */
 struct Around {
     int pack=0,                    ///< Table::pack. A new pack may have another figure in a file of the same name.
@@ -588,6 +604,7 @@ bool hdOn(){
     for(int i=0;i<HD_CATEGORIES;++i)if(hdUses(HdCategory(i)))return true;
     return false;
 }
+bool hdThere(){return hdOn()||tables()->own>0;}
 int hdBudget(){const int m=setting("hd.cache",0);return m>=16&&m<=512?m:0;}
 void setHdBudget(int megabytes){set("hd.cache",megabytes);makeRoom(0,0);}
 void rescanHd(){
@@ -645,7 +662,7 @@ const std::string& hdSourceOf(IDirect3DBaseTexture9* texture){
 }
 
 void hdFrame(){
-    if(!hdOn())return;
+    if(!hdThere())return;
     const auto begun=moment();
     ++frame;
     compared=0;
@@ -726,7 +743,7 @@ bool findHd(const std::string& source,const HdRect& part,float scale,HdPart& out
     for(const int n:lines->second){
         const auto& e=t->entries[size_t(n)];
         const auto& p=e.place;
-        if(!e.name.empty()||!chosen(e.category)||part.x<p.x-1||part.y<p.y-1||part.x+part.width>p.x+p.width+1||part.y+part.height>p.y+p.height+1)continue;
+        if(!e.name.empty()||!inUse(e)||part.x<p.x-1||part.y<p.y-1||part.x+part.width>p.x+p.width+1||part.y+part.height>p.y+p.height+1)continue;
         const bool menu=e.category==HD_MENUS;
         const auto piece=menu?pieceOf(n,e,part):HdRect{};
         const auto* i=want(*t,n,scale,urgency,-1,piece);
@@ -749,7 +766,7 @@ void expectHd(const std::string& source,float scale,float distance){
     for(const int n:lines->second){
         const auto& e=t->entries[size_t(n)];
         const bool there=e.category==HD_JACKETS;
-        if(chosen(e.category)&&(there||(e.category==HD_TYPOGRAPHY&&e.place.height!=34)))soon.push_back({n,there?std::max(scale,jacketScale):scale});
+        if(inUse(e)&&(there||(e.category==HD_TYPOGRAPHY&&e.place.height!=34)))soon.push_back({n,there?std::max(scale,jacketScale):scale});
     }
     for(auto [n,by]:soon)want(*t,n,by,10+int(distance));
 }
@@ -830,12 +847,12 @@ void setHdSampling(bool nearest,bool levels){
     d->SetSamplerState(0,D3DSAMP_MIPMAPLODBIAS,sharp?0:bias);
 }
 fs::path hdFile(const std::string& source,const HdRect& part,unsigned& width,unsigned& height,std::string& mark){
-    if(!hdOn())return {};
+    if(!hdThere())return {};
     const auto t=tables();
     const auto lines=t->bySource.find(plain(source));
     if(lines!=t->bySource.end())for(const int n:lines->second){
         const auto& e=t->entries[size_t(n)];
-        if(e.place==part&&e.name.empty()&&chosen(e.category)){width=e.width;height=e.height;mark=e.mark;return fileOf(*t,e);}
+        if(e.place==part&&e.name.empty()&&inUse(e)){width=e.width;height=e.height;mark=e.mark;return fileOf(*t,e);}
     }
     return {};
 }

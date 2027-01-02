@@ -3,7 +3,8 @@
     python decomp/tests/test_hd_pack.py         # half a minute
 
 Makes small artwork of its own under `build/`, out of the game's pictures in four times the size, with one fault in each piece.
-Then an older kind of artwork: with the shorter list of menu graphics and without titles. No real artwork is needed or touched.
+Then an older kind of artwork: with the shorter list of menu graphics and without titles. Then pictures for the optional Switch songs, with
+a small folder made of the game's files. No real artwork is needed or touched.
 """
 import hashlib
 import json
@@ -122,6 +123,37 @@ def main():
     index = (HERE / "pack/menus/index.tsv").read_text(encoding="utf-8").splitlines() if (HERE / "pack/menus/index.tsv").exists() else []
     expect(done.returncode == 0 and len(index) == 2 and not (HERE / "pack/titles").exists() and "the pack goes without" in done.stdout and "is not there, so only" in done.stdout,
            f"older artwork makes a pack of what it has, and says what is missing {done.stderr[-300:]}")
+
+    # Pictures for the Switch songs: the same rules, whatever kind they are
+    folder, pack = HERE / "switch", HERE / "switch-art/switch/pack"
+    for old_folder in (folder, HERE / "switch-art"):
+        shutil.rmtree(old_folder, ignore_errors=True)
+    kinds = {"typography": ("stage/2d/ww_a_menu.dds", "stage/2d/street_menu.dds", (0, 197, 374, 34)),
+             "navigators": ("2d_boost/navigator/1001_ww_a/base.dds", "2d_boost/navigator/001_yume/base.dds", (0, 0, 512, 512)),
+             "menus": ("2d_boost/navigator/ww_000.dds", "2d_boost/navigator/nv001.dds", (0, 0, 128, 128)),
+             "avatars": ("2d_boost/avatar/ww_a.dds", "2d_boost/avatar/bird.dds", (0, 0, 128, 128))}
+    table, face = [], (342, 100, 118, 126)
+    for kind, (name, source, (x, y, w, h)) in kinds.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(game.path(source), folder / name)
+        part = hd_pack.sheet((folder / name).read_bytes())[y:y + h, x:x + w].copy()
+        if kind == "navigators":
+            part[face[1]:face[1] + face[3], face[0]:face[0] + face[2]] = (255, 0, 0, 255)      # the game's file has no face there, the picture has
+        (pack / kind).mkdir(parents=True)
+        Image.fromarray(part.repeat(4, 0).repeat(4, 1)).save(pack / kind / "right.png")
+        Image.fromarray((255 - part).repeat(4, 0).repeat(4, 1)).save(pack / kind / "wrong.png")
+        table += [(kind, name, x, y, w, h, f"{kind}/{file}.png", "smooth", "") for file in ("right", "wrong", "none")]
+        table.append((kind, name.replace("ww_", "ww_x"), x, y, w, h, f"{kind}/right.png", "smooth", ""))
+    table.append(("navigators", kinds["navigators"][0], *face, "navigators/right.png", "smooth", "e1m1"))
+    (pack / "index.tsv").write_text("")
+    (pack / "pictures.tsv").write_text("".join("\t".join(map(str, line)) + "\n" for line in table))
+    make = hd_pack.Maker(hd_pack.Game(folder), HERE / "switch-art", HERE / "pack")
+    hd_pack.switch_songs(make, list(kinds))
+    said = [(r[0], r[1].split("/")[-1], r[5]) for r in make.report]
+    want = [(k, *one) for k in kinds for one in (("right.png", ""), ("wrong.png", "made for another version of that file"), ("none.png", "no picture"),
+                                                 ("right.png", "the game has no such file"))] + [("navigators", "right.png", "")]
+    expect(said == want and make.lines["navigators"][-1][10] == "e1m1" and make.lines["avatars"][0][6] == "switch/right.png",
+           f"pictures for the Switch songs: only the right ones, and a face with its name {[x for x in said if x not in want]}")
     print(f"{faults} faults")
     return int(bool(faults))
 

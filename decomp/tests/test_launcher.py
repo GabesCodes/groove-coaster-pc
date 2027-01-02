@@ -13,6 +13,7 @@ from ctypes import wintypes
 
 from test_mapper import App, CALLBACK, Pad, user, until, OUT
 from build_tests import game_data
+from test_switch_pack import small_pack
 
 WORK = OUT / "launcher"
 WM_CLOSE = 0x10
@@ -81,6 +82,8 @@ class Launcher:
         user.SendMessageW(field, 12, 0, ctypes.addressof(text))
         user.PostMessageW(user.GetDlgItem(dialog, 1), 0xf5, 0, 0)
         until(lambda: not self.top("#32770"), "folder was not accepted")
+        kept = self.folder / "game-data.ini"                   # the dialog is gone a moment before its answer is kept
+        until(lambda: kept.exists() and f"={pathlib.Path(path)}\n" in kept.read_text(encoding="utf-8"), "folder was not kept")
         self.redraw()
 
     def snapshot(self, name):
@@ -398,9 +401,11 @@ def exercise(folder):
     app = Launcher(folder)
     app.pick(399, paths["GC471_GAME_DIR"])
     app.pick(452, paths["GC474_DIFF_DIR"])
+    pack = small_pack(folder / "small pack")
+    app.pick(489, pack)
+    app.snapshot("overview-folders")
     app.close()
-    assert "game471=" in data.read_text(encoding="utf-8") and "diff474=" in data.read_text(encoding="utf-8")
-    print("ok  both native folder dialogs and persistence")
+    print("ok  all three native folder dialogs and persistence")
     shutil.copy2(OUT / "pc/card.sav", ini.parent / "arcade.sav")
     app = Launcher(folder, "--fast", "--headless", "--auto", "--frames", "6000", "--list", "U" * 60)
     app.click(805, 270)
@@ -415,11 +420,12 @@ def exercise(folder):
     time.sleep(1)
     shutil.copy2(log, WORK / "quick.log")
     shown = log.read_text(errors="replace")
-    assert "898 songs" in shown and "Start CSelectMusicTask" in shown and "quick start" in shown.lower()
-    print("ok  Play.exe launched the PC game, 898 songs with update, Quick Start reached song select")
+    assert "899 songs" in shown and "Start CSelectMusicTask" in shown and "quick start" in shown.lower()
+    print("ok  Play.exe launched the PC game, 898 songs with update and one of the folder with Switch songs, Quick Start reached song select")
     app = Launcher(folder, "--fast", "--headless", "--frames", "30000", "--free", "1")
     app.click(940, 453)
-    assert "diff474=\n" in data.read_text()
+    app.click(940, 489)
+    assert "diff474=\n" in data.read_text() and "switch=\n" in data.read_text()
     app.click(145, 271)
     app.click(65, 641)
     assert "start.quick=0" in ini.read_text()

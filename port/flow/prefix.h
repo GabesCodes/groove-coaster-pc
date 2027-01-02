@@ -83,6 +83,7 @@ uintptr_t startWorker(void* security,unsigned stack,unsigned (__stdcall* run)(vo
 #ifdef PC_EDITION
 #include "../pc/wayback.hpp"
 #include "../pc/courses.hpp"
+#include "../pc/faces.hpp"
 #include "../pc/finder.hpp"
 #include "../pc/free_play.hpp"
 #include "../pc/missions.hpp"

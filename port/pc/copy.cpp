@@ -86,11 +86,13 @@ bool start(int song,int difficulty){
     static const int usual=Config()->inputDelay;
     const auto h=demo?PlayHead{}:play.head();
     o->itemMode=h.item;o->skinId=h.skin;o->soundId=h.sound;
-    o->avatarId=h.avatar;o->titleId=h.title;o->navigatorId=h.navigator;
+    // A friend may have the Switch songs, whose avatars are missing here. The game does not look whether there is one.
+    const int avatar=Avatars()->Find(h.avatar)?h.avatar:0,title=Avatars()->Title(h.title)?h.title:0;
+    o->avatarId=avatar;o->titleId=title;o->navigatorId=Avatars()->Navigator(h.navigator)?h.navigator:0;
     Config()->inputDelay=demo?usual:h.judge;
     char name[9]{};
     memcpy(name,h.name.data(),std::min<size_t>(h.name.size(),8));
-    PlayerOf(0)->SetName(name);PlayerOf(0)->SetAvatarId(h.avatar);PlayerOf(0)->SetTitleId(h.title);
+    PlayerOf(0)->SetName(name);PlayerOf(0)->SetAvatarId(avatar);PlayerOf(0)->SetTitleId(title);
     // The song's display says which song of the game it is. StagesLeft() counts down from the number of all.
     const int all=std::clamp(h.tunes,1,99),left=std::clamp(all-h.tune+1,1,99);
     o->SetStageCount(all);

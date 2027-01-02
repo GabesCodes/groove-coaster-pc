@@ -38,6 +38,7 @@ from PIL import Image
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from test_pc import BUILD, OUT, game_data  # noqa: E402
+from test_switch_pack import SONG, choices, small_pack  # noqa: E402
 
 BIN, WORK = BUILD / "Release", OUT / "custom"
 U, D, L, R, B = 1, 2, 4, 8, 16                                          # what is held on a booster
@@ -59,8 +60,8 @@ def call(program, *args, timeout=170, **more):
     return r.returncode, r.stdout
 
 
-def game(name, folder, *settings, frames=7000, exe="gc471_pc.exe", args=("--quick", "--free", "1"), keep=False):
-    """Plays in the regular game with a folder of songs. Returns its folder, exit code and log."""
+def game(name, folder, *settings, frames=7000, exe="gc471_pc.exe", args=("--quick", "--free", "1"), keep=False, switch=None):
+    """Plays in the regular game with a folder of songs, and with one of Switch songs if `switch` names it. Returns its folder, exit code and log."""
     f = WORK / name
     if not keep:
         shutil.rmtree(f, ignore_errors=True)
@@ -68,7 +69,7 @@ def game(name, folder, *settings, frames=7000, exe="gc471_pc.exe", args=("--quic
     if not (f / "arcade.sav").exists():
         shutil.copyfile(OUT / "pc/card.sav", f / "arcade.sav")
     (f / "pc.ini").write_text("\n".join(("test.seed=471", *settings)) + "\n")
-    env = dict(game_data(), **{k: str(f) for k in ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP")}, GC_CUSTOM_DIR=str(folder))
+    env = dict(game_data(), **{k: str(f) for k in ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP")}, GC_CUSTOM_DIR=str(folder), GC_SWITCH_DIR=str(switch or ""))
     code = subprocess.run([str(BIN / exe), "--headless", "--fast", *args, "--profile", str(f), "--frames", str(frames)], env=env, cwd=f, timeout=300).returncode
     return f, code, (f / "arcade.log").read_text(errors="replace")
 
@@ -545,6 +546,28 @@ def records(f):
     return out
 
 
+def both(folder, empty):
+    """Part 6 too: one card with a custom song and a song of the folder with Switch songs. Each has its own file, and the card has neither."""
+    pack = WORK / "switch"
+    shutil.rmtree(pack, ignore_errors=True)
+    small_pack(pack)
+    own, size = ("test.song=2000:2", f"test.input={WORK / 'held-2-0.txt'}"), (OUT / "pc/card.sav").stat().st_size
+    f, code, log = game("game-both", folder, *own, frames=9000, switch=pack)
+    first = records(f)
+    ok(code == 0 and "1 songs, 1 avatars, 1 navigators" in log and "Custom songs: 1 of 1" in log and first, "a custom song with the folder of Switch songs there")
+    f, code, _ = game("game-both", folder, f"list.place=0 {SONG} 1", "list.open=1", frames=30000, keep=True, switch=pack)
+    then = choices(f)
+    ok(code == 0 and then["songs"] == {SONG} and records(f) == first, f"then a Switch song: each score is in its own file {then}")
+    ok((f / "arcade.sav").stat().st_size == size, "and the card has the same size as before")
+    for what, songs, there in (("custom songs", empty, pack), ("Switch songs", folder, None), ("both", empty, None)):
+        f, code, log = game("game-both", songs, args=("--free", "0"), keep=True, switch=there)
+        ok(code == 0 and "cannot be read" not in log and "The first visit" not in log and records(f) == first and choices(f)["songs"] == {SONG} and
+           (f / "arcade.sav").stat().st_size == size, f"without {what} the card goes on, and both scores are kept")
+    f, code, _ = game("game-both", folder, *own, frames=9000, keep=True, switch=pack)
+    last = records(f)
+    ok(code == 0 and set(last) == set(first) and last != first and choices(f)["songs"] == {SONG}, "with both again the custom song goes on counting")
+
+
 def scores(song, folder):
     """Part 6."""
     held = WORK / "held-2-0.txt"
@@ -573,6 +596,7 @@ def scores(song, folder):
     (f / "custom.sav").write_bytes((f / "custom.sav").read_bytes()[:200])
     f, code, _ = go(folder, 2000)
     ok(code == 0 and (f / "custom.sav.unreadable").exists() and records(f), "a damaged custom.sav is set aside")
+    both(folder, empty)
     # ---- Their folder in the song list: behind those of the arcade, with them alone. They are in no folder of the arcade, and no draw takes them.
     look = ("list.open=0", "list.place=0 65 0")
     _, code, log = game("game-folder", folder, *look, args=("--quick", "--auto", "--list", "..UBD" + "." * 40))

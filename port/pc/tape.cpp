@@ -1637,7 +1637,7 @@ void playAt(int index,const Placement& to,SIZE window,std::pair<int,int> only){
                 memcpy(&data[at+tint],&color,4);
             }
         }
-        if(hdOn()&&playBetter(index,c,data,flat?1:std::max(to.scaleX,to.scaleY)*std::abs(l.world._11),to.scaleX!=1||to.scaleY!=1,only))return;
+        if(hdThere()&&playBetter(index,c,data,flat?1:std::max(to.scaleX,to.scaleY)*std::abs(l.world._11),to.scaleX!=1||to.scaleY!=1,only))return;
         if(only.second>only.first&&c.type==D3DPT_TRIANGLELIST)d->DrawPrimitiveUP(c.type,UINT(only.second-only.first),&data[size_t(only.first)*3*c.stride],c.stride);
         else d->DrawPrimitiveUP(c.type,c.shapes,data.data(),c.stride);
         return;

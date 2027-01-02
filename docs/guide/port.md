@@ -233,6 +233,23 @@ The status stands under the name of an application that somebody has made at htt
 
 `covers.server` in `pc.ini` names a stand-in for both servers, `http://127.0.0.1:<port>` and nothing else. `test_discord.py --covers` uses it.
 
+## The Switch songs
+
+An optional folder with songs, avatars and navigators of the Switch game. The player brings it, `Play.exe` names it in `GC_SWITCH_DIR`, and `port/pc/pack.cpp` reads it. Without the variable that file does nothing.
+
+- **Files:** `locate()` in `port/flow/files.cpp` looks into the 4.71 data and the update first. What they have always wins. Names in the folder begin with `ww_`, apart from models and their textures, which are the same files in both games.
+- **Lists:** the folder has `stage_param.dat`, `player.dat` and `navigator.dat` in the game's own format, with the new rows only. addPackRows() puts them behind the last row when the game reads its list, and the lines of `VoiceList.csv` as well. Ids begin at 1000. The game's songs end at 999.
+- **All or nothing:** a list that is missing, too short or too long, an id of the game, or another `format` in `pack.ini` leaves out the whole folder. The log says why.
+- **The card:** the game takes for granted that the chosen avatar exists, so a card with a new one would end the game without the folder. takePackOut() splits the card when it is stored. `arcade.sav` is byte by byte as long as without the folder and has the last choice among the game's own things. `switch.sav` has the records of the new songs, the choice with the folder, and the choice without it. If the latter differs from the card when it is read, the player has chosen something else in between, and that stays. Records of songs that the folder no longer has are kept.
+- **Covers:** the sheets of this game have room for a cover of 196 pixels, the Switch has 336. So the folder also has each cover in full size, in `HD/jackets`, in the format of the HD packs and with an index of its own. The menus use them whatever is chosen under HD artwork, because they are the songs' own pictures and nothing made better, unless a pack has a jacket for the same song. In a window that is not wide they do not change how the menus are drawn, so there the sheets are seen, except where a pack is in use. The pictures are twice as large as the Switch's, because a graphics card that enlarges a picture a little blurs it. A folder without such covers works too.
+- **Lettering:** the Switch has the artist in white letters without an edge. This game's sheets have dark ones with a white edge, and the folder is expected to have them like that.
+- **Sound:** a song needs music and hit audio. The Switch has one file, so the hit audio of all new songs is one silent file: their sound begins with `ww_`, the music has the song's name, and the hit audio is `silence`.
+- **Faces:** the places of the moving faces are a table by navigator in the original. `faces.txt` has them for the new ones, see packedFace().
+- **Link Play:** a friend's avatar that is missing here is replaced by the first one, in `copy.cpp`. A song that somebody does not have cannot begin.
+- **Together with custom songs:** those get numbers from 2000 on, behind everything else. When the card is stored, takeOwnOut() takes them out first, and then takePackOut() what belongs to this folder.
+
+`test_switch_pack.py` makes a small folder from the game's own files, so it needs none of the Switch game. `hd_pack.py --switch` puts jackets, lettering, avatars, navigators and their heads for the new songs into a pack, if the artwork has them in `switch/pack`. Such a pack only fits to folders with the same sheets, which its marks name. With other sheets the lettering and the jackets of the pack are not used, and nothing else changes.
+
 ## Updates of the launcher
 
 "Get updates" is in `port/launcher/updates.hpp`. Nothing is asked before the player presses it.

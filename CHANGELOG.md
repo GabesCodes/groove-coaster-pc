@@ -1,6 +1,14 @@
 # All builds
 
-The newest is first. Each build has a tag, `pc-1` to `pc-31`, at the commit that it was made from. The songs are the arcade's in all of them.
+The newest is first. Each build has a tag, `pc-1` to `pc-32`, at the commit that it was made from. The songs are the arcade's in all of them.
+
+## PC-32, 2027-01-01
+
+- **Songs of the Switch game:** the game can play them now, with their avatars and navigators, from a folder of your own. Choose it in the launcher: Overview, **Switch Songs**. They stand in the song list beside all others, with scores, favorites, missions and records.
+- **Nothing of the Switch is in the download:** no songs, no pictures, and no tool that makes the folder. Without one everything is as before.
+- **HD packs for them:** covers, lettering, avatars and navigators of these songs can be sharp too. An HD pack that has them is used like any other, under Picture, "Artwork settings". Covers that the folder brings in full size are always shown in wide menus.
+- **Your card stays the game's:** what belongs to these songs is in `switch.sav` beside it. Take the folder away and your card goes on. Bring it back and the scores are there again.
+- **Link Play:** everybody needs the folder to play one of these songs together. Without it you are told so, and friends see each other as ever.
 
 ## PC-31, 2027-01-01
 
