@@ -10,6 +10,7 @@
 #include "cast.hpp"
 #include "jump.hpp"
 #include "shortcuts.hpp"
+#include "store.hpp"
 #include "../../decomp/src/input.h"
 #include "../../decomp/src/tune.h"
 #include "../../decomp/src/sound.h"
@@ -56,6 +57,12 @@ LRESULT CALLBACK listen(HWND h,UINT m,WPARAM w,LPARAM l){
         const WPARAM keys[]={VK_UP,VK_DOWN,VK_LEFT,VK_RIGHT,VK_RETURN};
         const bool booster=flow::boosterKey(unsigned(l>>16&255)|(l&0x1000000?128u:0u)); // those count in moves() already
         for(int i=0;i<5;++i)if(!booster&&w==keys[i]&&(i<4||!(l&0x40000000)))arrows[i]=true;
+    }
+    if(m==WM_DEVICECHANGE)controllersChange();
+    if((m==WM_KEYDOWN&&w==VK_F11)||(m==WM_SYSKEYDOWN&&w==VK_RETURN)){      // the game remembers it, however it was changed
+        const auto done=CallWindowProcW(before,h,m,w,l);
+        set("window.full",!(GetWindowLongW(h,GWL_STYLE)&WS_CAPTION));
+        return done;
     }
     if(m==WM_PAINT&&paintSides(h))return 0;
     if(m==WM_CHAR&&w==22){typed+=clipboardText();return 0;}               // Ctrl+V

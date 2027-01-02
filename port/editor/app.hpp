@@ -89,6 +89,7 @@ public:
     bool open=false,                   ///< There is a song.
         dirty=false;                   ///< It was changed since it was saved.
     std::vector<Song> past,future;     ///< For undo and redo.
+    std::shared_ptr<const Art> artShown; ///< The cover that #sound has now.
     std::vector<Slot> slots;           ///< What is heard on each sixteenth.
     std::vector<Found> parts;          ///< The parts of the song.
     std::vector<Problem> problems[4];  ///< What is wrong in each difficulty.
@@ -149,6 +150,11 @@ public:
     /** Brings everything up to date that follows from the song. */
     void refreshSong(){
         if(!open)return;
+        if(song.art!=artShown){                                        // another cover, also by undo
+            artShown=song.art;
+            sound.cover=artShown?artShown->bytes:"";sound.coverKind=artShown?artShown->kind:"jpg";
+            cover.Reset();
+        }
         const Timing now{song.tempo,song.first,song.end,song.fade,song.lead};
         if(!(now==heardWith)){
             const bool tempo=now.tempo!=heardWith.tempo||now.first!=heardWith.first||now.lead!=heardWith.lead||now.end!=heardWith.end;
@@ -273,6 +279,9 @@ public:
     void show(Song s,Sound w,const fs::path& from){
         player.pause();
         song=std::move(s);sound=std::move(w);file=from;
+        artShown=song.art=sound.cover.empty()?nullptr:std::make_shared<const Art>(Art{sound.coverKind,sound.cover});
+        backup=false;
+        unguard();                     // of the song before
         open=true;dirty=from.empty();past.clear();future.clear();chosen.clear();heardWith={};
         head=loopFrom=loopTo=0;loops=recording=false;scrollAt=0;unit=0;sectionA=sectionB=0;effect=layerOpen=-1;
         // Loud music would be one block. So it shows what begins and dies away, over how loud it is.
@@ -348,16 +357,18 @@ public:
         try{
             const auto bytes=content(f);
             const auto i=p.read(bytes.data(),bytes.size());
-            if(!setCover(i.Get(),sound))throw Trouble{"This picture cannot be read."};
-            cover.Reset();dirty=true;retitle();again=true;
+            Sound w;
+            if(!setCover(i.Get(),w))throw Trouble{"This picture cannot be read."};
+            change([&]{song.art=std::make_shared<const Art>(Art{w.coverKind,w.cover});});
+            retitle();again=true;
         }catch(const Trouble& t){tell(L"No cover",wide(t.why));}
     }
     /** A new song from a sound file, or another song. */
-    void openAny(const fs::path& f){
+    void openAny(const fs::path& f,bool anyway=false){
         auto ending=f.extension().wstring();
         for(auto& c:ending)c=wchar_t(towlower(c));
         if(open&&(ending==L".png"||ending==L".jpg"||ending==L".jpeg"||ending==L".bmp"||ending==L".webp"||ending==L".gif")){coverFrom(f);return;}
-        leave([this,f,ending]{
+        const auto go=[this,f,ending]{
             auto s=std::make_shared<Song>();
             auto w=std::make_shared<Sound>();
             if(ending==L".gcsong")work(L"Opening the song...",[=]{openSong(f,*s,*w);},[=,this]{show(std::move(*s),std::move(*w),f);remember(f);turn(NOTES);});
@@ -365,12 +376,13 @@ public:
                 show(std::move(*s),std::move(*w),{});turn(MUSIC);
                 wchar_t t[120];swprintf_s(t,L"Found %g BPM. Press play and check that the clicks fall on the beat.",song.tempo);
                 metronome=true;refreshClicks();say(t);});
-        });
+        };
+        if(anyway)go();else leave(go);
     }
     /** Asks what to do with changes first. */
     void leave(std::function<void()> then){
         if(!open||!dirty){then();return;}
-        dialog={L"Save your changes?",L"\""+(song.title.empty()?L"Untitled":wide(song.title))+L"\" was changed since it was saved.",{{L"Save",[=,this]{save(then);}},{L"Discard",[=,this]{dirty=false;then();}},{L"Cancel",[]{}}}};
+        dialog={L"Save your changes?",L"\""+(song.title.empty()?L"Untitled":wide(song.title))+L"\" was changed since it was saved.",{{L"Save",[=,this]{save(then);}},{L"Discard",[=,this]{std::error_code e;if(!rescued.empty())fs::remove(std::exchange(rescued,{}),e);then();}},{L"Cancel",[]{}}}};
         again=true;
     }
     /** A name for a file. */
@@ -380,7 +392,12 @@ public:
         if(!open)return;
         const auto to=file.empty()||_wcsicmp(file.parent_path().c_str(),(game.folder/"CustomSongs").c_str())==0?freeName(game.folder/"MySongs",plainName(song.title)):file;
         auto s=std::make_shared<Song>(song);
-        work(L"Saving...",[=,this]{writeWhole(to,packSong(*s,sound,false));},[=,this]{file=to;dirty=!(song==*s);if(!dirty)unguard();remember(to);retitle();say(L"Saved as "+to.filename().wstring()+L" in "+to.parent_path().filename().wstring()+L".");if(then)then();});
+        const bool keepsOld=backup&&to==file;                          // the first time that a song is saved which an AI program has opened
+        work(L"Saving...",[=,this]{
+            std::error_code e;
+            if(keepsOld)fs::copy_file(to,fs::path(to).concat(L".bak"),fs::copy_options::overwrite_existing,e);
+            writeWhole(to,packSong(*s,sound,false),looksWhole);
+        },[=,this]{file=to;backup=false;dirty=!(song==*s);if(!dirty)unguard(true);remember(to);retitle();say(L"Saved as "+to.filename().wstring()+L" in "+to.parent_path().filename().wstring()+L".");if(then)then();});
     }
     /** Lists songs that were opened before. */
     fs::path settings()const{return game.folder/"editor.ini";}
@@ -403,7 +420,7 @@ public:
             std::ifstream in(settings());
             for(std::string l;std::getline(in,l);)if(l.rfind("recent=",0)==0){const auto v=l.substr(7);files.emplace_back(std::u8string(v.begin(),v.end()));}
             std::error_code e;
-            for(const auto* d:{L"MySongs",L"CustomSongs"})for(auto& f:fs::directory_iterator(game.folder/d,e))if(_wcsicmp(f.path().extension().c_str(),L".gcsong")==0&&f.path()!=guardFile()&&std::none_of(files.begin(),files.end(),[&](auto& x){return _wcsicmp(x.c_str(),f.path().c_str())==0;}))files.push_back(f.path());
+            for(const auto* d:{L"MySongs",L"CustomSongs"})for(auto& f:fs::directory_iterator(game.folder/d,e))if(_wcsicmp(f.path().extension().c_str(),L".gcsong")==0&&std::none_of(files.begin(),files.end(),[&](auto& x){return _wcsicmp(x.c_str(),f.path().c_str())==0;}))files.push_back(f.path());
             std::vector<Recent> out;
             std::set<std::string> ids;
             for(auto& f:files){
@@ -480,8 +497,34 @@ public:
     std::atomic<bool> guarding=false;  ///< It is at work.
     ULONGLONG guardNext=0;             ///< When the next copy is due.
     Song guarded;                      ///< What the last copy has.
-    /** The copy. It is there only while an editor is open, or after one that did not end well. */
-    fs::path guardFile()const{return game.folder/"MySongs"/"Unsaved song.gcsong";}
+    fs::path rescued;                  ///< The copy of an earlier editor that is open now. It goes when the song is saved.
+    bool backup=false;                 ///< The next time the song is saved, its old file stays as `.bak`.
+    bool offers=true;                  ///< Copies of earlier editors have still to be offered.
+    /** Where the copies are. None of a player's own songs can have such a name. */
+    fs::path guardDir()const{return game.folder/"MySongs"/"recovery";}
+    /** The copy of this editor. It is there only while it is open, or after it did not end well. */
+    fs::path guardFile()const{return guardDir()/(std::to_wstring(GetCurrentProcessId())+L".gcsong");}
+    /** What says that an editor runs, for others that see its copy. */
+    static std::wstring guardMark(const std::wstring& id){return L"Local\\GC4MAX-Editor-"+id;}
+    /** Says that this editor runs. A copy under its own number is from an earlier one that had the same. */
+    void guardBegin(){
+        std::error_code e;
+        if(fs::exists(guardFile(),e))fs::rename(guardFile(),guardDir()/(L"before-"+std::to_wstring(GetTickCount64())+L".gcsong"),e);
+        CreateMutexW(nullptr,FALSE,guardMark(std::to_wstring(GetCurrentProcessId())).c_str()); // Windows closes it with the program
+    }
+    /** The newest copy of an editor that does not run any more. Empty without one. */
+    fs::path leftOver()const{
+        fs::path best;
+        fs::file_time_type when{};
+        std::error_code e;
+        for(auto& f:fs::directory_iterator(guardDir(),e)){
+            if(_wcsicmp(f.path().extension().c_str(),L".gcsong")||f.path()==rescued)continue;
+            if(const HANDLE h=OpenMutexW(SYNCHRONIZE,FALSE,guardMark(f.path().stem().wstring()).c_str())){CloseHandle(h);continue;}
+            const auto t=f.last_write_time(e);
+            if(best.empty()||t>when){best=f.path();when=t;}
+        }
+        return best;
+    }
     /** Writes the copy, every two minutes when something has changed. */
     void guardSong(){
         if(!open||!dirty||guarding||!busy.empty()||player.playing()||GetTickCount64()<guardNext||song==guarded)return;
@@ -493,16 +536,18 @@ public:
             guarding=false;
         });
     }
-    /** Takes the copy away. */
-    void unguard(){if(guard.joinable())guard.join();std::error_code e;fs::remove(guardFile(),e);guarded=Song{};guardNext=GetTickCount64()+120000;}
-    /** Offers the copy of an editor that did not end well. */
+    /** Takes the copy away. With `saved` also the one of an earlier editor, whose song is open. */
+    void unguard(bool saved=false){if(guard.joinable())guard.join();std::error_code e;fs::remove(guardFile(),e);if(saved&&!rescued.empty())fs::remove(std::exchange(rescued,{}),e);guarded=Song{};guardNext=GetTickCount64()+120000;}
+    /** Offers the copy of an editor that did not end well. Nothing but the player's own choice takes it away. */
     void rescue(){
-        std::error_code e;
-        if(!fs::is_regular_file(guardFile(),e))return;
-        dialog={L"Your last song was not saved",L"The editor did not close properly last time. It has kept a copy of the song, at most a few minutes old.",{{L"Open it",[this]{
+        const auto f=leftOver();
+        if(f.empty())return;
+        std::wstring name;
+        try{custom::Package q(f);name=wide(custom::about(q).title);}catch(const custom::Refused&){return;}
+        dialog={L"A song was not saved",L"The editor did not close properly last time. It has kept a copy of \""+name+L"\", at most a few minutes old.",{{L"Open it",[this,f]{leave([this,f]{
             auto s=std::make_shared<Song>();auto w=std::make_shared<Sound>();
-            work(L"Opening the song...",[=,this]{openSong(guardFile(),*s,*w);},[=,this]{show(std::move(*s),std::move(*w),{});turn(NOTES);});
-        }},{L"Delete it",[this]{unguard();}},{L"Later",[]{}}}};
+            work(L"Opening the song...",[=]{openSong(f,*s,*w);},[=,this]{rescued=f;show(std::move(*s),std::move(*w),{});turn(NOTES);});
+        });}},{L"Delete it",[f]{std::error_code e;fs::remove(f,e);}},{L"Later",[]{}}}};
         again=true;
     }
     HANDLE trial=nullptr;              ///< The game during a test play.

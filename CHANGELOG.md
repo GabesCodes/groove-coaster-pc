@@ -1,6 +1,21 @@
 # All builds
 
-The newest is first. Each build has a tag, `pc-1` to `pc-30`, at the commit that it was made from. The songs are the arcade's in all of them.
+The newest is first. Each build has a tag, `pc-1` to `pc-31`, at the commit that it was made from. The songs are the arcade's in all of them.
+
+## PC-31, not released yet
+
+- **Custom songs:** songs that players have made, one file each (`.gcsong`). Drop them on **Songs** in the launcher. In the game they have a folder of their own, "Custom songs", and their own scores. They unlock nothing and add nothing to missions, trophies and coins.
+- **A song editor,** `Editor.exe`: it finds tempo, beat and sections in your music and proposes notes for every difficulty. Place notes, scenes, objects and effects on a timeline, and see the real game beside it. It can work together with AI programs (MCP).
+- **Several IC cards:** keep up to six and choose one at the bottom of the launcher. Each has its own scores, favorites, missions and coins. "New card" lets the game ask for a name. Your card stays where it is.
+- **Earn songs:** a choice for each card. 49 songs are locked as in the arcade's list, and every three finished songs give a key for one of them: Esc, "Locked songs", with jackets, search and filters like the song finder. Extra charts and the levels above 10 open with rank S. "Everything open" is as before, and you can change it at any time without losing what you have earned.
+- **Picked the wrong song?** Esc, Start or both sticks held apart lead from the screen for difficulty and items back to the song list, at the same song. Nothing is used up. An animated "Back" at the bottom shows how.
+- **The bars in the background** of many songs are there again with a sharper, smoother or wide picture. They were missing since PC-6.
+- **Link Play:** when the host closes the game early in a song, a friend's game no longer crashes after it. When the host leaves a match before the song, the others begin it without him. A port that was left open on the router is closed at the next start.
+- **No loudspeakers?** The game no longer crashes with the sound "Standard", and plays on as soon as some are there.
+- **Controllers** that are plugged in or switched on after the start are found.
+- **Your settings** are safer: another program that has them open for a moment, or a power cut, no longer empties them. What you change in the launcher while the game runs stays. The game does not start twice with the same card.
+- **Smooth motion** follows the monitor that the game is on, the picture stays sharp on a second monitor with another scaling, and time in the background no longer makes it simpler. F11 is remembered.
+- After a restart of the graphics driver the game says so, and no longer stands still.
 
 ## PC-30, 2026-12-30
 

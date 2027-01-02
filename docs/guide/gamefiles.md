@@ -80,7 +80,7 @@ And inside the folder of the update:
 
 `Play.exe` compares the two files of 4.71 by itself and warns when they differ. You can still play then, but nobody has tested it.
 
-With the update folder set, the game also compares the files of each song when it loads them, and says so when one is not the expected version. Without the update it does not.
+With the update folder set, the game also compares the files of each song when it loads them, and writes into `test-profile\arcade.log` when one is not the expected version. Without the update it does not.
 
 ## Two files that can be damaged
 
@@ -99,9 +99,9 @@ One known copy of 4.71 has a single wrong bit in each of these two files. They a
 |---|---|
 | `Play.exe` lists missing folders | You chose `data` itself, or a folder too far up. Choose the one that contains `data` |
 | `Play.exe` warns that files differ | Another version, or the update was copied into 4.71 |
-| "The folder of the update has no "stage" folder" | Choose the folder that contains `stage` directly |
+| "Select the 4.74 update folder containing both stage and model." | Choose the folder that contains `stage` and `model` directly |
 | 25 songs are not offered | The update is not set. This is normal without it |
-| A song is reported as not the expected version | That file is damaged or from another version |
+| "A file of this song is missing or damaged" | That file is damaged, missing, or from another version. `test-profile\arcade.log` says which one |
 | `system.cfg` is unreadable in a text editor | The files are encrypted or damaged. This project does not decrypt anything |
 
-To choose the folders again, delete `game-data.ini` beside `Play.exe`.
+To choose a folder again, click it on **Overview** in `Play.exe`.

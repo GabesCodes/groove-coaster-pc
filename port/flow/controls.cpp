@@ -25,6 +25,13 @@ void releaseForTest();
 void releaseForTest(){scripted=false;test=0;}
 ButtonStates& buttonStates(){return now;}
 bool testPresses(){return scripted;}
+/** Looks for the controllers again. Returns how many there are, or -1 while a test presses the buttons. */
+int lookForControllers();
+int lookForControllers(){
+    if(scripted||!started)return -1;
+    boosters.look();
+    return boosters.controllers();
+}
 #endif
 unsigned typingBits(){return scripted?0:boosters.typing();}
 bool boosterKey(unsigned code){return !scripted&&boosters.uses(code);}

@@ -746,8 +746,8 @@ static bool IsOpen(int difficulty)
 {
     bool result = false;
 #ifdef PC_EDITION
-    if (pc::courseRuns() && difficulty != pc::courseDifficulty()) {    // the course decides
-        return false;
+    if (pc::courseRuns()) {        // the course decides, also about a chart that the card has not earned yet: everybody has the same ones
+        return difficulty == pc::courseDifficulty();
     }
     if (pc::isOwn(Options()->stageId)) {   // nothing of a custom song has to be earned
         return difficulty >= 0 && difficulty <= EXTRA_CHART && Avatars()->Song(Options()->stageId)->level[difficulty] > 0;
@@ -1623,7 +1623,11 @@ static int Choose(CSeq_Base* script)
                 timeUp = true;
             }
         }
+#ifdef PC_EDITION
+        if (Inputs()->IsAnyPressed(EITHER_BUTTON, -1) && pc::settingsTab() == 0) {
+#else
         if (Inputs()->IsAnyPressed(EITHER_BUTTON, -1)) {
+#endif
             decided = true;
         }
         if (decided) {

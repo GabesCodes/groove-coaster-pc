@@ -106,9 +106,20 @@ How to host and join: [Play with friends](#play-with-friends).
 
 Search by **title, artist, difficulty or level**, then narrow the results to favorites or uncleared charts. Press `*` or both sticks together in the finder to toggle a favorite. Your filters and selection stay in place when you return.
 
-**Free Play** removes the song limit. Pause, retry or leave at any time. A three-count leads you back in after a pause. You can turn off countdowns and resume at the last song you selected, without coins or a card reader. The game automatically backs up your card and restores the latest copy if necessary.
+**Free Play** removes the song limit. Pause, retry or leave at any time. A three-count leads you back in after a pause. The time limits of the menus are off, and the song list opens at the last song you selected. You need neither coins nor a card reader. The game automatically backs up your card and restores the latest copy if necessary.
 
 **Picked the wrong song?** On the screen for difficulty and items, press **Esc** (Start on a controller) or hold both sticks apart for a moment. An animated **Back** at the bottom shows the sticks. The song list comes back at the same song, and nothing is used up. The arcade had no way back there.
+
+### Custom songs and a song editor
+
+Players can make songs for the game and share them as one file, `.gcsong`. Nothing of your game files changes.
+
+- **Add songs:** open **Songs** in `Play.exe` and drop the files on the window. They are checked first, and the page says what is wrong with one that cannot be used.
+- **Play them:** they have a folder of their own, **Custom songs**, the last one under Genre, with their own scores. They unlock nothing and add nothing to your missions, trophies and coins. They are not in courses, random songs and Link Play.
+- **Make your own:** `Editor.exe` takes a music file, finds tempo, beat and sections, and proposes notes for all difficulties. You place and change notes, scenes, objects and effects on a timeline, and the picture in the middle is the real game. **Test play** starts your song at once.
+- **With an AI program:** the editor speaks MCP. Under Help, **Connect an AI (MCP)** shows how a program such as Claude works in the editor with you. Ctrl+Z takes its changes back.
+
+Only share music that you may share.
 
 ### Missions, records and courses
 
@@ -252,6 +263,8 @@ For anything else, or to change this, open **Controls** in `Play.exe`. It works 
 2. Click **Guided setup** for the left booster and press what it asks for. Do the same for the right booster.
 3. Try it: the drawings light up when you press something.
 4. Click **Save profile**. The game uses the new controls the next time it starts.
+
+A controller that you plug in or switch on later is found too, as soon as no song is running.
 
 **Shortcuts** are for controllers with few buttons, so that you do not need the keyboard for a menu. Open **Controls > Shortcuts**, click a line, press a button or hold several controls together, and let go.
 

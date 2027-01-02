@@ -12,6 +12,10 @@
 namespace pc {
 /** Reads the boosters for a frame, in the place of `flow::readControls()`, and notes which shortcuts are pressed. */
 void readWithShortcuts();
+/** Windows has told that a device was plugged in, or is gone. */
+void controllersChange();
+/** Looks for the controllers again after that, as soon as no song runs. Once a frame. */
+void watchControllers();
 /** What a program that is still starting ignores. Call it once a frame. @param ready  The game has begun. */
 void shortcutsCount(bool ready);
 /**

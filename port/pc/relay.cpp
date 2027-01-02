@@ -245,7 +245,8 @@ struct Relay::Room {
                 bool good=true;
                 if(what&(POLLRDNORM|POLLHUP|POLLERR)){
                     const int got=recv(c.s,buffer.data(),int(buffer.size()),0);
-                    if(got>0){c.heard=now;c.in.append(buffer.data(),size_t(got));good=take(c);}
+                    if(got>0&&c.ends){}                // he is on his way out: nobody reads what he still says, and it does not keep him here
+                    else if(got>0){c.heard=now;c.in.append(buffer.data(),size_t(got));good=take(c);}
                     else good=got<0&&WSAGetLastError()==WSAEWOULDBLOCK;
                 }
                 if(good&&!c.ends&&(now-c.heard>kSilent||(!c.open&&now-c.came>kGreeting)))good=false;

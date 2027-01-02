@@ -8,6 +8,7 @@
  */
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -29,7 +30,8 @@ constexpr double kLongest=420,         ///< Seconds that a song may last.
 constexpr int kPoints=1536,            ///< Places that the original has for the points of a sustained note, in StageData::CollectPath().
     kModels=128,                       ///< Models that a chart may name. The PC edition has room for 512.
     kProps=8000,                       ///< Placed objects.
-    kKeys=400000;                      ///< Keys of all objects together.
+    kKeys=400000,                      ///< Keys of all objects together.
+    kSteps=30000000;                   ///< Steps that all sustained notes together may take along the route. A usual song needs some thousands.
 /** A note, as far as the hit sound needs it. */
 struct Hit {
     double from,                       ///< When it is hit, in ms.
@@ -82,6 +84,52 @@ struct Order {
     /** Takes the next time. */
     int operator()(int t){if(t<last||t>int(kLongest)*1000*10)refuse(std::string("the chart has times in a wrong order: ")+what);last=t;return t;}
 };
+/** Which of some times is in force, as StageData::KeyIndex() finds it. Of two that are the same it may be either one, so this has to be the same search. */
+inline int keyAt(int time,const std::vector<int>& times){
+    int low=0,high=int(times.size());
+    const int count=high;
+    while(high>low){
+        const int middle=(low+high)/2;
+        if(middle<=0)return 0;
+        if(middle>=count-1)return times[size_t(middle)]<=time?middle:middle-1;
+        const int here=times[size_t(middle)],next=times[size_t(middle)+1];
+        if(here<=time&&time<next)return middle;
+        if(here>time)high=middle;
+        else if(here<time)low=middle;
+        else if(here==next)return middle;
+    }
+    return 0;
+}
+/** The route of the track, and how many points the game puts on a part of it. */
+struct Route {
+    std::vector<int> times;            ///< When each corner is reached, in ms.
+    std::vector<std::array<float,3>> corners; ///< Where they are.
+    long long steps=0;                 ///< What points() has gone through so far.
+    /** Goes along the route as StageData::CollectPath() does it, with the same kind of numbers. Stops when there are more points than the game has room for. */
+    int points(float start,float end,float spacing){
+        int found=0;
+        float rest=0;
+        const int n=int(times.size());
+        for(int i=keyAt(int(std::max(0.f,start)),times);i<n-1&&float(times[size_t(i)])<end;++i){
+            const float from=float(times[size_t(i)]),to=float(times[size_t(i)+1]);
+            const auto &a=corners[size_t(i)],&b=corners[size_t(i)+1];
+            auto first=a,last=b;
+            if(from<start)for(size_t k=0;k<3;++k)first[k]=(b[k]-a[k])*((start-from)/(to-from))+a[k];
+            if(to>end)for(size_t k=0;k<3;++k)last[k]=(b[k]-a[k])*((end-from)/(to-from))+a[k];
+            float sum=0;
+            for(size_t k=0;k<3;++k)sum+=(last[k]-first[k])*(last[k]-first[k]);
+            const float length=std::sqrt(sum);
+            if(++steps>kSteps)refuse("the chart has too many long notes over too many corners of the route");
+            if(rest>=length){rest-=length;continue;}
+            for(float at=rest;at<length;at+=spacing){
+                if(++found>kPoints)return found;
+                ++steps;
+                rest=spacing-(length-at);
+            }
+        }
+        return found;
+    }
+};
 /**
  * Looks through a chart.
  * @param d      The file `.dat`.
@@ -106,13 +154,13 @@ inline Chart check(Bytes d,Bytes more,const std::function<bool(const std::string
     const auto done=[](const Reader& r){if(!r.over())refuse("the chart is cut short or damaged");};
     // ---- lengths, tempo, windows
     auto r=section(0);
-    r.part(0,kLongest,"end of the route");out.duration=r.part(5,kLongest,"length");r.part(1,kLongest,"end of the play");
-    struct Tempo {int at;double beat;};
-    std::vector<Tempo> tempo;
+    const double pathEnd=r.part(0,kLongest,"end of the route");out.duration=r.part(5,kLongest,"length");r.part(1,kLongest,"end of the play");
+    std::vector<int> tempoTimes;
+    std::vector<float> beats_;                                         // length of a beat in ms, for each tempo
     const auto from=r.place();
     Order times{"tempo"};
-    for(int n=r.whole(r.half(),1,2000,"tempos");n--;){const int t=times(r.word());tempo.push_back({t,60000./r.whole(r.word(),10,1000,"tempo")});}
-    if(tempo[0].at!=0)refuse("the first tempo of the chart does not begin at 0");
+    for(int n=r.whole(r.half(),1,2000,"tempos");n--;){tempoTimes.push_back(times(r.word()));beats_.push_back(60000.f/float(r.whole(r.word(),10,1000,"tempo")));}
+    if(tempoTimes[0]!=0)refuse("the first tempo of the chart does not begin at 0");
     const auto windows=[](Reader& w){
         for(int k=0;k<4;++k){
             Order t{"windows of the judge"};
@@ -132,19 +180,19 @@ inline Chart check(Bytes d,Bytes more,const std::function<bool(const std::string
     done(r);
     // ---- the route itself
     r=section(2);
-    struct Corner {double at,x,y,z;};
-    std::vector<Corner> path;
+    Route route;
     Order t2{"route"};
     for(int n=r.count(r.word(),100000,16,"corners of the route");n--;){
-        Corner c{double(t2(r.word())),0,0,0};
-        c.x=r.part(-kFar,kFar,"place of the route");c.y=r.part(-kFar,kFar,"place of the route");c.z=r.part(-kFar,kFar,"place of the route");
-        path.push_back(c);
+        route.times.push_back(t2(r.word()));
+        std::array<float,3> c{};
+        for(float& v:c)v=r.part(-kFar,kFar,"place of the route");
+        route.corners.push_back(c);
     }
     done(r);
-    if(path.size()<2||path[0].at!=0)refuse("the chart has no route");
-    if(path.back().at<=0)refuse("the chart has no route");
+    if(route.times.size()<2||route.times[0]!=0)refuse("the chart has no route");
+    if(double(route.times.back())<std::max(1000.,pathEnd*1000-500))refuse("the route ends before the song");
     // ---- notes
-    const auto beatAt=[&](double ms){double b=tempo[0].beat;for(auto& t:tempo)if(t.at<=ms)b=t.beat;return b;};
+    const auto beatAt=[&](int ms){return double(beats_[size_t(keyAt(ms,tempoTimes))]);};
     const auto notes=[&](Reader& q,int most){
         if(q.word()!=0)refuse("the chart has a list of names that the game cannot read");
         Order t{"notes"};
@@ -160,22 +208,27 @@ inline Chart check(Bytes d,Bytes more,const std::function<bool(const std::string
             q.word();q.word();q.whole(q.word(),0,256,"swing of a note");q.part(0,2,"swing of a note");
             const int children=q.whole(q.word(),0,64,"hits of a spin");const double apart=q.part(0,64,"hits of a spin");q.part(-3600,3600,"turning of a spin");q.places(3,"axis of a spin");q.word();
             if(kind==6&&!children)refuse("a spin has no hits");
+            // The kinds that the arcade's own charts have. The game also knows 11 to 14, but makes others of them only after it has worked out where notes end, so their
+            // end would be whatever was in the memory before. For 7 and 8 it has no pictures.
+            static constexpr bool known[16]={false,true,true,true,true,true,true,false,false,true,true,false,false,false,false,true};
+            if(!adlib&&!known[kind])refuse("the chart has a kind of note that the game cannot show");
+            if(ms>=route.times.back())refuse("a note lies behind the end of the route");
             double end=ms;
-            if(!adlib&&(kind==3||kind==4||kind==5||kind==10||kind==11||kind==13||kind==15)){
+            if(!adlib&&(kind==3||kind==4||kind==5||kind==10||kind==15)){
                 end=ms+beats*beatAt(ms);
                 if(end>out.duration*1000+2000)refuse("a note lasts longer than the song");
-                // as StageData::CollectPath() does it, with the closest distance that it uses
-                const double step=kind==4||kind==13?.15:kind==5?.55:.2;
-                double way=0,parts=0;
-                for(size_t i=0;i+1<path.size();++i){
-                    const auto& a=path[i];const auto& b=path[i+1];
-                    const double lo=std::max(a.at,double(ms)),hi=std::min(b.at,end);
-                    if(hi<=lo)continue;
-                    way+=std::sqrt((b.x-a.x)*(b.x-a.x)+(b.y-a.y)*(b.y-a.y)+(b.z-a.z)*(b.z-a.z))*(hi-lo)/(b.at-a.at);++parts;
-                }
-                if(way/step+2>kPoints)refuse("a note is held over a longer part of the route than the game can draw");
-            }else if(!adlib&&kind==6)end=ms+(children-1)*apart*beatAt(ms);
-            if(!adlib&&kind&&kind!=7&&kind!=8){++out.notes;out.hits.push_back({double(ms),end});}
+                // An item can turn every kind of these into a HOLD, which has more points than a BEAT. Some points are left over, because the game may round differently.
+                // The end is worked out as StageData::Prepare() does it, in this order and with these numbers. On a very fast route the last digit decides about hundreds of points.
+                const float length=float(beats)*beats_[size_t(keyAt(ms,tempoTimes))],last=length+float(ms),space=kind==4?.15f:.2f;
+                if(last>=float(route.times.back()))refuse("a note is held beyond the end of the route");
+                const int points=route.points(float(ms),last,space);
+                if(kind==4&&points<2)refuse("a note is held for a shorter time than the game can draw"); // it looks at the last point but one
+                if(std::max(points,route.points(float(ms),std::nextafter(last,1e9f),space))>kPoints-8)refuse("a note is held over a longer part of the route than the game can draw");
+            }else if(!adlib&&kind==6){
+                end=ms+(children-1)*apart*beatAt(ms);
+                if(end>=route.times.back())refuse("a note is held beyond the end of the route");
+            }
+            if(!adlib){++out.notes;out.hits.push_back({double(ms),end});}
         }
     };
     r=section(3);notes(r,20000);done(r);
@@ -185,8 +238,11 @@ inline Chart check(Bytes d,Bytes more,const std::function<bool(const std::string
     Order t4{"camera"};
     const int cameras=r.count(r.word(),100000,59,"keys of the camera");
     if(!cameras)refuse("the chart has no camera");
-    for(int n=cameras;n--;){
-        t4(r.word());r.whole(r.byte(),0,6,"kind of camera");r.whole(r.byte(),0,2,"movement of the camera");
+    for(int n=cameras,row=0;n--;){
+        t4(r.word());
+        row=r.whole(r.byte(),0,6,"kind of camera")==2?row+1:0;         // one of this kind asks the one before it, and that one its own: each takes room on the stack
+        if(row>16)refuse("the chart has too many cameras in a row that follow one another");
+        r.whole(r.byte(),0,2,"movement of the camera");
         r.places(6,"place of the camera");r.byte();r.places(7,"place of the camera");
     }
     done(r);
@@ -225,7 +281,10 @@ inline Chart check(Bytes d,Bytes more,const std::function<bool(const std::string
     long long keys=0;
     std::vector<std::pair<int,bool>> row;                              // time of each key, and whether it repeats
     for(int p=0;p<props;++p){
-        r.whole(r.word(),-1,models-1,"model of an object");r.whole(r.word(),-1,std::max(motions,0),"motion of an object");r.skip(3);r.places(16,"place of an object");
+        const int shape=r.whole(r.word(),-1,models-1,"model of an object"),motion=r.whole(r.word(),-1,std::max(motions,0),"motion of an object");
+        // A motion moves joints by their number, and the game does not ask whether the model has them. Custom songs move whole objects, which needs none.
+        if(shape>=0&&motion>=0&&motion<motions)refuse("an object has a motion of its model, which custom songs cannot have");
+        r.skip(3);r.places(16,"place of an object");
         static constexpr struct {size_t size;int reals;} kinds[]={{7,0},{18,3},{18,3},{18,3},{10,0}};
         for(const auto& k:kinds){
             const int n=r.count(r.word(),kKeys,k.size,"keys of an object");
@@ -275,7 +334,11 @@ inline Chart check(Bytes d,Bytes more,const std::function<bool(const std::string
             const int tag=x.byte();
             if(!tag)break;
             const int size=x.word();
-            if(tag==3){if(x.place()+4>more.size())refuse("the chart is cut short or damaged");break;}   // the last one. It says that it is longer than it is
+            if(tag==3){                // the last one. It says that it is at least as long as what is left, and the game stops behind it
+                // (a size near the largest number would make the sum of the game overflow, and it would go on)
+                if(size<0||size>(16<<20)||size_t(size)<more.size()-x.place()||more.size()-x.place()<4)refuse("the second part of the chart goes on behind its end");
+                break;
+            }
             if(tag!=2||lane||size<1)refuse("the second part of the chart has something that the game does not know");
             lane=true;
             Reader q(more,x.place(),x.place()+size_t(size));

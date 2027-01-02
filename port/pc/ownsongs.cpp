@@ -447,7 +447,10 @@ bool readOwnFile(const char* name,std::vector<char>& out){
         return !out.empty();
     }catch(const custom::Refused& r){flow::note("Cannot read %s: %s",name,r.why.c_str());}
     catch(const std::exception& e){flow::note("Cannot read %s: %s",name,e.what());}
-    return false;
+    if(w.kind!=Wanted::MUSIC&&w.kind!=Wanted::HITS)return false;
+    // Music that cannot be played is silence. The game would end without the file, and the other songs have done nothing wrong. Play.exe says what it is.
+    try{out=custom::waveFile(custom::Samples(size_t(s.length*custom::kRate+1)*2,0));}catch(const std::exception&){return false;}
+    return true;
 }
 void addOwnSongs(const char* name,std::vector<char>& data){
     if(strcmp(name,"data/boot/stage_param.dat")||all().songs.empty()||data.size()<2)return;

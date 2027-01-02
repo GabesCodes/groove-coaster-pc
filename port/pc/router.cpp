@@ -180,7 +180,10 @@ template<class F> void eachAddress(int family,F what){
 }
 }
 struct Router::Work {
-    int inside=0;                  ///< The port on this computer.
+    int inside=0,                  ///< The port on this computer.
+        old=0;                     ///< See Router::sweep(). 0 for usual work.
+    std::atomic<bool> endless=false, ///< See Router::forever().
+        shut=true;                 ///< Nothing is open on the router.
     std::string ask;               ///< See Router::open().
     std::atomic<int> state=ROUTER_ASKS, ///< See Router::state().
         outside=0;                 ///< The port on the router.
@@ -201,16 +204,24 @@ struct Router::Work {
             const int status=order(d,"AddPortMapping",value("NewRemoteHost","")+value("NewExternalPort",std::to_string(port))+value("NewProtocol","TCP")+
                 value("NewInternalPort",std::to_string(inside))+value("NewInternalClient",d.me)+value("NewEnabled","1")+
                 value("NewPortMappingDescription","Groove Coaster 4MAX")+value("NewLeaseDuration",std::to_string(lease)),answer,error);
-            if(status==200)return true;
+            if(status==200){endless=!lease;shut=false;return true;}
             if(error!=725)return false;
         }
         return false;
+    }
+    /** Whether a port belongs to this game on this computer, as far as the router says. */
+    bool ours(const Desk& d,int port){
+        std::string answer;
+        int error=0;
+        return order(d,"GetSpecificPortMappingEntry",value("NewRemoteHost","")+value("NewExternalPort",std::to_string(port))+value("NewProtocol","TCP"),answer,error)==200&&
+            between(answer,"<NewInternalClient>","</NewInternalClient>")==d.me&&between(answer,"<NewPortMappingDescription>","</NewPortMappingDescription>")=="Groove Coaster 4MAX";
     }
     /** Gives it back. */
     void remove(const Desk& d,int port){
         std::string answer;
         int error=0;
         const int status=order(d,"DeletePortMapping",value("NewRemoteHost","")+value("NewExternalPort",std::to_string(port))+value("NewProtocol","TCP"),answer,error);
+        if(status==200||error==714)shut=true;                          // 714: there is none
         say(status==200?"Router: port "+std::to_string(port)+" is closed again":"Router: it does not close port "+std::to_string(port)+", error "+std::to_string(error));
     }
     /** Everything, on the thread. */
@@ -218,6 +229,11 @@ struct Router::Work {
         Desk d;
         if(!findDesk(ask,quit,d)){
             if(!quit){say("Router: none answers");state=ROUTER_SILENT;}
+            return;
+        }
+        if(old){
+            if(ours(d,old))remove(d,old);
+            state=ROUTER_CLOSED;   // what is not ours any more is somebody else's
             return;
         }
         std::string answer;
@@ -229,7 +245,10 @@ struct Router::Work {
         // The same port as inside if that is free: it is easier to explain. 718 says that it belongs to another computer.
         for(int n=0;n<8&&!port&&!quit;++n){
             if(add(d,inside+n,error))port=inside+n;
-            else if(error!=718)break;
+            else{
+                if(!error&&ours(d,inside+n))remove(d,inside+n);        // it has done it, but its answer came too late
+                if(error!=718)break;
+            }
         }
         if(!port){if(!quit){say("Router: it does not open a port, error "+std::to_string(error));state=ROUTER_REFUSES;}return;}
         {const std::lock_guard hold(lock);address=own;}
@@ -261,14 +280,29 @@ void Router::open(int port,const std::string& ask){
         w->done.notify_all();
     }).detach();
 }
-void Router::close(){
-    if(!work)return;
+void Router::sweep(int port,const std::string& ask){
+    close();
+    WSADATA d;
+    WSAStartup(MAKEWORD(2,2),&d);
+    work=std::make_shared<Work>();
+    work->old=port;work->ask=ask;
+    std::thread([w=work]{
+        w->run();
+        {const std::lock_guard hold(w->lock);w->over=true;}
+        w->done.notify_all();
+    }).detach();
+}
+bool Router::forever()const{return work&&work->state==ROUTER_OPEN&&work->endless;}
+bool Router::close(){
+    if(!work)return true;
     std::unique_lock hold(work->lock);
     work->quit=true;
     work->wake.notify_all();
     work->done.wait_for(hold,std::chrono::milliseconds(1500),[&]{return work->over;});
+    const bool shut=work->over&&work->shut;
     hold.unlock();
     work.reset();
+    return shut;
 }
 RouterState Router::state()const{return work?RouterState(work->state.load()):ROUTER_SILENT;}
 std::string Router::address()const{if(!work)return {};const std::lock_guard hold(work->lock);return work->address;}

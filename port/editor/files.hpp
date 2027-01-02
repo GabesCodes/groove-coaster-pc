@@ -255,7 +255,8 @@ inline Charts chartsOf(const Song& s,bool all=false){
         std::erase_if(n,[&](auto& x){return s.seconds(x.at)>s.end;});
         if(n.empty()&&!all)continue;
         // a long note on a passage of the arcade that is very fast would have more points than the game can draw
-        if(!s.keeps())for(auto& x:n)if(x.len>2*kBar&&x.kind!='B')for(const double step=x.kind=='W'?.15:.2;x.len>2*kBar;x.len-=12){
+        // (a button held again and again too, because an item of the game turns it into a usual long note)
+        if(!s.keeps())for(auto& x:n)if(x.len>2*kBar)for(const double step=x.kind=='W'?.15:.2;x.len>2*kBar;x.len-=12){
             double way=0;
             const double a=double(x.at)/kBeat,b=double(x.at+x.len)/kBeat;
             for(size_t i=0;i+1<made.path.size();++i)if(const auto& [b0,p0]=made.path[i];b0<b){const auto& [b1,p1]=made.path[i+1];const double lo=std::max(a,b0),hi=std::min(b,b1);if(hi>lo){const auto v=p1-p0;way+=std::hypot(v.x,v.y,v.z)*(hi-lo)/(b1-b0);}}
@@ -277,11 +278,22 @@ inline Charts chartsOf(const Song& s,bool all=false){
     }
     return out;
 }
+/** A text that the file of a song may have: letters that are whole, and no more than so many bytes. */
+inline std::string fitting(const std::string& s,size_t most=200){
+    std::wstring w(s.size(),0);
+    w.resize(size_t(MultiByteToWideChar(CP_UTF8,0,s.data(),int(s.size()),w.data(),int(w.size()))));
+    std::string out(w.size()*3,0);
+    out.resize(size_t(WideCharToMultiByte(CP_UTF8,0,w.data(),int(w.size()),out.data(),int(out.size()),nullptr,nullptr)));
+    size_t n=std::min(out.size(),most);
+    while(n<out.size()&&n&&(static_cast<unsigned char>(out[n])&0xC0)==0x80)--n;
+    out.resize(n);
+    return out;
+}
 /** `song.json`. */
 inline std::string aboutText(const Song& s,const Charts& c){
     char tempo[24];
     sprintf_s(tempo,"%d",int(std::lround(s.tempo)));
-    std::string o="{\"format\":1,\"id\":"+quoted(s.id)+",\"title\":"+quoted(s.title.empty()?"Untitled":s.title)+",\"artist\":"+quoted(s.artist)+",\"charter\":"+quoted(s.charter)+",\"genre\":"+num(s.genre)+",\"tempo\":"+quoted(tempo)+",\"levels\":{";
+    std::string o="{\"format\":1,\"id\":"+quoted(s.id)+",\"title\":"+quoted(fitting(s.title).find_first_not_of(' ')==std::string::npos?"Untitled":fitting(s.title))+",\"artist\":"+quoted(fitting(s.artist))+",\"charter\":"+quoted(fitting(s.charter))+",\"genre\":"+num(s.genre)+",\"tempo\":"+quoted(tempo)+",\"levels\":{";
     bool first=true;
     for(int d=0;d<4;++d)if(!c.dat[d].empty()){o+=std::string(first?"":",")+"\""+custom::kLevels[d]+"\":"+num(std::max(1,levelOf(s,d)));first=false;}
     const double from=std::clamp(s.from,0.,std::max(0.,s.end-3)),to=std::clamp(s.to,from+2.1,std::max(from+2.1,s.end));
@@ -327,13 +339,24 @@ inline std::string packLive(Song s){
     for(int d=0;d<4;++d){z.add(std::string(custom::kLevels[d])+".dat",c.dat[d],false);if(!c.ext[d].empty())z.add(std::string(custom::kLevels[d])+"_ext.dat",c.ext[d],false);}
     return z.done();
 }
-/** Writes a file so that the old one stays whole when something goes wrong. */
-inline void writeWhole(const fs::path& to,const std::string& bytes){
+constexpr size_t kSourceMost=150u<<20; ///< The largest sound file that a song can take along.
+/** Writes a file so that the old one stays whole when something goes wrong. `look` may throw when it does not like the finished file, before the old one goes. */
+inline void writeWhole(const fs::path& to,const std::string& bytes,const std::function<void(const fs::path&)>& look={}){
     std::error_code e;
     if(!to.parent_path().empty())fs::create_directories(to.parent_path(),e);
     const auto part=fs::path(to).concat(L".tmp");
     {std::ofstream f(part,std::ios::binary);f.write(bytes.data(),std::streamsize(bytes.size()));f.close();if(!f){fs::remove(part,e);throw Trouble{"The file could not be written. Is the folder read only, or the disk full?"};}}
+    if(look)try{look(part);}catch(...){fs::remove(part,e);throw;}
     if(!MoveFileExW(part.c_str(),to.c_str(),MOVEFILE_REPLACE_EXISTING)){fs::remove(part,e);throw Trouble{"The file could not be replaced. Close the game if it is running, then try again."};}
+}
+/** Whether a song that was just saved can be opened again. Throws when not. */
+inline void looksWhole(const fs::path& file){
+    custom::Package p(file);
+    custom::about(p);
+    const auto text=p.read("editor/song.json",8u<<20);
+    std::string kind;
+    try{kind=JsonReader(text).read()["source"].value;}catch(const BadJson&){throw Trouble{"The song could not be saved: its part for the editor cannot be read."};}
+    if(!kind.empty())p.read("editor/source."+kind,kSourceMost);
 }
 /** Opens a song, one of the editor or any other. */
 inline void openSong(const fs::path& file,Song& s,Sound& w){
@@ -372,6 +395,7 @@ inline void openSong(const fs::path& file,Song& s,Sound& w){
                 s.moments.push_back(m);
             }
             std::stable_sort(s.moments.begin(),s.moments.end(),[](auto& a,auto& b){return a.at<b.at;});
+            if(s.sections.empty()){Section whole;whole.name="Stage";s.sections={whole};} // everything counts on one that begins with the song
             if(n(j["kept"],0,1,0)>0){
                 std::array<std::string,8> old;
                 for(int d=0;d<4;++d)if(const auto k=std::string("editor/stage")+char('0'+d)+".dat";p.has(k)){old[size_t(d)]=p.read(k,16u<<20);if(const auto x=std::string("editor/stage")+char('0'+d)+"_ext.dat";p.has(x))old[size_t(d)+4]=p.read(x,8u<<20);custom::check(custom::bytesOf(old[size_t(d)]),custom::bytesOf(old[size_t(d)+4]),[](auto&){return true;});}
@@ -379,7 +403,7 @@ inline void openSong(const fs::path& file,Song& s,Sound& w){
             }
             const auto kind=j["source"].value;
             if(!kind.empty()&&kind.size()<6&&kind.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789")==kind.npos&&p.has("editor/source."+kind)){
-                w.source=p.read("editor/source."+kind,150u<<20);w.kind=kind;
+                w.source=p.read("editor/source."+kind,kSourceMost);w.kind=kind;
                 wchar_t dir[MAX_PATH];
                 GetTempPathW(MAX_PATH,dir);
                 const auto temp=fs::path(dir)/(L"gcsong-"+std::to_wstring(GetCurrentProcessId())+L"."+std::wstring(kind.begin(),kind.end()));
@@ -415,6 +439,8 @@ inline void openSong(const fs::path& file,Song& s,Sound& w){
 /** A new song out of a sound file: everything that can be found out by itself is filled in. */
 inline void newSong(const fs::path& file,Song& s,Sound& w){
     s=Song{};w=Sound{};
+    std::error_code e;
+    if(const auto size=fs::file_size(file,e);!e&&size>kSourceMost)throw Trouble{"This sound file is larger than 150 MB, and the song takes it along. Save it as FLAC or MP3, and use that one."};
     w.file=readMusic(file);
     w.source=content(file);
     w.kind=file.extension().string().substr(1);

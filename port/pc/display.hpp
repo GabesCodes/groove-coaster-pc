@@ -29,6 +29,9 @@ void dropDisplay();
 bool displayFrame(const RECT& to);
 /** The game has drawn a frame that nobody sees, because its window is minimized. In the place of displayFrame(). */
 void skipFrame();
+/** The graphics card's driver has crashed or was updated. The device for the faster display is never lost, but it is gone for good then, and the last picture
+ * would stay. So the game ends and says why. */
+void driverGone();
 /** Whether the main loop keeps 60 frames a second and calls fillTime(). Not with `--fast`. */
 void keepsTime(bool yes);
 /**

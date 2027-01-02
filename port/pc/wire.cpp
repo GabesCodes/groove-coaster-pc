@@ -106,6 +106,7 @@ struct Wire::Line {
     bool left=false;               ///< The relay knows that the player leaves, or cannot be told.
     std::deque<std::vector<std::uint8_t>> out; ///< To be sent.
     std::vector<std::vector<std::uint8_t>> in; ///< See Wire::take().
+    size_t held=0;                 ///< Bytes in #in.
     std::vector<std::string> lines;///< See Wire::notes().
 
     /** A line for the log. */
@@ -204,11 +205,12 @@ struct Wire::Line {
             if(kind==WINHTTP_WEB_SOCKET_CLOSE_BUFFER_TYPE){if(!quit)say("Link: the relay has closed the connection");return;}
             if(kind==WINHTTP_WEB_SOCKET_UTF8_MESSAGE_BUFFER_TYPE||kind==WINHTTP_WEB_SOCKET_UTF8_FRAGMENT_BUFFER_TYPE)continue; // "pong"
             whole.insert(whole.end(),room.begin(),room.begin()+ptrdiff_t(got));
-            if(whole.size()>1u<<20)return;
+            if(whole.size()>size_t(kMessageMost)*2)return;             // the relay passes on nothing that is longer
             if(kind!=WINHTTP_WEB_SOCKET_BINARY_MESSAGE_BUFFER_TYPE)continue;
             const std::lock_guard hold(lock);
+            held+=whole.size();
             in.push_back(std::exchange(whole,{}));
-            if(in.size()>20000)return;                                 // the game does not take them, or somebody floods it
+            if(in.size()>20000||held>32u<<20)return;                                 // the game does not take them, or somebody floods it
         }
     }
     /** The first thread: connects, listens, and connects again. */
@@ -299,6 +301,7 @@ void Wire::send(std::vector<std::uint8_t> message){
 std::vector<std::vector<std::uint8_t>> Wire::take(){
     if(!line)return {};
     const std::lock_guard hold(line->lock);
+    line->held=0;
     return std::exchange(line->in,{});
 }
 WireState Wire::state()const{return line?WireState(line->state.load()):WIRE_OFF;}

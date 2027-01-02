@@ -8,6 +8,7 @@ to run in real time.
 1. A song with the modern way. Everything that is mixed is saved and compared with the two music files: both parts at
    the same place and as loud as each other, no jump, no gap, nothing else below 18 kHz. Without the effects.
 2. The control: a hundredth of a second is cut out, and one part is moved by a few samples. Both have to be noticed.
+4. A computer without loudspeakers: a copy of the program that finds no DirectSound plays a song in every way of the sound.
 3. The menu: every way is chosen while the song list plays its music, and the warning before "Exclusive" is refused once.
 
 How late the sound is, `port/delays.cpp` measures. Whether loudspeakers accept the exclusive way only they can say.
@@ -123,12 +124,28 @@ def song():
     return code, (folder / "arcade.log").read_text(errors="replace"), mixed
 
 
+def deaf(way):
+    """Plays a song without DirectSound. Returns what was wrong, or nothing."""
+    folder, name = OUT / "sound-none", "dsound.dll".encode("utf-16le")
+    folder.mkdir(parents=True, exist_ok=True)
+    program = (BUILD / "Release/gc471_pc.exe").read_bytes()
+    if program.count(name) != 1:
+        return "The program does not name dsound.dll once"
+    exe = folder / f"none-{way}.exe"
+    exe.write_bytes(program.replace(name, "nosnd1.dll".encode("utf-16le")))
+    _, code, screens, log = test_pc.play((f"sound-none-{way}", str(exe), 15500, ["--quick", "--free", "1"], OUT / "pc/card.sav", f"sound.way={way}\n"))[:4]
+    fine = not code and any(s[1] == "CResultTask" for s in screens) and ("DirectSound does not open" in log) == (way == 0)
+    return "" if fine else f"Without loudspeakers, way {way}: exit code {code}, {log[-300:]}"
+
+
 def main():
     """Returns 1 when something is wrong."""
     walk = "DDDDDDDB" "DDDDDB" "DB" "DBB" "BDB" "UB" "UB" "MMM"
     menu = ("sound-menu", str(BUILD / "Release/gc471_pc.exe"), 6000, ["--quick", "--auto", "--list", "U" * 60, "--repeat",
             "CSelectMusicTask+30-33:9000:1024", "--panel", walk], OUT / "pc/card.sav")
     wrong = []
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        wrong += [w for w in pool.map(deaf, (0, 1)) if w]
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         running, files = pool.submit(song), [pool.submit(music, SONG + e) for e in ("_BGM.wav", "_SHOT.wav")]
         _, code, _, log = pool.submit(test_pc.play, menu).result()[:4]

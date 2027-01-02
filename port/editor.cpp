@@ -454,7 +454,7 @@ int run(HINSTANCE instance,const wchar_t* file,int show){
     agent.begin();
     app.player.silent=script.on;
     app.readRecent();
-    if(!file)app.rescue();
+    app.guardBegin();
     if(!script.on){ShowWindow(app.window,show==SW_SHOWDEFAULT||show==SW_SHOWNORMAL?SW_SHOWMAXIMIZED:show);UpdateWindow(app.window);}
     ComPtr<ID2D1HwndRenderTarget> target;
     if(file&&*file)app.openAny(file);
@@ -477,6 +477,7 @@ int run(HINSTANCE instance,const wchar_t* file,int show){
             if(!app.trial)app.live.frame(app.level,app.peek?*app.peek:app.player.playing()?app.head:std::max(app.head,std::min(2.,app.song.end)),app.player.playing()); // the game begins with a white picture
             if(app.live.count()!=shown){shown=app.live.count();app.again=true;}
         }
+        if(app.offers&&app.busy.empty()&&app.dialog.buttons.empty()){app.offers=false;app.rescue();} // also when it was started with a song, once that is open
         app.guardSong();
         if(!app.busy.empty()||!app.field.id.empty()||(app.noticeUntil&&GetTickCount64()<app.noticeUntil+100)||(app.restedSince&&GetTickCount64()-app.restedSince<700))app.again=true;
         static bool wasCurrent=false;

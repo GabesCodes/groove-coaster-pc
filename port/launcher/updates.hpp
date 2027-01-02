@@ -224,10 +224,17 @@ std::string lowered(std::string s){for(auto& c:s)if(c>='A'&&c<='Z')c+=32;return 
 void writeFile(const fs::path& file,const std::string& bytes){
     std::error_code e;
     fs::create_directories(file.parent_path(),e);
-    std::ofstream out(file,std::ios::binary);
-    out.write(bytes.data(),std::streamsize(bytes.size()));
-    out.close();
-    if(!out)throw Broken{L"The update could not be saved beside Play.exe. Check free space, and that the folder can be written to."};
+    // The new files take the place of the old ones in a moment. After a power cut only what has reached the disk is there.
+    const HANDLE out=CreateFileW(file.c_str(),GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
+    bool fine=out!=INVALID_HANDLE_VALUE;
+    for(size_t at=0;fine&&at<bytes.size();){
+        DWORD done=0;
+        fine=WriteFile(out,bytes.data()+at,DWORD(std::min<size_t>(bytes.size()-at,16u<<20)),&done,nullptr)&&done;
+        at+=done;
+    }
+    fine=fine&&FlushFileBuffers(out);
+    if(out!=INVALID_HANDLE_VALUE)fine=CloseHandle(out)&&fine;
+    if(!fine)throw Broken{L"The update could not be saved beside Play.exe. Check free space, and that the folder can be written to."};
 }
 /** Downloads the release, checks it, and unpacks it into `update-new`. Runs in the worker.
  * @param n  The release. */
@@ -255,7 +262,8 @@ void downloadBuild(const News& n){
     fs::remove_all(place,e);
     for(auto& [file,bytes]:files){
         const auto low=lowered(file);
-        if(low.starts_with("test-profile/")||low.starts_with("hd/")||low.starts_with("previous-build/")||low.starts_with("update-new/")||low=="game-data.ini")
+        if(low.starts_with("test-profile/")||low.starts_with("hd/")||low.starts_with("previous-build/")||low.starts_with("update-new/")||
+            low.starts_with("customsongs/")||low.starts_with("mysongs/")||low.starts_with("stagecache/")||low=="game-data.ini"||low=="editor.ini")
             throw Broken{L"The release contains files that belong to players. Nothing was updated."};
         checkStopping();
         writeFile(place/wide(file),bytes);

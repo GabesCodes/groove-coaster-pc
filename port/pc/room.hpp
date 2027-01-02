@@ -115,6 +115,8 @@ std::wstring roomTrouble();
 const std::string& roomCode();
 /** The player's own seat. -1 without a connection. */
 int mySeat();
+/** His seat in the last match. It stays when the room is gone, so that its result can still be shown. */
+int matchOwnSeat();
 /** The seat of the host: the first one that is taken. */
 int hostSeat();
 /** Whether the player is the host. */

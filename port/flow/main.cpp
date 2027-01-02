@@ -25,6 +25,7 @@
 #include <string>
 #include <utility>
 #ifdef PC_EDITION
+#include "../one_game.hpp"
 #include "../pc/ownsongs.hpp"
 #include "../pc/copy.hpp"
 #include "../pc/live.hpp"
@@ -298,11 +299,9 @@ bool start(){
 #else
     if(!flow::openScreen(args.headless,args.full))return false;
 #endif
-    auto font=[](const char* name){
-        char path[MAX_PATH]{};
-        const char* root=getenv("GC471_GAME_DIR");
-        sprintf_s(path,"%s/data/font/%s",root?root:".",name);
-        AddFontResourceExA(path,FR_PRIVATE|FR_NOT_ENUM,nullptr);
+    auto font=[](const char* name){                                    // the folder can have letters of any language, and be long
+        const wchar_t* root=_wgetenv(L"GC471_GAME_DIR");
+        AddFontResourceExW((fs::path(root?root:L".")/"data/font"/name).c_str(),FR_PRIVATE|FR_NOT_ENUM,nullptr);
     };
     for(auto* f:{"7barP.TTF","7barSP.TTF","7barSPBd.TTF","topspeed1.ttf","topspeed2.ttf","InfinityFont_midiam_dot.ttf",
                  "InfinityFont_midiam_n_dot.ttf","InfinityFont_small_dot.ttf"})font(f);
@@ -506,6 +505,15 @@ int run(){
     std::error_code e;
     fs::create_directories(args.profile,e);
 #ifdef PC_EDITION
+    // Two games with the same profile would write over each other's scores. Hidden copies have no card, and a new one can come before Windows has ended the last.
+    if(!pc::copying()&&!pc::hiddenCopy()){
+        const auto mark=profileMark(args.profile);
+        CreateMutexW(nullptr,FALSE,mark.c_str());                      // Windows closes it with the program
+        if(GetLastError()==ERROR_ALREADY_EXISTS){
+            if(!args.headless)MessageBoxW(nullptr,L"The game is already running.",L"Groove Coaster",MB_OK|MB_ICONINFORMATION|MB_SETFOREGROUND);
+            return 15;
+        }
+    }
     pc::keepLog(args.profile.c_str());
 #endif
     logFile=_wfsopen((args.profile/"arcade.log").c_str(),L"w",_SH_DENYWR);
@@ -519,7 +527,14 @@ int run(){
     for(auto& s:args.sets)pc::set(s.substr(0,s.find('=')).c_str(),s.substr(s.find('=')+1));
 #endif
     if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)))return 1;
+#ifdef PC_EDITION
+    // For each monitor by itself: otherwise Windows stretches the finished picture on a second one with another scaling.
+    using Aware=BOOL(WINAPI*)(DPI_AWARENESS_CONTEXT);
+    const auto aware=reinterpret_cast<Aware>(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"user32.dll"),"SetProcessDpiAwarenessContext")));
+    if(!aware||!aware(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2))SetProcessDPIAware();
+#else
     SetProcessDPIAware();
+#endif
     if(!flow::hasFile("data/system.cfg")||!flow::hasFile("data/boot/stage_param.dat")){
         flow::note("No game data");
         if(!args.headless)MessageBoxW(nullptr,L"The 4.71 game data was not found. Start the game with Play.exe, which asks for its folder.",
@@ -530,6 +545,10 @@ int run(){
     const auto cards=pc::cardFolder();
     if(const auto told=pc::copying()?std::wstring():pc::protectCard(cards.c_str());!told.empty()&&!args.headless)
         MessageBoxW(nullptr,told.c_str(),L"Groove Coaster",MB_OK|MB_ICONWARNING);
+    if(const auto files=pc::settingsTrouble();!files.empty()&&!args.headless&&!pc::copying())
+        MessageBoxW(nullptr,(L"Another program is using your settings, so the game cannot read them now:\n"+files+
+            L"\n\nThey stay as they are. This time the game uses its usual settings and keeps no changes of them. To have yours back, close the game and start it again.").c_str(),
+            L"Groove Coaster",MB_OK|MB_ICONWARNING);
     flow::openSaves(cards.c_str());
 #else
     flow::openSaves(args.profile.c_str());
@@ -581,6 +600,7 @@ int run(){
 #ifdef PC_EDITION
         testClock=main;
         pc::watchSpeakers();
+        pc::watchControllers();
         if(boot==7&&!pc::copying())pc::roomFrame();
         const auto turn=pc::copying()&&boot==7?pc::copyTurn():pc::COPY_FRAME;
         if(pc::copying()){

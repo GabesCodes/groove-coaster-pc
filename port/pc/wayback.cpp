@@ -47,7 +47,8 @@ void readSettings(){
     const bool left=Inputs()->IsAnyDown(EITHER_LEFT,-1),right=Inputs()->IsAnyDown(EITHER_RIGHT,-1);
     if(left&&right)paired=true;else if(!left&&!right)paired=false;
     if(paired){pending=0;return;}
-    if(pending&&++waited>=kWait)tab=std::exchange(pending,0);
+    // The stick came first, so a button that is pressed meanwhile waits for it as it does in the arcade: the tab moves, and the press does nothing.
+    if(pending&&(++waited>=kWait||Inputs()->IsAnyPressed(EITHER_BUTTON,-1)))tab=std::exchange(pending,0);
     else if(!pending){
         pending=Inputs()->IsMenuPressed(EITHER_LEFT)?-1:Inputs()->IsMenuPressed(EITHER_RIGHT)?1:0;
         waited=0;

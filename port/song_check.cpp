@@ -78,9 +78,9 @@ int wmain(int n,wchar_t** v){
     for(int i=1;i<n;++i)try{
         custom::Package p(v[i]);
         const auto a=custom::about(p);
-        bool music=false;
-        for(const char* m:custom::kMusic)music|=p.has(m);
-        if(!music)custom::refuse("the music is missing");
+        const auto music=std::find_if(std::begin(custom::kMusic),std::end(custom::kMusic),[&](auto* m){return p.has(m);});
+        if(music==std::end(custom::kMusic))custom::refuse("the music is missing");
+        custom::lookAtMusic(*music,custom::bytesOf(p.read(*music,100u<<20)));
         std::string levels;
         for(int k=0;k<4;++k){
             if(!p.has(std::string(custom::kLevels[k])+".dat")){if(k<3)custom::refuse(std::string(custom::kLevels[k])+": the chart is missing");continue;}

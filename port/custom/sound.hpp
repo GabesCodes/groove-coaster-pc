@@ -207,6 +207,12 @@ inline Samples wave(Bytes d){
     refuse("the music is damaged");
 }
 constexpr const char* kMusic[]={"music.gcm","music.opus","music.wav"}; ///< Names that the music can have in a song.
+/** Looks at the music without decoding it: its form, its length, and whether this Windows can play it. Throws Refused. */
+inline void lookAtMusic(const std::string& name,Bytes file){
+    if(name=="music.opus"){const Ogg ogg(file);if(!LoadLibraryW(L"mfplat.dll"))need(E_FAIL);}
+    else if(name=="music.wav")wave(file);
+    else if(!tight::length(file,size_t(kLongest*kRate)))refuse("the music is damaged or too long");
+}
 /** Reads the music by the name of its file. */
 inline Samples music(const std::string& name,Bytes file){
     if(name=="music.opus")return opus(file);
@@ -225,13 +231,16 @@ inline Samples music(const std::string& name,Bytes file){
 inline Samples takeHits(Samples& music,const std::vector<Hit>& hits,double part){
     const long long n=(long long)music.size()/2,up=kRate*4/1000,down=kRate*9/100;
     std::vector<float> open(size_t(n),0.f);
+    std::vector<int> whole(size_t(n)+1,0);                             // +1 where a note is fully open, -1 where that ends. So thousands of long notes at once take no longer
+    const auto edge=[&](long long i,double w){if(i<n)open[size_t(i)]=std::max(open[size_t(i)],float(w));};
     for(const auto& h:hits){
         const auto a=std::max(0ll,(long long)(h.from*kRate/1000-.007*kRate)),e=std::max(a,(long long)(h.to*kRate/1000+.075*kRate));
-        for(long long i=a;i<std::min(n,e+down);++i){
-            const double w=i<a+up?double(i-a)/double(up-1):i<e?1:std::pow(std::cos(double(i-e)/double(down-1)*1.5707963267948966),2);
-            open[size_t(i)]=std::max(open[size_t(i)],float(w));
-        }
+        if(a>=n)continue;
+        for(long long i=a;i<std::min(a+up,e+down);++i)edge(i,double(i-a)/double(up-1));
+        if(e>a+up){++whole[size_t(std::min(n,a+up))];--whole[size_t(std::min(n,e))];}
+        for(long long i=std::max(e,a+up);i<e+down;++i)edge(i,std::pow(std::cos(double(i-e)/double(down-1)*1.5707963267948966),2));
     }
+    for(long long i=0,now=0;i<n;++i)if(now+=whole[size_t(i)])open[size_t(i)]=1;
     Samples out(music.size());
     for(size_t i=0;i<music.size();++i){out[i]=short(std::lrint(music[i]*double(open[i/2])*part));music[i]=short(music[i]-out[i]);}
     return out;

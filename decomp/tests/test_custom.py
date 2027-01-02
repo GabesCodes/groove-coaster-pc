@@ -15,7 +15,8 @@ Build gc471_pc, gc471_arcade, gc471_editor, gc471_songcheck and gc471_songmake f
 7. A song whose parts are known: the editor finds them and the chorus, and leaves the first seconds free. The easier levels have no empty bar and no long note
    that goes over a bar line. Bars of silence before the music take everything along.
 8. An AI program that works in the editor by MCP, with the protocol of 2026-07-28 and older ones: every tool, mistakes, two programs at once, broken lines, the switch.
-9. `--seen`, the live picture: any moment, another chart, and it ends with the editor. Also for an AI program.
+9. Harmful songs: well formed, but the game would write where it must not. Music that cannot be read.
+10. `--seen`, the live picture: any moment, another chart, and it ends with the editor. Also for an AI program.
 """
 import concurrent.futures
 import json
@@ -32,6 +33,8 @@ import sys
 import time
 import wave
 import zipfile
+
+from PIL import Image
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from test_pc import BUILD, OUT, game_data  # noqa: E402
@@ -179,8 +182,9 @@ def damaged(song):
     good, bad = said.count("ok\t"), said.count("no\t")
     ok(code in (0, 1) and good + bad == 240 and bad > 20, f"the check says something about each: {good} good, {bad} not")
     _, code, log = game("game-damaged", folder, frames=5000)
+    silent = len(re.findall(r"\tthe music (?!is missing)", said))       # the game plays those without music
     twice = log.count("the same song is there twice")                  # two whose song.json was hit and is still good have the same id
-    ok(code == 0 and log.count("is left out") == bad + twice and f"Custom songs: {good - twice} of 240" in log, "the game leaves out the same ones, and goes on")
+    ok(code == 0 and log.count("is left out") == bad - silent + twice and f"Custom songs: {good + silent - twice} of 240" in log, "the game leaves out the same ones, and goes on")
 
 
 def editor(music):
@@ -371,7 +375,131 @@ project
     edit("rescue", f'open "{music.as_posix()}"\nturn 2\npress "Draft from the music"\nguard\nwait 4000\n')
     f, code, said = edit("rescue", "wait 300\nexpect dialog 1\nkey 13\nexpect dirty 1\nexpect problems 0\nexpect page 2\n", keep=True)
     ok(code == 0 and "FAIL" not in said, "a song that was not saved is offered the next time")
+    shutil.rmtree(f)
+    edit("rescue", f'open "{music.as_posix()}"\nturn 2\npress "Draft from the music"\nguard\nwait 4000\n')
+    copies = f / "MySongs/recovery"
+    first = [p.name for p in copies.glob("*.gcsong")]
+    _, code, said = edit("rescue", f'wait 300\nexpect dialog 1\npress "Later"\nopen "{song.as_posix()}"\nsaveas "{{F}}/other.gcsong"\nwait 300\nguard\n', keep=True)
+    _, code2, said2 = edit("rescue", "wait 300\nexpect dialog 1\n", keep=True)
+    ok(code == code2 == 0 and "FAIL" not in said + said2 and len(first) == 1 and (copies / first[0]).exists(), "it stays when the player says later, saves another song and closes the editor")
+    _, code, said = edit("rescue", 'wait 300\npress "Open it"\nwait 1500\nsaveas "{F}/rescued.gcsong"\nwait 500\n', keep=True)
+    ok(code == 0 and not list(copies.glob("*.gcsong")) and (f / "rescued.gcsong").exists(), "and it goes when its song was saved")
+    # A song of the editor whose sections are gone.
+    with zipfile.ZipFile(song) as z, zipfile.ZipFile(WORK / "bare.gcsong", "w") as out:
+        for n in z.namelist():
+            data = z.read(n)
+            out.writestr(n, json.dumps(dict(json.loads(data), sections=[], kept=0)) if n == "editor/song.json" else data)
+    _, code, said = edit("bare", f'open "{(WORK / "bare.gcsong").as_posix()}"\nturn 3\npress "Scenes"\npress "Arcade"\nthere\nlane section 96\nsaveas "{{F}}/bare.gcsong"\n')
+    ok(code == 0 and "END" in said, "a song without sections opens with one")
     return song
+
+
+def harmful(song):
+    """Part 9. Charts that are well formed, and would make the game write where it must not. The check has to see what the game makes of them."""
+    with zipfile.ZipFile(song) as z:
+        whole = {n: z.read(n) for n in z.namelist() if not n.startswith("editor/")}
+    hard, folder = whole["hard.dat"], WORK / "harmful"
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir()
+
+    def word(n):
+        """A number as charts have it."""
+        return struct.pack(">i", n)
+
+    def at(k):
+        """Where a section begins."""
+        return struct.unpack_from(">I", hard, k * 4)[0]
+    slots = [k for k in range(at(0) // 4) if not (k == 10 and at(0) == 52) and k != 12]
+    notes = [(at(3) + 8 + i * 99, *struct.unpack_from(">iBB", hard, at(3) + 8 + i * 99)) for i in range(struct.unpack_from(">i", hard, at(3) + 4)[0])]
+
+    def grown(place, more, count=None, by=0, half=False, base=None):
+        """The chart with more bytes at a place, and a count that goes with them."""
+        base = base or hard
+        out = bytearray(base[:place] + more + base[place:])
+        for k in slots:
+            if at(k) >= place:
+                struct.pack_into(">I", out, k * 4, at(k) + len(more))
+        if count is not None:
+            form = ">h" if half else ">i"
+            struct.pack_into(form, out, count, struct.unpack_from(form, hard, count)[0] + by)
+        return bytes(out)
+
+    def kind(n):
+        """A usual note becomes one of another kind."""
+        out = bytearray(hard)
+        out[next(p for p, _, k, free in notes if k == 1 and not free) + 4] = n
+        return bytes(out)
+    held = next((p, ms) for p, ms, k, free in notes if k == 1 and not free)
+    hard = bytearray(hard)                                             # a usual note is held for two beats from here on
+    hard[held[0] + 4] = 3
+    struct.pack_into(">f", hard, held[0] + 51, 2)
+    hard = bytes(hard)
+    slow = bytearray(hard)
+    struct.pack_into(">f", slow, held[0] + 51, 5)
+    size, corners = 16, struct.unpack_from(">i", hard, at(2))[0]
+    path = [struct.unpack_from(">ifff", hard, at(2) + 4 + i * size) for i in range(corners)]
+    jump = max(i for i in range(1, corners - 1) if path[i][0] <= held[1] + 60)
+    far = b"".join(struct.pack(">ifff", path[jump][0], path[jump][1] + 900 * (q % 2 == 0), *path[jump][2:]) for q in range(8))
+    # The tempo of the note twice at the same time: the game takes another one of them than a quick look would.
+    tempos = at(0) + 12
+    twice = bytearray(grown(tempos + 2 + 8, word(held[1]) + word(10) + word(held[1]) + word(1000), tempos, 2, True, bytes(slow)))
+    models = at(9) + 4
+    for _ in range(struct.unpack_from(">i", hard, at(9))[0]):
+        models += 1 + hard[models]
+    moves = next((pathlib.Path(game_data()["GC471_GAME_DIR"]) / "data/model").glob("*.tusc")).stem.encode()
+    motion = bytearray(grown(models + 4, bytes([len(moves)]) + moves, models, 1))
+    struct.pack_into(">ii", motion, models + 4 + 1 + len(moves) + 4, 0, 0)  # the first object gets the first model and the first motion
+    many = len(notes)
+    flood = hard[held[0]:held[0] + 99]
+    flood = flood[:51] + struct.pack(">f", 60) + flood[55:]
+    size_, first = 59, at(4) + 4                                       # cameras: each has to ask the one before
+    cameras = struct.unpack_from(">i", hard, at(4))[0]
+    last = hard[first + (cameras - 1) * size_:first + cameras * size_]
+    end = struct.unpack_from(">i", last)[0]
+    row = b"".join(word(end + 1 + k) + b"\x02" + last[5:] for k in range(50000))
+    # A note whose end lies within one millisecond in which the route goes very far: the last digit decides how many points that are.
+    fine = bytearray(hard)
+    struct.pack_into(">ff", fine, at(0), 410, 410)
+    struct.pack_into(">i", fine, tempos + 2 + 4, 24)
+    final = notes[-1][0]
+    struct.pack_into(">i", fine, final, 318480)
+    fine[final + 4:final + 6] = b"\x03\x00"
+    struct.pack_into(">f", fine, final + 51, 13.446818351745605)
+    x, y, z = path[-1][1:]
+    fine = grown(at(2) + 4 + corners * size, b"".join(struct.pack(">ifff", t, p, y, z) for t, p in ((352097, x), (352098, x + 9600), (420000, x + 9600))), at(2), 3, base=bytes(fine))
+    early = bytearray(hard)                                            # all corners in the second half come at the same moment
+    for i in range(corners // 2, corners):
+        struct.pack_into(">i", early, at(2) + 4 + i * size, path[corners // 2][0])
+    early = bytes(early)
+    cases = {"nothing": {"hard.dat": hard}, "a size that overflows": {"hard_ext.dat": b"\x03\x7f\xff\xff\xff" + word(99999) + b"\x02" + word(200) + b"\xff" + b"\x7f" * 199},
+             "a row of cameras": {"hard.dat": grown(first + cameras * size_, row, at(4), 50000)}, "the last digit": {"hard.dat": fine}, "behind the end": {"hard_ext.dat": b"\x03" + word(0) + word(99999) + b"\x02" + word(200) + b"\xff" + b"\x7f" * 199}, "kind 7": {"hard.dat": kind(7)}, "kind 8": {"hard.dat": kind(8)}, "kind 11": {"hard.dat": kind(11)}, "kind 13": {"hard.dat": kind(13)}, "a route that ends early": {"hard.dat": early},
+             "a jump of the route": {"hard.dat": grown(at(2) + 4 + (jump + 1) * size, far, at(2), 8)}, "two tempos": {"hard.dat": bytes(twice)}, "a motion": {"hard.dat": bytes(motion)},
+             "a flood of long notes": {"hard.dat": grown(held[0], flood * (19000 - many), at(3) + 4, 19000 - many)}}
+    files = []
+    for i, (name, change) in enumerate(cases.items()):
+        parts = {**whole, **change}
+        parts["song.json"] = json.dumps(dict(json.loads(whole["song.json"]), id=f"harmful-{i:04d}")).encode()
+        files.append(folder / f"{i}.gcsong")
+        with zipfile.ZipFile(files[-1], "w", zipfile.ZIP_DEFLATED) as z:
+            for n, data in parts.items():
+                z.writestr(n, data)
+    began = time.time()
+    said = {n: call("SongCheck.exe", f)[1].strip().split("\t")[-1] for n, f in zip(cases, files)}
+    wanted = {"nothing": "sum", "a size that overflows": "behind its end", "a row of cameras": "cameras in a row", "the last digit": "longer part of the route", "behind the end": "behind its end", "kind 7": "kind of note", "kind 8": "kind of note", "kind 11": "kind of note", "kind 13": "kind of note", "a route that ends early": "route ends before", "a jump of the route": "longer part of the route", "two tempos": "longer part of the route", "a motion": "a motion", "a flood of long notes": "o"}
+    ok(all(wanted[n] in s and ("level" in s) == (n == "nothing") for n, s in said.items()) and time.time() - began < 30, f"{len(cases) - 1} harmful songs are refused, and the one that they are made of is not, in {time.time() - began:.1f} s: {said}")
+    _, code, log = game("game-harmful", folder, frames=5000)
+    ok(code == 0 and log.count("is left out") == len(cases) - 1, "and the game leaves all of them out")
+    # Music that cannot be read: Play.exe says so, and in the game it is silent. The game goes on.
+    silent = WORK / "songs-silent"
+    shutil.rmtree(silent, ignore_errors=True)
+    silent.mkdir()
+    name = next(n for n in whole if n.startswith("music."))
+    with zipfile.ZipFile(silent / "a.gcsong", "w") as z:
+        for n, data in whole.items():
+            z.writestr(n, b"\0" * 16 + data[16:] if n == name else data)
+    code, said = call("SongCheck.exe", silent / "a.gcsong")
+    _, code2, log = game("game-silent", silent, "test.song=2000:2", frames=9000)
+    ok(code == 1 and "music" in said and code2 == 0 and "the music is damaged" in log and "Start CResultTask" in log and "Failed" not in log, f"damaged music is found, and the game plays the song without it: {said.strip()[-60:]}")
 
 
 def played(song):
@@ -648,7 +776,7 @@ class Ai:
         return self.p.wait(20)
 
 
-def helper(music, seen):
+def helper(music, seen, song):
     """Part 8."""
     f = WORK / "ai"
     shutil.rmtree(f, ignore_errors=True)
@@ -711,6 +839,34 @@ def helper(music, seen):
         ok(again == [True, False, True], "into the game, and over an older one only when that is said")
         undone = json.loads(a.tool("undo", steps=50)[0] * a.tool("get_song")[1])
         ok(undone["difficulties"][2]["notes"] == 0 and a.tool("undo", steps=50, redo=True)[0], "everything can be undone")
+        def saved():
+            """Saves the song and reads what the file has: its names, title, and the bytes of the cover."""
+            said = a.tool("save_song")[1]
+            with zipfile.ZipFile(said.split("Saved: ")[1]) as z:
+                return said.split("Saved: ")[1], json.loads(z.read("song.json"))["title"], next((z.read(n) for n in z.namelist() if n.startswith("cover.")), b"")
+        pictures = []
+        for color in ((200, 30, 30), (30, 30, 200)):
+            pictures.append(f / f"cover{len(pictures)}.png")
+            Image.new("RGB", (300, 300), color).save(pictures[-1])
+        a.tool("set_song", cover_file=str(pictures[0]))
+        _, _, one = saved()
+        a.tool("set_song", cover_file=str(pictures[1]))
+        _, _, two = saved()
+        a.tool("undo", steps=1)
+        _, _, back = saved()
+        ok(one and two and one != two and back == one, "the cover before comes back with undo")
+        a.tool("set_song", title="あ" * 150, artist="é" * 300)
+        file, title, _ = saved()
+        code, check = call("SongCheck.exe", file)
+        ok(code == 0 and title == "あ" * 66, "a title that is too long is cut between two letters, and the file can be opened")
+        far = [a.tool("open_song", file=p, discard_changes=True) for p in ("\\\\127.0.0.1\\nix\\a.gcsong", "//127.0.0.1/nix/a.wav", "\\\\?\\C:\\a.gcsong", "a.gcsong")] + [a.tool("set_song", cover_file="\\\\127.0.0.1\\nix\\a.png")]
+        ok(not any(x[0] for x in far) and all("on this computer" in x[1] for x in far), "files on other computers are refused")
+        old = pathlib.Path(file).read_bytes()
+        good = a.tool("open_song", file=file, discard_changes=True)[0]
+        a.tool("set_song", artist="AI")
+        saved()
+        ok(good and pathlib.Path(file + ".bak").read_bytes() == old, "before an AI program saves over a file that it has opened, the old one is kept")
+        a.tool("open_song", file=str(song), discard_changes=True)
         if seen:
             good, said, pictures = a.tool("look", places=[{"bar": n} for n in (4, 9, 14)])
             one = a.tool("look", places=[{"bar": 9, "beat": 2}])[2]
@@ -756,10 +912,11 @@ def main():
     wild()
     song = editor(music)
     damaged(song)
+    harmful(song)
     folder = played(song)
     scores(song, folder)
     known()
-    helper(music, "--seen" in sys.argv)
+    helper(music, "--seen" in sys.argv, song)
     if "--seen" in sys.argv:
         live(song)
     print(f"{faults} faults")

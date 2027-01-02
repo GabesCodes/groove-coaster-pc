@@ -23,6 +23,11 @@ does what a bad network does.
     addresses. The router is `fake_router.py`.
 12. talk: two players who are only this test use the talk and the queue of a real host: texts, stickers, songs that are added, taken out,
     too many, not theirs, and everything in a form that is wrong.
+15. early: the host's game ends at the beginning of a long song in a room for the internet. The friend finishes it, sees the result, goes into
+    another room, and his game ends as it should.
+16. goes: the host leaves the match on the screen for the difficulty. The other one still gets his song.
+17. liar: a host who is only this test begins a match without a song, tells wild numbers, and names songs that nobody has. Then a true one runs.
+18. left: a router that keeps ports open for ever. A game that was ended from outside leaves its port open, and the next one closes it.
 14. browse: the page that finds songs, by hand in a real host's room, alone and in a wide window. Each choice comes into the queue once, the
     page goes on where it was left, a text that was begun stays, and friends are heard meanwhile.
 13. doors: strangers at the open port of such a room: silent ones, wrong rooms, noise, floods, and one who knows the room but not its secret.
@@ -33,6 +38,7 @@ half a second. What a player pressed himself is recorded as always, and gives th
 import argparse
 import base64
 import concurrent.futures
+import hashlib
 import os
 import pathlib
 import random
@@ -471,6 +477,133 @@ def leave(expect):
     ended("leave", expect, 1)
 
 
+def early(expect):
+    """Part 15."""
+    look, router = next(ports), Router()
+    host, invitation = invited("early-host", look, router, "link.difficulty=2", "link.players=2", "link.songs=184")
+    guest = Player("early-guest", look, 75, "link.difficulty=1", code=invitation)
+    ran = guest.reach("the song of match 1 runs")
+    time.sleep(3)
+    host.process.kill()
+    host.process.wait()
+    code = guest.finish(300)
+    expect(ran and code == 0 and list(guest.results()) == [1] and "Stopped" not in guest.log(),
+           f"early: the friend plays on without the host, {list(guest.results().values())} points, exit code {code}")
+    router.close()
+
+
+def goes(expect):
+    """Part 16."""
+    look = next(ports)
+    # His menu opens on the screen for the difficulty. The third line from below is "Leave the match".
+    host = Player("goes-host", look, 76, "link.difficulty=2", host=True, rounds=5, options=("--repeat", "CDifficultyTask+40-43:100000:1024", "--panel", "UUUB"))
+    host.reach("a room is open")
+    guest = Player("goes-guest", look, 77, "link.difficulty=1", rounds=5)
+    left = host.reach("leaves match 1")
+    ran = guest.reach("the song of match 1 runs", 60)
+    alive = host.process.poll() is None and guest.process.poll() is None
+    expect(left and ran and alive and "the connection is lost" not in guest.log(), f"goes: the host leaves before the song, and the other one plays it: {left}, {ran}")
+    for p in (host, guest):
+        p.process.kill()
+
+
+class Liar:
+    """A host with a relay of its own, who is only this test. Speaks with one game."""
+
+    def __init__(self):
+        """Opens a port."""
+        self.ear = socket.create_server(("127.0.0.1", 0))
+        self.port, self.s = self.ear.getsockname()[1], None
+
+    def welcome(self):
+        """Lets the game in as the second player. Everything that it says is read and forgotten."""
+        self.ear.settimeout(90)
+        self.s, _ = self.ear.accept()
+        head = b""
+        while b"\r\n\r\n" not in head:
+            head += self.s.recv(4096)
+        key = re.search(rb"Sec-WebSocket-Key: *(\S+)", head, re.I)[1]
+        accept = base64.b64encode(hashlib.sha1(key + b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest()).decode()
+        self.s.sendall(f"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n".encode())
+        threading.Thread(target=self.forget, daemon=True).start()
+        self.frame(b"W\x01\x03")
+
+    def forget(self):
+        """Reads."""
+        try:
+            while self.s.recv(65536):
+                pass
+        except OSError:
+            pass
+
+    def frame(self, data):
+        """Something from the relay."""
+        self.s.sendall(b"\x82" + (bytes([len(data)]) if len(data) < 126 else b"\x7e" + struct.pack(">H", len(data))) + data)
+
+    def say(self, letter, *numbers):
+        """A message of the host."""
+        self.frame(b"M\x00" + letter + b"".join(map(number, numbers)))
+
+
+def liar(expect):
+    """Part 17."""
+    false = Liar()
+    guest = Player("liar-guest", next(ports), 78, "link.difficulty=1", f"link.relay=ws://127.0.0.1:{false.port}")
+    false.welcome()
+    false.frame(b"M\x00c" + number(VERSION) + number(1) + number(4) + b"LIAR" + number(6) + number(2) + number(2))
+    false.say(b"s", 3, 0, 0, 2, 5, 0)
+    false.say(b"g", 0, 0)                                              # no song, and then a match with it
+    false.say(b"b", 5, 0xffffffff, 15)
+    time.sleep(2)
+    for song in (40001, 65536, 1, 900):                                # songs that nobody has, and one that is none
+        false.say(b"g", song, 6)
+    false.say(b"s", 3, 0, 0xfffffe, 2, 5, 0)                           # numbers from which nobody could go on
+    false.say(b"g", 412, 0xfffffe)
+    false.say(b"b", 0xffffff, 411, 3)
+    time.sleep(3)
+    alive = guest.process.poll() is None
+    false.say(b"g", 412, 7)
+    known = guest.reach("the song is 411")
+    time.sleep(2)
+    false.say(b"b", 8, 411, 3)
+    begins = guest.reach("match 8 begins, song 411")
+    false.say(b"o", 8, 1)
+    ran = guest.reach("the song of match 8 runs", 60)
+    log = guest.log()
+    expect(alive and known and begins and ran and "match 5 begins without this player" in log and "match 16777215" not in log and "Stopped" not in log,
+           f"liar: matches without a song and wild numbers do nothing, and a true match still runs: {alive}, {known}, {begins}, {ran}")
+    guest.process.kill()
+
+
+def left_open(expect):
+    """Part 18."""
+    look, router = next(ports), Router(permanent=True)
+    host, _ = invited("left-host", look, router)
+    port = int(re.search(r"for the internet is open on port (\d+)", host.log())[1])
+    noted = False
+    for _ in range(100):
+        noted = f"link.left={port}" in (host.folder / "pc.ini").read_text()
+        if noted:
+            break
+        time.sleep(.05)
+    host.process.kill()
+    host.process.wait()
+    stays = port in router.open
+    after = Player("left-after", look, 79, "link.auto=0", f"link.left={port}", f"link.router={router.ask}")
+    closed = after.reach(f"port {port} is closed again", 60)
+    time.sleep(.5)
+    expect(noted and stays and closed and not router.open and "link.left=0" in (after.folder / "pc.ini").read_text(), f"left: the port of a game that was ended is closed by the next one: {noted}, {stays}, {closed}")
+    # A port that somebody else has got meanwhile stays his.
+    after.process.kill()
+    router.open[port], router.names[port] = ("127.0.0.9", port, 0), "Somebody else"
+    other = Player("left-other", look, 80, "link.auto=0", f"link.left={port}", f"link.router={router.ask}")
+    other.reach("Start CSelectMusicTask")
+    time.sleep(2)
+    expect(port in router.open and "link.left=0" in (other.folder / "pc.ini").read_text(), "left: a port that belongs to somebody else now is left alone")
+    other.process.kill()
+    router.close()
+
+
 def menus(expect):
     """Part 9."""
     look = next(ports)
@@ -751,7 +884,7 @@ def strangers(expect):
 
 def main():
     """Runs the test. Exit code 1 with a fault."""
-    parts = {"plain": plain, "four": four, "lag": lag, "loss": loss, "cut": cut, "guest": guest_ends, "host": host_ends, "leave": leave, "menus": menus, "strangers": strangers, "internet": internet, "talk": talk, "browse": browse, "doors": doors}
+    parts = {"plain": plain, "four": four, "lag": lag, "loss": loss, "cut": cut, "guest": guest_ends, "host": host_ends, "leave": leave, "early": early, "goes": goes, "liar": liar, "left": left_open, "menus": menus, "strangers": strangers, "internet": internet, "talk": talk, "browse": browse, "doors": doors}
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--only", nargs="*", choices=parts, default=list(parts))
     parser.add_argument("--exe", default=str(EXE))

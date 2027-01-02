@@ -251,6 +251,16 @@ public:
         load();
         return true;
     }
+    /** Looks for the controllers again: one was plugged in, switched on, or is gone. They are counted as at the start, so a booster may find its controller now. */
+    void look(){
+        if(!api)return;
+        for(auto& s:sticks)if(s.handle)s.handle->Unacquire();
+        sticks={};count=0;
+        api->EnumDevices(DI8DEVCLASS_GAMECTRL,foundStick,this,DIEDFL_ATTACHEDONLY);
+        load();
+    }
+    /** How many controllers there are. */
+    int controllers()const{return count;}
     /**
      * Reads all devices. Called once per frame.
      * @return Ten bits for what is held now, as in the head of this file. 0 while the window is not in front.

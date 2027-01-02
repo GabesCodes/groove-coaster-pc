@@ -23,6 +23,9 @@ void keepLog(const wchar_t* folder);
  * @param folder  Folder of the profile.
  */
 void openSettings(const wchar_t* folder);
+/** Files with settings that could not be read at the start, a line for each, or nothing. They stay as they are, and nothing of this session is kept in them.
+ * After cardFolder(). The answer is given once. */
+std::wstring settingsTrouble();
 /**
  * The folder of the card that is in use. Made if it is not there yet: the game then asks for a name, as for any new card.
  * After openSettings(), and after the command line has set `card.use`.

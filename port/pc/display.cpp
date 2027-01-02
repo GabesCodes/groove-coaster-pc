@@ -80,6 +80,8 @@ void watchSpeed(){
     const double ms=double(now-lastFrame)*1000/double(rate);
     lastFrame=now;
     if(!paced||ms>100)return;
+    // Behind other windows the game gets less of the computer. That says nothing about the graphics card.
+    if(GetForegroundWindow()!=flow::window&&!setting("pace.hertz",0)){watched=slowFrames=0;return;}
     // In a match only the running song counts, and not its first ten seconds, in which the copies of the friends' games catch up.
     // Friends must not lose their picture for that.
     const bool match=matchOn();
@@ -195,6 +197,36 @@ bool show(float part){
     cost=cost?cost*.9+took*.1:took;
     return !lost;
 }
+/** How often the monitor with the window shows a picture in a second, as exactly as Windows knows it. 0 if unknown. */
+double hertzOf(HMONITOR screen){
+    MONITORINFOEXW info{};
+    info.cbSize=sizeof info;
+    if(!GetMonitorInfoW(screen,&info))return 0;
+    UINT32 paths=0,modes=0;
+    if(GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS,&paths,&modes)==ERROR_SUCCESS){
+        std::vector<DISPLAYCONFIG_PATH_INFO> path(paths);
+        std::vector<DISPLAYCONFIG_MODE_INFO> mode(modes);
+        if(QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS,&paths,path.data(),&modes,mode.data(),nullptr)==ERROR_SUCCESS)for(UINT32 i=0;i<paths;++i){
+            DISPLAYCONFIG_SOURCE_DEVICE_NAME name{};
+            name.header={DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,sizeof name,path[i].sourceInfo.adapterId,path[i].sourceInfo.id};
+            const auto& r=path[i].targetInfo.refreshRate;
+            if(DisplayConfigGetDeviceInfo(&name.header)==ERROR_SUCCESS&&!wcscmp(name.viewGdiDeviceName,info.szDevice)&&r.Denominator&&r.Numerator)return double(r.Numerator)/r.Denominator;
+        }
+    }
+    DEVMODEW m{};
+    m.dmSize=sizeof m;
+    return EnumDisplaySettingsW(info.szDevice,ENUM_CURRENT_SETTINGS,&m)&&m.dmDisplayFrequency>1?m.dmDisplayFrequency:0;
+}
+/** The same for the monitor that has the window now. Asks again when the window is on another one, and now and then outside of songs. */
+double hertzNow(){
+    static HMONITOR known=nullptr;
+    static double hertz=0;
+    static ULONGLONG asked=0;
+    const HMONITOR screen=MonitorFromWindow(flow::window,MONITOR_DEFAULTTONEAREST);
+    const auto now=GetTickCount64();
+    if(screen!=known||(now-asked>3000&&!flow::hasTask("CGameMainTask"))){known=screen;asked=now;hertz=hertzOf(screen);}
+    return hertz;
+}
 /** When the monitor shows its next picture after a moment, and how far they are apart. In ticks. False if unknown. */
 bool monitor(long long after,long long& next,double& apart){
     if(const int hertz=setting("pace.hertz",0)){                       // for tests: a monitor that is not there
@@ -206,6 +238,8 @@ bool monitor(long long after,long long& next,double& apart){
     t.cbSize=sizeof t;
     if(FAILED(DwmGetCompositionTimingInfo(nullptr,&t))||!t.qpcRefreshPeriod)return false;
     apart=double(t.qpcRefreshPeriod);
+    // Windows tells this about the main monitor. On another one only its own rate counts. When it shows its pictures, flipSeen() may know.
+    if(const double hertz=hertzNow();hertz>20&&std::abs(double(rate)/apart/hertz-1)>.01)apart=double(rate)/hertz;
     const double steps=std::ceil(double(after-(long long)t.qpcVBlank)/apart);
     next=(long long)t.qpcVBlank+(long long)(steps*apart);
     // Past the compositor only DXGI knows when the monitor takes its pictures.
@@ -220,6 +254,7 @@ IDirect3DDevice9* openDisplay(IDirect3DDevice9* real){
     return recordOn(real);
 }
 void dropDisplay(){states.Reset();large.Reset();deep.Reset();chain.Reset();largeScale=0;shown=false;dropTape();dropFlip();dropWide();dropHd();dropLink();if(hiddenCopy()&&!living())closeHandOver();}
+void driverGone(){flow::fail("The driver of the graphics card was restarted. Finished songs are saved. Start the game again.");}
 void expectShot(bool yes){expected=yes;}
 int pictureScale(){return std::clamp(setting("picture.scale",1),1,3);}
 bool smoothMotion(){return setting("picture.smooth",0)!=0;}
@@ -227,9 +262,7 @@ int monitorRate(){
     long long next=0;
     double apart=0;
     if(rate&&monitor(clock(),next,apart)&&apart>0)return int(std::lround(double(rate)/apart));
-    DEVMODEW m{};
-    m.dmSize=sizeof m;
-    return EnumDisplaySettingsW(nullptr,ENUM_CURRENT_SETTINGS,&m)?int(m.dmDisplayFrequency):0;
+    return int(std::lround(hertzNow()));
 }
 void tryAgain(){broken=tooSmooth=false;mostScale=3;watched=slowFrames=0;}
 void keepsTime(bool yes){paced=yes;}

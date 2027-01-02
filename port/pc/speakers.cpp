@@ -837,7 +837,14 @@ public:
         always=setting("sound.always",0)!=0;
         if(const auto file=settingText("sound.tape","");!file.empty()&&!tape)tape=_fsopen(file.c_str(),"wb",_SH_DENYWR);
         wanted=soundWay();
-        if(wanted==WAY_ARCADE)return openReal();
+        if(wanted==WAY_ARCADE){
+            const HRESULT opened=openReal();
+            if(SUCCEEDED(opened))return DS_OK;
+            // No loudspeakers, or DirectSound does not work. The game would wait for its sounds and then not run at all. The newer way counts the time without
+            // loudspeakers, and takes them when they come. What the player has chosen stays for the next start.
+            flow::note("DirectSound does not open: %08x. Without loudspeakers the modern way takes its place",unsigned(opened));
+            wanted=WAY_SHARED;
+        }
         mixer=std::thread(run);
         return DS_OK;
     }
@@ -863,8 +870,14 @@ void setSoundWay(SoundWay way){
     const int before=wanted.exchange(way);
     if(way==WAY_ARCADE){
         endMixer();
-        std::lock_guard g(lock);
-        if(const HRESULT h=openReal();FAILED(h))flow::note("DirectSound does not open: %08x",unsigned(h));
+        std::unique_lock g(lock);
+        if(const HRESULT h=openReal();FAILED(h)){                      // as at the start, see SetCooperativeLevel()
+            flow::note("DirectSound does not open: %08x. The modern way takes its place",unsigned(h));
+            g.unlock();
+            wanted=WAY_SHARED;
+            mixer=std::thread(run);
+            return;
+        }
         for(auto* v:voices)v->enterReal();
     }else if(before==WAY_ARCADE){
         {

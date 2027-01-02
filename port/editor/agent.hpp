@@ -210,12 +210,19 @@ class Agent {
     }
     /** The person sees the difficulty that is worked on. */
     void show(int d){a.level=d;a.chosen.clear();a.effect=-1;a.refreshClicks();a.again=true;}
+    /** A file that an AI program names. Never one on another computer: Windows would tell that computer who the person is, just by looking. */
+    static fs::path onThisComputer(const std::string& name){
+        const fs::path f(wide(name));
+        const auto& w=f.native();
+        if(w.size()<3||w[1]!=L':'||(w[2]!=L'\\'&&w[2]!=L'/')||GetDriveTypeW((w.substr(0,2)+L"\\").c_str())==DRIVE_REMOTE)throw Trouble{"Only files on this computer can be opened, with their whole path, such as C:\\Music\\song.mp3."};
+        return f;
+    }
     std::string setSong(const Json& j){
         auto s=a.song;
         const auto was=s;
-        if(has(j,"title"))s.title=j["title"].value.substr(0,90);
-        if(has(j,"artist"))s.artist=j["artist"].value.substr(0,90);
-        if(has(j,"made_by"))s.charter=j["made_by"].value.substr(0,90);
+        if(has(j,"title"))s.title=fitting(j["title"].value);
+        if(has(j,"artist"))s.artist=fitting(j["artist"].value);
+        if(has(j,"made_by"))s.charter=fitting(j["made_by"].value);
         if(has(j,"volume"))s.volume=whole(j,"volume",5,100);
         if(has(j,"tempo")){s.tempo=std::round(number(j,"tempo",40,400)*1000)/1000;s.settle();}
         if(has(j,"first_beat_ms")){s.first=number(j,"first_beat_ms",-5000,600000)/1000;if(s.shift()<-.5||s.shift()+s.sound<.8)s.settle();}
@@ -227,7 +234,11 @@ class Agent {
         if(has(j,"preview_from_seconds")){s.from=number(j,"preview_from_seconds",0,s.end-3);s.to=std::min(s.end,std::max(s.to,s.from+3));}
         if(has(j,"preview_to_seconds"))s.to=number(j,"preview_to_seconds",s.from+2.5,s.end+.01);
         for(int d=0;d<4;++d)if(has(j["levels"],kLevelNames[d]))s.level[d]=whole(j["levels"],kLevelNames[d],0,15);
-        if(has(j,"cover_file")){a.coverFrom(fs::path(wide(j["cover_file"].value)));if(!a.dialog.buttons.empty()){a.dialog={};throw Trouble{"The cover cannot be read. Nothing was changed."};}}
+        if(has(j,"cover_file")){
+            a.coverFrom(onThisComputer(j["cover_file"].value));
+            if(!a.dialog.buttons.empty()){a.dialog={};throw Trouble{"The cover cannot be read. Nothing was changed."};}
+            s.art=a.song.art;
+        }
         a.change([&]{a.song=s;});
         a.side=App::SIDE_SONG;
         return tell("The song's data was changed.");
@@ -290,16 +301,15 @@ class Agent {
         };
     }
     void openFile(const Json& j){
-        const fs::path f(wide(j["file"].value));
+        const auto f=onThisComputer(j["file"].value);
         std::error_code e;
         auto ending=lower(utf8(f.extension().wstring()));
         if(!f.is_absolute()||!fs::is_regular_file(f,e))throw Trouble{"There is no such file: "+j["file"].value};
         static constexpr const char* kinds[]={".gcsong",".mp3",".wav",".flac",".m4a",".aac",".wma",".opus",".ogg"};
         if(std::none_of(std::begin(kinds),std::end(kinds),[&](auto* k){return ending==k;}))throw Trouble{"The editor opens .gcsong and music files."};
         if(a.open&&a.dirty&&!yes(j,"discard_changes"))throw Trouble{"The song that is open has changes that were not saved. Save it, or ask the person whether they can be thrown away."};
-        a.dirty=false;
-        a.openAny(f);
-        after([this]{return done(overview());});
+        a.openAny(f,true);
+        after([this]{a.backup=!a.file.empty();return done(overview());});
     }
     void intoGame(const Json& j){
         const auto l=a.lacks();

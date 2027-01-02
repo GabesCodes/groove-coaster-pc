@@ -55,8 +55,8 @@ std::shared_ptr<Bitmap> smallCover(const std::string& bytes){
     draw.DrawImage(&image,Rect(0,0,96,96),(int(w)-side)/2,(int(h)-side)/2,side,side,UnitPixel);
     return out;
 }
-/** Reads and checks a song like the game does. Never throws: what is wrong stands in OwnSong::fault. */
-OwnSong lookAt(const fs::path& file,const std::set<std::string>& models){
+/** Reads and checks a song like the game does, and its music too. Never throws: what is wrong stands in OwnSong::fault. */
+OwnSong lookInto(const fs::path& file,const std::set<std::string>& models){
     OwnSong s;
     s.file=file;
     s.title=file.stem().wstring();
@@ -65,7 +65,9 @@ OwnSong lookAt(const fs::path& file,const std::set<std::string>& models){
         const auto a=custom::about(p);
         s.title=wide(a.title);s.artist=wide(a.artist);s.id=a.id;
         for(const char* c:{"cover.png","cover.jpg"})if(!s.cover&&p.has(c))s.cover=smallCover(p.read(c,20u<<20));
-        if(!p.has("music.gcm")&&!p.has("music.opus")&&!p.has("music.wav"))custom::refuse("the music is missing");
+        const auto music=std::find_if(std::begin(custom::kMusic),std::end(custom::kMusic),[&](auto* n){return p.has(n);});
+        if(music==std::end(custom::kMusic))custom::refuse("the music is missing");
+        custom::lookAtMusic(*music,custom::bytesOf(p.read(*music,100u<<20)));
         const auto there=[&](std::string n){
             for(char& c:n)if(c>='A'&&c<='Z')c=char(c+32);
             return models.empty()||models.contains(n);
@@ -79,6 +81,25 @@ OwnSong lookAt(const fs::path& file,const std::set<std::string>& models){
     }catch(const custom::Refused& r){s.fault=wide(r.why);}
     catch(const std::exception&){s.fault=L"the file cannot be read";}
     if(!s.fault.empty())s.fault[0]=wchar_t(towupper(s.fault[0]));
+    return s;
+}
+/** What lookInto() has found in a file, for as long as the file stays as it is. */
+struct SeenSong {
+    std::uintmax_t size;               ///< Its size then.
+    fs::file_time_type time;           ///< When it was changed last.
+    size_t models;                     ///< How many models of the game were known.
+    OwnSong song;                      ///< What was found.
+};
+std::mutex seenLock;                   ///< Guards #seenSongs.
+std::map<fs::path,SeenSong> seenSongs; ///< By file.
+/** The same as lookInto(), but remembers what it found as long as the file stays as it is. From any thread. */
+OwnSong lookAt(const fs::path& file,const std::set<std::string>& models){
+    std::error_code e,f;
+    const auto size=fs::file_size(file,e);
+    const auto time=fs::last_write_time(file,f);
+    if(!e&&!f){std::lock_guard l(seenLock);if(const auto it=seenSongs.find(file);it!=seenSongs.end()&&it->second.size==size&&it->second.time==time&&it->second.models==models.size())return it->second.song;}
+    auto s=lookInto(file,models);
+    if(!e&&!f){std::lock_guard l(seenLock);if(seenSongs.size()>3000)seenSongs.clear();seenSongs.insert_or_assign(file,SeenSong{size,time,models.size(),s});}
     return s;
 }
 /** Reads the folder again, in a thread of its own. */
@@ -111,7 +132,7 @@ void readSongs(){
     }).detach();
 }
 /** Lets go of all covers, before GDI+ ends. */
-void forgetSongs(){std::lock_guard l(songsLock);++songsTurn;ownSongs.clear();}
+void forgetSongs(){std::scoped_lock l(songsLock,seenLock);++songsTurn;ownSongs.clear();seenSongs.clear();}
 /** Scrolls the list. */
 void scrollSongs(int by){
     std::lock_guard l(songsLock);
@@ -246,6 +267,6 @@ void View::songs(){
         box(954,250,6,high,field,3);
         box(954,250+(high-bar)*songsTop/(n-SongLines),6,bar,accent,3);
     }
-    label(L"They are in the song list and in \"Find a song\" under Custom. They have their own scores and add nothing to missions, trophies or coins.",40,556,920,34,14,muted);
+    label(L"They have a folder of their own in the song list. They have their own scores, unlock nothing, and add nothing to missions, trophies or coins.",40,556,920,34,14,muted);
 }
 }

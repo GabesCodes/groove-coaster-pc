@@ -83,13 +83,19 @@ inline std::string pack(const std::vector<short>& in){
     }
     return out;
 }
+/** How many samples of a channel a file has. 0 when it is damaged. `most` is the most that there may be. */
+inline size_t length(std::span<const unsigned char> d,size_t most){
+    if(d.size()<8||d[0]!='G'||d[1]!='C'||d[2]!='M'||d[3]!='1')return 0;
+    const size_t all=size_t(d[4])<<24|size_t(d[5])<<16|size_t(d[6])<<8|d[7];
+    return all&&all<=most&&d.size()==8+(all+kFrame-1)/kFrame*32+(all/kFrame*256+(all%kFrame+kSlice-1)/kSlice)*16?all:0;
+}
 /** Unpacks it. Empty when it is damaged. `most` is the most samples of a channel. */
 inline std::vector<short> unpack(std::span<const unsigned char> d,size_t most){
     size_t at=4;
     const auto take=[&](int n){std::uint64_t v=0;while(n--)v=v<<8|d[at++];return v;};
-    if(d.size()<8||d[0]!='G'||d[1]!='C'||d[2]!='M'||d[3]!='1')return {};
-    const size_t all=size_t(take(4));
-    if(!all||all>most||d.size()!=8+(all+kFrame-1)/kFrame*32+(all/kFrame*256+(all%kFrame+kSlice-1)/kSlice)*16)return {};
+    const size_t all=length(d,most);
+    if(!all)return {};
+    at=8;
     std::vector<short> out(all*2);
     for(size_t from=0;from<all;from+=kFrame){
         const int n=int(std::min<size_t>(kFrame,all-from));

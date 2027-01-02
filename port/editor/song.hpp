@@ -88,8 +88,14 @@ constexpr int kCameraCount=int(std::size(kCameras));
 inline constexpr const char* kMoves[]={"Straight","Waves","Corners","Circles","Spiral climb","Hills","Zigzag","Loop","Stairs","Figure eight","Dive","Wild ride"};
 constexpr int kMoveCount=int(std::size(kMoves));
 inline constexpr const char* kLevelNames[4]={"Simple","Normal","Hard","Extra"};
+/** A cover, as it stands in the file of the song. */
+struct Art {
+    std::string kind,                  ///< `png` or `jpg`.
+        bytes;                         ///< The picture.
+};
 /** A song. */
 struct Song {
+    std::shared_ptr<const Art> art;    ///< The cover, NULL for none. It belongs to the steps of undo like everything else here. Sound::cover is what the file gets.
     std::string id,                    ///< See custom::About.
         title,                         ///< Title.
         artist,                        ///< Artist.

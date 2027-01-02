@@ -11,6 +11,8 @@
 #include <utility>
 #include <xinput.h>
 
+/** In `controls.cpp`. */
+namespace flow {int lookForControllers();}
 namespace pc {
 namespace {
 using namespace shortcuts;
@@ -78,9 +80,10 @@ void prepare(){
         flow::note("Shortcut: %s is %s",plain(kNames[a]).c_str(),plain(text).c_str());
     }
 }
+bool started=false;                ///< #others is running.
+ULONGLONG plugged=0;               ///< When Windows has told of a new device, or one that is gone. 0 for nothing to do.
 /** Fills #seen. */
 void lookAround(){
-    static bool started=false;
     if(flow::testPresses()){seen={};for(auto& p:seen.pads)for(auto& hat:p.rgdwPOV)hat=0xffffffffu;return;}
     if(!std::exchange(started,true))others.start(flow::window,GetModuleHandleW(nullptr));
     others.read();                 // notices whether the window is in front
@@ -129,6 +132,16 @@ void act(unsigned fired){
     constexpr std::pair<Action,int> keys[]{{FIND,VK_F3},{LINK,VK_F7},{OPTIONS,VK_F1},{RECORDS,VK_F2},{MISSIONS,VK_F4},{COURSES,VK_F6},{RESTART,VK_F5}};
     for(auto& [a,key]:keys)if(fired>>a&1)pressShortKey(key);
 }
+}
+void controllersChange(){plugged=GetTickCount64();}
+void watchControllers(){
+    // Windows tells it several times for one controller, and before it can be opened. In a song nothing may stop the game, so it waits for the end.
+    if(!plugged||GetTickCount64()-plugged<1000||flow::hasTask("CGameMainTask"))return;
+    plugged=0;
+    const int there_=flow::lookForControllers();
+    if(there_<0)return;
+    if(started)others.look();
+    flow::note("Controllers: %d now",there_);
 }
 void readWithShortcuts(){
     prepare();

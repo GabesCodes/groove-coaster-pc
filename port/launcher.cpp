@@ -28,12 +28,15 @@ namespace Gdiplus {using std::min;using std::max;}
 #include <fstream>
 #include <map>
 #include <mutex>
+#include <set>
 #include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
 #include "version.hpp"
+#include "one_game.hpp"
 #include "custom/package.hpp"
+#include "custom/sound.hpp"
 namespace fs=std::filesystem;
 namespace {
 constexpr wchar_t name[]=L"Groove Coaster 4MAX"; ///< Title of all message boxes.

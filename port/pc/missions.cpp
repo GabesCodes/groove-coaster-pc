@@ -463,6 +463,7 @@ void watchMissions(){
     const auto t=readTotals();
     if(!present){
         present=true;
+        CurrentSession()->ListSongs();                                 // the game only asks later which songs, levels and Extra charts are open
         notices.clear();
         if(!t.counts[COUNT_PLAYS]&&(earned()||setting("missions.day",0))){ // another card than the one that earned them
             flow::note("Missions: a new card, they begin again");

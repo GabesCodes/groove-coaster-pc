@@ -9,6 +9,7 @@
 #include <fstream>
 #include <set>
 #include <sstream>
+#include <utility>
 
 namespace fs=std::filesystem;
 namespace pc {
@@ -52,16 +53,54 @@ bool replace(const fs::path& path,const std::string& text){
     fs::rename(part,path,e);
     return !e;
 }
+/** What came of reading a file with settings. */
+enum Reading {READ_FINE,           ///< It was read, or there is none.
+    READ_LOCKED,                   ///< It is there, but cannot be opened: another program has it just now.
+    READ_BROKEN                    ///< There is something in it, but no setting, as after a power cut. Or nothing at all.
+};
 /** Reads a file with settings. Empty without one. */
-Values readValues(const fs::path& path){
+Values readValues(const fs::path& path,Reading* how=nullptr){
     Values out;
+    std::error_code e;
+    if(how)*how=READ_FINE;
     std::ifstream in(path);
+    if(!in&&how&&fs::exists(path,e)){*how=READ_LOCKED;return out;}
     for(std::string line;std::getline(in,line);){
         while(!line.empty()&&(line.back()=='\r'||line.back()==' '))line.pop_back();
         const auto at=line.find('=');
         if(line.empty()||line[0]=='#'||at==line.npos)continue;
         out[line.substr(0,at)]=line.substr(at+1);
     }
+    if(how&&out.empty()&&fs::exists(path,e))*how=READ_BROKEN;
+    return out;
+}
+std::set<fs::path> kept;           ///< Files that could not be read at the start. Nothing is written into them, because that would throw away what they have.
+std::wstring troubles;             ///< See settingsTrouble().
+/**
+ * Reads a file with settings at the start. A virus scanner or a program that copies files can have it for a moment, so it waits for that. One that
+ * is broken is set aside, and the copy from the last good start takes its place.
+ */
+Values readCarefully(const fs::path& path){
+    const auto copy=fs::path(path).concat(L".bak");
+    std::error_code e;
+    Reading how;
+    auto out=readValues(path,&how);
+    for(int i=0;how==READ_LOCKED&&i<20;++i){Sleep(100);out=readValues(path,&how);}
+    if(how==READ_LOCKED){
+        kept.insert(path);
+        flow::note("%s cannot be read and is left alone",path.filename().string().c_str());
+        troubles+=L"\n"+path.wstring();
+        return out;
+    }
+    if(how==READ_BROKEN){
+        auto good=readValues(copy);
+        if(good.empty())return out;
+        fs::copy_file(path,fs::path(path).concat(L".damaged"),fs::copy_options::overwrite_existing,e);
+        fs::copy_file(copy,path,fs::copy_options::overwrite_existing,e);
+        flow::note("%s was damaged, and its copy takes its place",path.filename().string().c_str());
+        return good;
+    }
+    if(!out.empty())fs::copy_file(path,copy,fs::copy_options::overwrite_existing,e);
     return out;
 }
 /** Number of the card in use. Anybody can write into the file, so a wrong number is the first card. */
@@ -89,7 +128,7 @@ bool belongsToCard(const std::string& name){
 Values& valuesFor(const std::string& name){
     if(!belongsToCard(name))return values;
     if(const int n=cardInUse();cardRead!=n){
-        ofCard=readValues(folderOfCard()/"card.ini");
+        ofCard=readCarefully(folderOfCard()/"card.ini");
         cardRead=n;
     }
     return ofCard;
@@ -147,8 +186,13 @@ void keepLog(const wchar_t* folder){
 }
 void openSettings(const wchar_t* folder){
     file=fs::path(folder)/"pc.ini";
-    values=readValues(file);
+    kept.clear();troubles.clear();
+    values=readCarefully(file);
     cardRead=-1;
+}
+std::wstring settingsTrouble(){
+    valuesFor("card.earn");        // the file of the card too
+    return std::exchange(troubles,{});
 }
 std::wstring cardFolder(){
     const auto folder=folderOfCard();
@@ -173,11 +217,17 @@ void set(const char* name,const std::string& value){
     if(const auto at=into.find(name);at!=into.end()&&at->second==value)return;
     into[name]=value;
     const bool card=&into==&ofCard;
+    const auto path=card?folderOfCard()/"card.ini":file;
+    if(kept.contains(path))return;
+    // Play.exe may have changed other settings since the start, such as the card for the next time. They stay: only this one is the game's business now.
+    auto all=file.empty()?Values{}:readValues(path);
+    if(all.empty())all=into;
+    all[name]=value;
     std::string text=card?"# What belongs to this card alone. The game and Play.exe write this file.\r\n":"# Settings of the PC edition. The game writes this file.\r\n";
-    for(auto& [n,v]:into)text+=n+"="+v+"\r\n";
+    for(auto& [n,v]:all)text+=n+"="+v+"\r\n";
     std::error_code e;
     if(card&&!file.empty())fs::create_directories(folderOfCard(),e);
-    if(file.empty()||!replace(card?folderOfCard()/"card.ini":file,text))flow::note("Cannot write %s",card?"card.ini":"pc.ini");
+    if(file.empty()||!replace(path,text))flow::note("Cannot write %s",card?"card.ini":"pc.ini");
 }
 void set(const char* name,int value){set(name,std::to_string(value));}
 

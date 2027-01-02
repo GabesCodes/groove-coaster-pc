@@ -13,6 +13,7 @@ display and with a profile of its own: the hands of a player come from the setti
 5. Without shortcuts nothing is different: the sticks together mark a favorite, as always.
 """
 import concurrent.futures
+import ctypes
 import pathlib
 import re
 import shutil
@@ -45,9 +46,26 @@ def play(name, shortcuts, hold, frames, *args):
     return code, (folder / "arcade.log").read_text(encoding="utf-8", errors="replace")
 
 
-def real():
+def tell_window(pid):
+    """Tells the game's window that a device was plugged in, as Windows does it."""
+    user, found = ctypes.WinDLL("user32"), []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
+    def each(window, _):
+        """Notes the windows of the game."""
+        owner = ctypes.c_uint32()
+        user.GetWindowThreadProcessId(ctypes.c_void_p(window), ctypes.byref(owner))
+        if owner.value == pid:
+            found.append(window)
+        return 1
+    user.EnumWindows(each, None)
+    for window in found:
+        user.PostMessageW(ctypes.c_void_p(window), 0x219, 7, 0)
+
+
+def real(late=False):
     """The game as a player has it, with `controls.ini` and a simulated controller like the YuanCon: fake_pads.cpp in the place of DirectInput.
-    Returns the lines of its log about shortcuts and favorites."""
+    With `late` the controller is plugged in when the song list is there. Returns the lines of its log about shortcuts and favorites."""
     folder = HERE / "real"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
@@ -62,13 +80,13 @@ def real():
     (folder / "controls.ini").write_text(text)
     (folder / "pc.ini").write_text("start.quick=1\nmissions.notices=0\n")
     (folder / "front").write_bytes(b"")
-    pad = Pad("Booster controller", 7, 7)
+    pad, there = Pad("Booster controller", 7, 7), not late
 
     def hold(*buttons, **axes):
         """What the controller reports from now on."""
         pad.press(*buttons, **axes)
         with (folder / "pads.bin").open("r+b" if (folder / "pads.bin").exists() else "wb") as f:
-            f.write((struct.pack("<i", 1) + pad.bytes()).ljust(4 + 10 * 352, b"\0"))
+            f.write((struct.pack("<i", there) + pad.bytes()).ljust(4 + 10 * 352, b"\0"))
     hold()
     env = game_data() | {k: str(folder) for k in ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP")}
     game = subprocess.Popen([str(folder / GAME.name), "--profile", str(folder)], cwd=folder, env=env)
@@ -89,6 +107,12 @@ def real():
     try:
         until(lambda: "quick start ends" in log(), "the quick start does not end", 60)
         time.sleep(3)
+        if late:
+            press("", 9)                                               # nobody hears that yet
+            there = True
+            hold()
+            tell_window(game.pid)
+            until(lambda: "Controllers: 1 now" in log(), "the controller is not found", 10)
         press("", 9)                                                   # it also begins the finder's shortcut, so it counts when it is let go
         press("", 9)
         press("Shortcut: Find", 9, x2=-1000)
@@ -140,10 +164,11 @@ def main():
     again = play("again", "", "", 20000, "--watch", made[0]) if made else (1, "")
     checks = re.search(r"Played: (\d+) checks right, (\d+) wrong", again[1])
     expect(checks and int(checks[1]) > 100 and checks[2] == "0", f"a whole song with shortcuts is the same as without: {checks[0] if checks else again[1][-300:]}")
-    told = real()
-    print("     ", told)
-    expect(told[:5] == ["Shortcut: Menu", "Shortcut: Menu", "Shortcut: Find", "Shortcut: Menu", "Shortcut: Favorite"] and "Favorite: " in told[5]
-           and told[6:] == ["Start CDifficultyTask"], "the game reads them from controls.ini and a controller, and one hit button still chooses a song")
+    for late in (False, True):
+        told = real(late)
+        print("     ", told)
+        expect(told[:5] == ["Shortcut: Menu", "Shortcut: Menu", "Shortcut: Find", "Shortcut: Menu", "Shortcut: Favorite"] and "Favorite: " in told[5]
+               and told[6:] == ["Start CDifficultyTask"], f"the game reads them from controls.ini and a controller{' that is plugged in later' * late}, and one hit button still chooses a song")
     print(f"{faults} faults; {time.time() - clock:.0f}s")
     return int(bool(faults))
 

@@ -275,6 +275,13 @@ def cards(folder):
     assert chosen() == "1" and "other.future=abc 123" in ini.read_text()
     assert (profile / "arcade.sav").read_bytes() == first
     app.close()
+    (profile / "pc.ini.bak").write_text(ini.read_text())               # after a power cut: the launcher goes on from the copy, as the game does
+    ini.write_bytes(b"\0" * 200)
+    app = Launcher(folder)
+    app.click(640, 645)
+    app.click(300, 300)
+    assert chosen() == "0" and "other.future=abc 123" in ini.read_text(), ini.read_text()
+    app.close()
     shutil.rmtree(profile)
     print("ok  IC cards: a new one, choosing, earning songs, removing an empty one, and the first one stays as it is")
 

@@ -6,6 +6,7 @@ Build gc471_pc and gc471_arcade first. What has to be locked is worked out here,
 The page "IC cards" of Play.exe is in test_launcher.py.
 """
 import concurrent.futures
+import ctypes
 import os
 import pathlib
 import re
@@ -13,9 +14,12 @@ import shutil
 import struct
 import subprocess
 import sys
+import threading
+import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from test_pc import BUILD, OUT, SCREENS, game_data  # noqa: E402
+from test_courses import OWN  # noqa: E402
 from test_records import CHART, catalog, fill, tables  # noqa: E402
 
 SONG, BOUGHT = 5, 0x28                 # RecordKind in session.h, and the place of `bought` in its rows
@@ -200,6 +204,65 @@ def main():
     expect(not locked(file("cards-all"), price) and ini(OUT / "pc/cards-all/card.ini")["card.keys"] == "3", "everything open, and the keys are kept")
     done = run(("cards-again-earn", exe, 15500, ["--free", "1"], {"arcade.sav": file("cards-all"), "card.ini": earned["card.ini"].replace("earn=0", "earn=1")}))
     expect(locked(file("cards-again-earn"), price) == won - set(opened), "and back: what was earned is still there")
+    # ---- A course above the card's level has its own charts, and not the easiest ones.
+    hard = [s for s, (kind, levels, names) in sorted(songs.items()) if kind == 0 and names[2] and levels[2] in (12, 13) and price[s] >= 0 and s < 400][:2]
+    done = run(("cards-course", exe, 27500, ["--quick", "--free", "2", "--list", "U" * 60, *KEY, "--panel", "D" + OWN + "BB"],
+                {"arcade.sav": first, "card.ini": "card.earn=1\n", "pc.ini": "list.place=0 65 0\ncourse.own-1=" + " ".join(f"{s}:2" for s in hard) + " |Test\n"}))
+    played = re.findall(r"Course: result \d, song (\d+) (\d),", done["cards-course"][1])
+    expect(played == [(str(s), "2") for s in hard], f"a course with levels that the card has not earned: {played}")
+
+    # ---- Files with settings that another program holds, that are broken, and that the launcher changes meanwhile.
+    good = "card.earn=1\ncard.keys=3\ncard.open=11\n"
+    done = run(("cards-broken", exe, 9000, LIST, {"arcade.sav": first, "card.ini": b"\0" * 300, "card.ini.bak": good, "pc.ini": b"\0" * 90, "pc.ini.bak": "other.future=7\n"}))
+    folder = OUT / "pc/cards-broken"
+    now = ini(folder / "card.ini")
+    expect(now["card.keys"] == "3" and now["card.open"] == "11" and ini(folder / "pc.ini")["other.future"] == "7" and (folder / "card.ini.damaged").read_bytes() == b"\0" * 300, f"broken files come back from their copies: {now}")
+    holds, name = [], "cards-held"
+
+    def hold():
+        """Opens both files as soon as they are there, so that nobody else can."""
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.CreateFileW.restype = ctypes.c_void_p
+        for file in ("card.ini", "pc.ini"):
+            path, end = OUT / "pc" / name / file, time.time() + 20
+            while time.time() < end:
+                if path.exists() and path.stat().st_size:
+                    h = k.CreateFileW(str(path), 0x80000000, 0, None, 3, 0, None)
+                    if h not in (None, ctypes.c_void_p(-1).value):
+                        holds.append(h)
+                        break
+                time.sleep(.001)
+    shutil.rmtree(OUT / "pc" / name, ignore_errors=True)
+    thread = threading.Thread(target=hold)
+    thread.start()
+    kept_ = "other.future=7\nmissions.day=1\n"
+    done = run((name, exe, 9000, LIST, {"card.ini": good, "pc.ini": kept_, "arcade.sav": first}))
+    thread.join()
+    for h in holds:
+        ctypes.WinDLL("kernel32").CloseHandle(ctypes.c_void_p(h))
+    expect(len(holds) == 2 and (OUT / "pc" / name / "card.ini").read_text() == good and (OUT / "pc" / name / "pc.ini").read_text() == kept_ and "left alone" in done[name][1],
+           "files that another program holds are left alone")
+    folder = OUT / "pc/cards-beside"
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir()
+    (folder / "arcade.sav").write_bytes(first)
+    (folder / "pc.ini").write_text("list.place=0 65 0\nmissions.pretend=1\n")
+    env = dict(game_data(), **{k: str(folder) for k in ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP")})
+    line = [exe, "--headless", "--fast", "--profile", str(folder), "--frames", "30000", "--free", "1"]
+    game = subprocess.Popen(line, env=env, cwd=folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    end = time.time() + 60
+    while time.time() < end and "Start CSelectGameTask" not in ((folder / "arcade.log").read_text(errors="replace") if (folder / "arcade.log").exists() else ""):
+        time.sleep(.01)
+    second = subprocess.run(line, env=env, cwd=folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60).returncode
+    alone = game.poll() is None
+    text = (folder / "pc.ini").read_text()
+    (folder / "pc.ini.tmp").write_text(text + "card.use=2\nhd.mode=1\n")  # as the launcher does it
+    os.replace(folder / "pc.ini.tmp", folder / "pc.ini")
+    code = game.wait(120)
+    now, was = ini(folder / "pc.ini"), dict(x.split("=", 1) for x in text.splitlines() if "=" in x)
+    own = [k for k in now if now[k] != was.get(k) and k not in ("card.use", "hd.mode")]
+    expect(second == 15 and alone and not code, f"a second game with the same card does not start: exit code {second}")
+    expect(now.get("card.use") == "2" and now.get("hd.mode") == "1" and own, f"what the launcher changes while the game runs stays, and so does what the game changes: {own}")
     print("No fault" if not faults else f"{faults} faults")
     return 1 if faults else 0
 

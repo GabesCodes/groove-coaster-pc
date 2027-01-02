@@ -80,7 +80,7 @@ Get-FileHash data\system.cfg, data\boot\stage_param.dat | Format-List Path, Hash
 
 4.71 の 2 つのファイルは `Play.exe` が自動で比べ、違っていれば警告を出します。その場合も遊ぶことはできますが、テストした人はいません。
 
-アップデートのフォルダーを設定していると、ゲームは曲を読み込むたびにそのファイルも比べ、想定したバージョンと違えば知らせます。アップデートがない場合は比べません。
+アップデートのフォルダーを設定していると、ゲームは曲を読み込むたびにそのファイルも比べ、想定したバージョンと違えば `test-profile\arcade.log` に書き込みます。アップデートがない場合は比べません。
 
 ## 壊れている可能性のある 2 つのファイル
 
@@ -99,9 +99,9 @@ Get-FileHash data\system.cfg, data\boot\stage_param.dat | Format-List Path, Hash
 |---|---|
 | `Play.exe` に、足りないフォルダーの一覧が出る | `data` そのものか、上の階層のフォルダーを選んでいます。`data` が入っているフォルダーを選んでください |
 | `Play.exe` に、ファイルが違うという警告が出る | 別のバージョンか、アップデートを 4.71 の中にコピーしています |
-|「The folder of the update has no "stage" folder」と出る | `stage` が直下にあるフォルダーを選んでください |
+|「Select the 4.74 update folder containing both stage and model.」と出る | `stage` と `model` が直下にあるフォルダーを選んでください |
 | 25 曲が選曲画面に出ない | アップデートが設定されていません。アップデートがなければ、これで正常です |
-| 曲が想定したバージョンと違うと表示される | そのファイルが壊れているか、別のバージョンのものです |
+|「A file of this song is missing or damaged」と出る | そのファイルが壊れているか、ないか、別のバージョンのものです。どのファイルかは `test-profile\arcade.log` でわかります |
 | `system.cfg` をテキストエディターで開くと読めない | ファイルが暗号化されているか、壊れています。このプロジェクトは暗号の解除を一切しません |
 
-フォルダーを選び直すには、`Play.exe` と同じ場所にある `game-data.ini` を削除します。
+フォルダーを選び直すには、`Play.exe` の **Overview** でそのフォルダーをクリックします。

@@ -69,7 +69,7 @@ class Talker:
 def attack(port, dice, until, count):
     """One attacker."""
     while time.time() < until:
-        kind = dice.randrange(9)
+        kind = dice.randrange(10)
         count[kind] += 1
         try:
             if kind < 3:
@@ -100,6 +100,13 @@ def attack(port, dice, until, count):
             elif kind == 7:                                            # orders to seats that do not exist
                 for _ in range(100):
                     t.frame(dice.choice([b"T", b"T" + bytes([dice.randrange(256)]), b"X", b"A", b"", b"Z"]) + os.urandom(dice.randrange(4)))
+            elif kind == 9:                                            # takes nothing any more, says goodbye, and talks on and on
+                t.s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1024)
+                for _ in range(3000):
+                    t.frame(os.urandom(120), 0x89)
+                t.frame(b"", 0x88)
+                for _ in range(1500):
+                    t.s.sendall(bytes(65536))
             else:                                                      # takes nothing any more, but asks for answers
                 for _ in range(500):
                     t.frame(os.urandom(120), 0x89)
@@ -134,7 +141,7 @@ def main():
     port = int(p.stdout.readline())
     pair = [Talker(port, key=key, more="&host=1"), Talker(port)]
     pair[1].frame(b"A-")
-    dice, count, until = random.Random(471), [0] * 9, time.time() + SECONDS
+    dice, count, until = random.Random(471), [0] * 10, time.time() + SECONDS
     got, wrong = [0, 0], [0, 0]
 
     def listen(me):
@@ -151,13 +158,15 @@ def main():
     attackers = [threading.Thread(target=attack, args=(port, random.Random(n), until, count), daemon=True) for n in range(8)]
     for t in listeners + attackers:
         t.start()
-    before, sent, fine = memory(p.pid), 0, True
+    before, sent, fine, peak = memory(p.pid), 0, True, 0
     try:
         while time.time() < until:
             for t in pair:
                 t.frame(b"Aplay %d" % sent)
                 t.frame(b"ping", 0x81)
             sent += 1
+            if not sent % 10:
+                peak = max(peak, memory(p.pid))
             time.sleep(.1)
     except OSError:
         fine = False
@@ -174,6 +183,7 @@ def main():
         faults += not true
     expect(alive and fine and got == [sent, sent] and wrong == [0, 0], f"{sum(count)} attacks, {count} of each kind; two players sent each other {sent} messages, {got} arrived, {sum(wrong)} out of order")
     expect(after < before + 200, f"memory: {before:.0f} MB before, {after:.0f} MB after")
+    expect(peak < before + 400, f"and {peak:.0f} MB at most")
     for t in pair:
         t.s.close()
     p.stdin.close()

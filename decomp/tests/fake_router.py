@@ -14,7 +14,7 @@ class Router:
     def __init__(self, address="203.0.113.5", error=0, permanent=False, taken=(), elsewhere=None, path="/ctl/IPConn", junk=False):
         """Starts it."""
         self.address, self.error, self.permanent, self.taken, self.elsewhere, self.path, self.junk = address, error, permanent, set(taken), elsewhere, path, junk
-        self.open, self.orders, self.closed = {}, [], False
+        self.open, self.names, self.orders, self.closed = {}, {}, [], False
         router = self
 
         class Desk(http.server.BaseHTTPRequestHandler):
@@ -53,7 +53,13 @@ class Router:
                 elif what[-1] == "AddPortMapping":
                     error = router.error or (718 if port in router.taken else 725 if router.permanent and values["NewLeaseDuration"] != "0" else 0)
                     if not error:
+                        router.names[port] = values["NewPortMappingDescription"]
                         router.open[port] = (values["NewInternalClient"], int(values["NewInternalPort"]), int(values["NewLeaseDuration"]))
+                elif what[-1] == "GetSpecificPortMappingEntry":
+                    if port in router.open:
+                        more = f"<NewInternalClient>{router.open[port][0]}</NewInternalClient><NewPortMappingDescription>{router.names[port]}</NewPortMappingDescription>"
+                    else:
+                        error = 714
                 elif what[-1] == "DeletePortMapping":
                     error = 0 if router.open.pop(port, None) else 714
                 if error:

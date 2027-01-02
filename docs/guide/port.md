@@ -96,6 +96,29 @@ A part is kept as `practice.<song>-<difficulty>` in `pc.ini`, in milliseconds. `
 
 **Earning songs** (`keys.hpp`) leaves the original's rules alone that the port otherwise overrules: `OpenSongs()` gives all songs, `OpenExtras()` all Extra charts and levels. With `card.earn` the 49 songs with a price below 0 are not given, and `OpenExtras()` does nothing, so `CNesysCommTask::ListSongs()` decides. The shop with its prices was on the server. Ours is the song finder with the locked songs (`FOR_KEY` in `finder.cpp`), which asks for the key beside the jacket, and its rule is our own: three finished songs give a key, a key opens a song. The opened songs are in `card.ini`, not only on the card, because the arcade program opens everything on a card that it reads. Ready-made courses and matches can have locked songs, because they are the same for everybody.
 
+## Settings files
+
+`pc.ini` and the `card.ini` of each card are read at the start and written at every change (`store.cpp`).
+
+- **Only the changed setting is written.** The file is read again just before, so what Play.exe has changed meanwhile stays, such as the card for the next time. In the running game it counts from the next start.
+- **A file that cannot be opened** is waited for, two seconds at most. After that nothing is written into it in this session, and the player is told.
+- **A file without any setting**, as after a power cut, is kept as `.damaged`, and the copy from the last good start (`.bak`) takes its place.
+- **One game for a profile.** A mutex with the folder in its name keeps a second one from starting, because both would write the whole card.
+
+## Custom songs
+
+Songs that players have made, one file each: `.gcsong`, a ZIP that `port/custom/package.hpp` describes.
+
+**In the game** (`ownsongs.cpp`). At the start every file in `CustomSongs` is checked and locked. The songs get rows at the end of the game's list, in memory, with numbers that only count until the game ends. When the game asks for one of their files, which have names that no file of the game has, `readOwnFile()` makes it. Everything else of the game stays as it is.
+
+**The check** (`port/custom/check.hpp`) is what stands between a stranger's file and the original's loaders, which trust their charts. It reads a chart as `StageData::Load()` does, and refuses what would write or read where it must not. Where the game works something out, the check does the same with the same kind of numbers: `Route::points()` follows `CollectPath()`, which has room for 1,536 points, and `keyAt()` follows `KeyIndex()`, because of two keys at the same time the game may take either. Motions of a model are refused, since the game does not ask whether the model has those joints. So are all kinds of notes but the nine of the arcade's own charts: for 11 to 14 the game works out the end only after it has used it. Whoever allows something new here has to read first what the game does with it. Music that cannot be read is silence, and the log says why.
+
+**Apart from the arcade's songs.** Their scores are in `custom.sav` beside the card, by the song's own id and the sum of its chart. They have a folder of their own in the song list (`ownlist.hpp`, `FolderOf()`), and no draw takes them. They unlock nothing: see `isOwn()` in `result.cpp`, and `earnWithoutOwn()` in `keys.cpp` for cards that earn their songs. They count for no mission, trophy, title or coin, and are not in courses and Link Play, where their numbers would mean another song to everybody.
+
+**The editor** (`port/editor.cpp`, `port/editor/`) writes these files. Its picture is a hidden copy of the real game (`--live`, `live.cpp`) that shows any moment of a chart through shared memory. What is unsaved goes into `MySongs\recovery` every two minutes, a file for each editor, and only the player's choice takes one away that was left over. `Editor.exe --mcp` lets a program of the same Windows user work in it: `mcp.hpp` has the protocol and the pipe, `agent.hpp` the tools. Such a program can only name files on this computer, and the first time it saves over a file that it has opened, the old one stays as `.bak`.
+
+`test_custom.py` has all of it: random, damaged and harmful songs, the editor by a script, an AI program, and a robot that plays what was made.
+
 ## Finding a song
 
 `finder.cpp` is one page for three purposes: the song list goes to the song, a room gets it for its queue, or a course gets a song and a difficulty. `openFinder()` and `openPicker()` open it. Each purpose keeps its own letters, choices and song for the next time, those of a room as long as the player is in it.

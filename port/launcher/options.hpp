@@ -23,6 +23,7 @@ const Values presets[]={
      {"picture.modern",1},{"picture.waits",0},{"hd.mode",1},{"menu.limits",0},{"song.away",1},{"list.open",1},{"sound.way",1}}
 };
 Values options;                    ///< Values used on screen.
+std::set<std::string> written;     ///< Options that pc.ini has, whatever their value is.
 Settings paths;                    ///< Paths and version acknowledgement from game-data.ini.
 bool baseOK=false,updateOK=false;  ///< Results of checking required folders.
 bool controlsOnly=false;           ///< Opened from a running game.
@@ -40,12 +41,22 @@ bool preferences(Values changes={}){
     }
     std::ifstream input(path);
     if(!input&&(fs::exists(path,error)||error))return false;
+    // After a power cut there can be nothing in it. The game takes its copy then, and so the launcher has to go on from that one too.
+    if(input){
+        bool any=false;
+        for(std::string l;!any&&std::getline(input,l);)any=l.find('=')!=l.npos&&l[0]!='#';
+        if(!any&&fs::exists(fs::path(path).concat(L".bak"),error)){input.close();input.open(fs::path(path).concat(L".bak"));if(!input)return false;}
+        input.clear();
+        input.seekg(0);
+    }
     Values next=defaults;
+    std::set<std::string> there;
     std::string result,line;
     while(std::getline(input,line)){
         const auto at=line.find('=');
         const auto key=line.substr(0,at);
         if(at!=line.npos&&defaults.contains(key)){
+            there.insert(key);
             if(changes.contains(key))continue;
             const auto val=line.substr(at+1);
             int n=0;
@@ -60,6 +71,7 @@ bool preferences(Values changes={}){
         if(result.empty())result="# Settings of the PC edition.\n";
         for(auto& [key,v]:changes){
             next[key]=v;
+            there.insert(key);
             result+=key+"="+std::to_string(v)+"\n";
         }
         auto part=fs::path(path).concat(L".launcher.tmp");
@@ -69,6 +81,7 @@ bool preferences(Values changes={}){
         if(!out||!MoveFileExW(part.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING))return false;
     }
     options=next;
+    written=std::move(there);
     return true;
 }
 /** Displays a launcher error. */
@@ -131,6 +144,7 @@ void browse(bool update,bool remove=false){
 }
 /** Check versions again immediately before creating the game. Keep the previous warning and explicit choice. */
 void play(){
+    if(profileInUse(profileDir())){errorBox(L"The game is already running.");return;}
     checkPaths();
     if(!baseOK){browse(false);return;}
     if(!paths["diff474"].empty()&&!updateOK&&MessageBoxW(window,

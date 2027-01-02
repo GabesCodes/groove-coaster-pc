@@ -229,6 +229,7 @@ class Finder:public Page {
                 collect(*CurrentSession()->LockedSongs());
                 find();
                 if(!shown.empty()){at=std::min(row,int(shown.size())-1);keep();}
+                tellPlayer(L"Song unlocked",L"You find it in the song list after your next song.");
             }
             asking=ASK_NOTHING;
             return true;

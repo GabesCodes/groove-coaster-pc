@@ -71,6 +71,9 @@ Card readCard(int n){
             c.used=day;
         }
     }
+    // A damaged card is no empty place: the game puts the newest copy back.
+    std::error_code e;
+    if(!c.made&&fs::file_size(file,e)>0&&!e){c.made=true;c.name=L"Needs repair";}
     auto s=cardSettings(n);
     c.earns=atoi(s["card.earn"].c_str())!=0;
     c.keys=std::max(0,atoi(s["card.keys"].c_str()));
@@ -120,7 +123,7 @@ void addCard(){
  * @param n Its number.
  * @param earns Whether they have to be earned. */
 void setEarns(int n,bool earns){
-    if(runs(L"gc471_pc.exe")){errorBox(L"The game is still running. Close it first.");return;}
+    if(profileInUse(profileDir())){errorBox(L"The game is still running. Close it first.");return;}
     if(!setOfCard(n,"card.earn",earns?"1":"0"))errorBox(L"Could not save card.ini. Check folder permissions.");
     readCards();
 }
@@ -130,8 +133,10 @@ void setEarns(int n,bool earns){
 void removeCard(int n){
     if(n<1)return;
     const auto c=readCard(n);
-    if(runs(L"gc471_pc.exe")){errorBox(L"The game is still running. Close it first.");return;}
-    if(c.made&&MessageBoxW(window,(L"Move the card \""+cardName(c)+L"\" with all of its scores to the Recycle Bin?").c_str(),name,
+    if(profileInUse(profileDir())){errorBox(L"The game is still running. Close it first.");return;}
+    std::error_code none;
+    const bool copies=!fs::is_empty(cardPath(n)/L"card-copies",none);
+    if((c.made||(copies&&!none))&&MessageBoxW(window,(L"Move the card \""+cardName(c)+L"\" with all of its scores to the Recycle Bin?").c_str(),name,
         MB_OKCANCEL|MB_ICONWARNING|MB_DEFBUTTON2)!=IDOK)return;
     auto from=cardPath(n).wstring();
     from.append(2,L'\0');                                              // a list of paths, which ends with an empty one

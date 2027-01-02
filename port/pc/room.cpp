@@ -22,6 +22,7 @@
 #include "recorder.hpp"
 #include "records.hpp"
 #include "room.hpp"
+#include "ownlist.hpp"
 #include "router.hpp"
 #include "seal.hpp"
 #include "song.hpp"
@@ -89,12 +90,14 @@ bool listThere=false,              ///< The song list has taken orders since the
     waiting=false,                 ///< See matchWaits().
     gone=false,                    ///< The song may begin, or has begun.
     anyway=false,                  ///< See beginAnyway().
-    leaves=false;                  ///< The player has left the song.
+    leaves=false,                  ///< The player has left the song.
+    owes=false;                    ///< The host has left the match before the others knew when to begin. He still has to tell them.
 ULONGLONG began=0,                 ///< When the match has begun.
     goAt=0,                        ///< When the song shall begin. 0 while that is not known.
     pinged=0,                      ///< When the last #SAY_PING was sent.
     escaped=0,                     ///< When the key for the menu was pressed last.
-    apart=0;                       ///< Since when the connection is lost. 0 while it is there.
+    apart=0,                       ///< Since when the connection is lost. 0 while it is there.
+    left_=0;                       ///< Since when the others are ready for the song while the host, who should begin it, has left. 0 for not now.
 unsigned trip=0,                   ///< ms for the fastest message to the host and back in this match, 0 for none yet.
     ahead=0;                       ///< So many ms the host's clock is ahead of the own one, as that message has shown. May wrap around.
 std::deque<TalkLine> lines;        ///< See talk().
@@ -233,7 +236,7 @@ void queueChanged(){++changes;sayQueue();}
 void nextSong();
 /** The host adds a song for somebody. */
 void enqueue(int id,int seat){
-    if(id<0||id>Avatars()->lastSong||!chartThere(id,0)||int(queue.size())>=kQueueMost)return;
+    if(id<0||id>Avatars()->lastSong||isOwn(id)||!chartThere(id,0)||int(queue.size())>=kQueueMost)return; // custom songs have another number for everybody
     queue.push_back({id,seat});
     announce(nameOf(seat)+L" adds "+titleOf(id));
     queueChanged();
@@ -256,7 +259,7 @@ void takeSong(int id){
     if(id==song)return;
     song=id;
     mine.ready=false;
-    mine.playable=song>=0&&chartThere(song,0);
+    mine.playable=song>=0&&!isOwn(song)&&chartThere(song,0);
     const auto from=clock_();
     mine.files=mine.playable?chartFiles(song):0;
     mine.playable=mine.files!=0;
@@ -269,12 +272,12 @@ void beginMatch(int number,int id,int who){
     if(match!=MATCH_NONE)return;                                       // cannot be: the host waits until everybody is back
     round_=lastRound=number;matchSong=id;mask=who;matchSeat=me;
     began=clock_();goAt=0;
-    gone=anyway=waiting=leaves=false;
+    gone=anyway=waiting=leaves=owes=false;left_=0;
     myResult={};
     sent=0;sentPlay=0;trip=0;pinged=0;
     mine.ready=false;mine.round=number;
     played=true;told_=false;
-    if(!canBegin()||!(who>>me&1)){
+    if(!canBegin()||!(who>>me&1)||!mine.playable){                     // a host who begins a song that is not here is not genuine
         mine.phase=PHASE_LEFT;
         flow::note("Link: match %d begins without this player",number);
         return;
@@ -284,6 +287,8 @@ void beginMatch(int number,int id,int who){
     flow::note("Link: match %d begins, song %d, players %x",number,id,unsigned(who));
     if(panelOpen())closePanel();
 }
+/** Whether a number of a match can be true. Every game counts on by one from the highest that it has heard, so a wild one would end its matches for good. */
+bool nearBy(unsigned number){return number<=0xffffff&&int(number)<=lastRound+10000;}
 /** A message from another player. */
 void hear(int seat,const Bytes& m){
     if(m.empty()||seat==me)return;
@@ -310,7 +315,7 @@ void hear(int seat,const Bytes& m){
         const unsigned flags=t.number(),phase=t.number(),number=t.number(),difficulty=t.number();
         s.files=t.number();
         const unsigned where=t.number();
-        if(where>=WHERE_COUNT||!t.fine()||phase>=PHASE_COUNT||difficulty>3||number>0xffffff)return;
+        if(where>=WHERE_COUNT||!t.fine()||phase>=PHASE_COUNT||difficulty>3||!nearBy(number))return;
         s.ready=flags&1;s.playable=flags&2;s.phase=int(phase);s.round=int(number);s.difficulty=int(difficulty);s.where=int(where);
         p.state=s;
         lastRound=std::max(lastRound,s.round);
@@ -318,7 +323,7 @@ void hear(int seat,const Bytes& m){
     }
     case SAY_SONG:{
         const unsigned id=t.number(),number=t.number();
-        if(!host||!t.fine()||id>unsigned(Avatars()->lastSong)+1||number>0xffffff)return;
+        if(!host||!t.fine()||id>0x10000||!nearBy(number))return;
         lastRound=std::max(lastRound,int(number));
         // An id that this game does not know stays chosen, so that the page can say what is wrong.
         if(int(id)-1!=song&&id){announce(L"Next song: "+titleOf(int(id)-1));if(mayBeep())beep("SE_VS_INFO");}
@@ -368,7 +373,7 @@ void hear(int seat,const Bytes& m){
     }
     case SAY_BEGIN:{
         const unsigned number=t.number(),id=t.number(),who=t.number();
-        if(!host||!t.fine()||number>0xffffff||int(number)<=round_||int(id)!=song)return;
+        if(!host||!t.fine()||!nearBy(number)||int(number)<=round_||int(id)!=song)return;
         beginMatch(int(number),int(id),int(who&15));
         break;
     }
@@ -505,9 +510,27 @@ void ownResult(const PlayResult& r){
     sayResult();
     flow::note("Link: match %d, own result %u points",round_,myResult.score);
 }
+/** Whether everybody else in the match waits for the song, or is not in it any more. */
+bool othersWait(){
+    for(int n=0;n<kSeats;++n){
+        const auto& p=players[size_t(n)];
+        if(n==me||!(mask>>n&1)||!p.here||(!p.linked&&clock_()-p.lost>kPatience))continue;
+        if(p.state.round==round_?p.state.phase==PHASE_CHOOSING||p.state.phase==PHASE_LOADING:clock_()-began<10000)return false;
+    }
+    return true;
+}
+/** The host tells everybody when the song begins, once all are ready. */
+void sendGo(){
+    if(goAt||(!anyway&&!othersWait()))return;
+    owes=false;
+    goAt=clock_()+kLead;
+    say(words(SAY_GO,{unsigned(round_),unsigned(goAt)}));
+    flow::note("Link: match %d, the song begins in %d ms",round_,kLead);
+}
 /** What the host's game does for all, and what the others ask him. */
 void hostDuties(){
     if(!roomOpen())return;
+    if(owes&&isHost())sendGo();                                        // he is not in the match himself any more
     if(!isHost()){
         if(match!=MATCH_NONE&&match!=MATCH_OVER&&!goAt&&clock_()-pinged>=500){pinged=clock_();say(words(SAY_PING,{unsigned(pinged)}),hostSeat());}
         return;
@@ -527,16 +550,8 @@ void hostDuties(){
         sayBegin();
         return;
     }
-    if(goAt||match==MATCH_OVER)return;
-    if(!waiting)return;
-    for(int n=0;n<kSeats&&!anyway;++n){
-        const auto& p=players[size_t(n)];
-        if(n==me||!(mask>>n&1)||!p.here||(!p.linked&&clock_()-p.lost>kPatience))continue;
-        if(p.state.round==round_?p.state.phase==PHASE_CHOOSING||p.state.phase==PHASE_LOADING:clock_()-began<10000)return;
-    }
-    goAt=clock_()+kLead;
-    say(words(SAY_GO,{unsigned(round_),unsigned(goAt)}));
-    flow::note("Link: match %d, the song begins in %d ms",round_,kLead);
+    if(match==MATCH_OVER||!waiting)return;
+    sendGo();
 }
 /** For tests and the test friend: goes into a room, is ready, and ends the program after so many matches. */
 void playAlone(){
@@ -577,7 +592,8 @@ void enter(const std::vector<WirePlace>& places,const std::string& name,bool hos
     secretOf=secret;strange=0;
     lines.clear();queue.clear();locked=draws=played=false;++changes;++visits;
     seal.begin(secret);
-    me=-1;song=-1;lastRound=round_;
+    if(round_>10000)round_=0;      // nobody has played so many: somebody has told a wrong number
+    me=-1;song=-1;lastRound=round_;owes=false;left_=0;
     players={};mine={};mine.round=round_;
     wire.open(places,code,host,key);
 }
@@ -640,6 +656,14 @@ void hostInternet(){
     enter({{L"127.0.0.1",doorPort,false,0,false}},names.room(),true,key,secret);
 }
 bool roomIsInternet(){return in&&!secretOf.empty();}
+/** The addresses of this computer at home, and the one of its own on the internet. The page of the room wants them in every frame, and Windows takes some ms to
+ * tell, so they are asked for every few seconds. */
+const std::pair<std::vector<std::string>,std::string>& addresses(){
+    static std::pair<std::vector<std::string>,std::string> known;
+    static ULONGLONG asked=0;
+    if(!asked||clock_()-asked>5000){known={homeAddresses(),ownSix()};asked=clock_();}
+    return known;
+}
 std::string roomInvitation(){
     if(!relay||!roomIsInternet()||router.state()==ROUTER_ASKS)return {};
     Invitation v{secretOf,{}};
@@ -648,8 +672,8 @@ std::string roomInvitation(){
     // A friend in the same home, or in the same VPN, needs these.
     if(setting("link.here",0))v.places.push_back({"127.0.0.1",doorPort});
     else{
-        if(router.state()!=ROUTER_OPEN)if(const auto six=ownSix();!six.empty())v.places.push_back({six,doorPort});
-        for(const auto& a:homeAddresses())v.places.push_back({a,doorPort});
+        if(router.state()!=ROUTER_OPEN)if(const auto& six=addresses().second;!six.empty())v.places.push_back({six,doorPort});
+        for(const auto& a:addresses().first)v.places.push_back({a,doorPort});
     }
     return v.places.empty()?"":writeInvitation(v);
 }
@@ -682,8 +706,8 @@ void leaveRoom(){
     if(in)flow::note("Link: leaves the room");
     wire.close();
     relay.reset();
-    router.close();
-    in=false;me=-1;
+    if(const bool endless=router.forever();router.close()&&endless)set("link.left",0);
+    in=false;me=-1;owes=false;
     secretOf.clear();seal.begin({});
     trouble.clear();
     for(auto& p:players)if(p.linked){p.linked=false;p.lost=clock_();}
@@ -702,13 +726,15 @@ int mySeat(){return me;}
 int hostSeat(){for(int n=0;n<kSeats;++n)if(players[size_t(n)].here)return n;return -1;}
 bool isHost(){return me>=0&&hostSeat()==me;}
 const RoomPlayer& roomPlayer(int seat){
+    static const RoomPlayer nobody;
+    if(seat<0||seat>=kSeats)return nobody;                             // the own seat is -1 once the room is gone
     if(seat==me)players[size_t(seat)].state=mine;
     return players[size_t(seat)];
 }
 int roomPlayers(){int n=0;for(auto& p:players)n+=p.here&&p.known;return n;}
 int roomSong(){return song;}
 void setRoomSong(int id){
-    if(!isHost()||(id==song&&!played)||id<0||id>Avatars()->lastSong)return;
+    if(!isHost()||(id==song&&!played)||id<0||id>Avatars()->lastSong||isOwn(id))return;
     if(id==song)song=-1;           // the same one once more
     played=false;
     takeSong(id);
@@ -813,12 +839,23 @@ std::vector<int> lastMatch(){std::vector<int> out;for(int n=0;n<kSeats;++n)if(ma
 bool stillThere(int seat){const auto& p=players[size_t(seat)];return p.linked||(p.here&&clock_()-p.lost<kPatience);}
 bool matchWaits(){return waiting;}
 int matchCount(){return goAt?int((goAt>clock_()?goAt-clock_():0)+999)/1000:-1;}
-bool matchDue(){return goAt?clock_()>=goAt:!in||(apart&&clock_()-apart>kPatience);}
+int matchOwnSeat(){return matchSeat;}
+bool matchDue(){
+    if(goAt)return clock_()>=goAt;
+    if(!in||(apart&&clock_()-apart>kPatience))return true;
+    // A host who has left the match tells the others when to begin. Builds up to PC-30 forget it, so they begin by themselves after a moment.
+    const int h=hostSeat();
+    const bool alone=h>=0&&h!=me&&players[size_t(h)].state.round==round_&&(players[size_t(h)].state.phase==PHASE_LEFT||players[size_t(h)].state.phase==PHASE_ROOM)&&othersWait();
+    if(!alone)left_=0;
+    else if(!left_)left_=clock_();
+    return left_&&clock_()-left_>3000;
+}
 void beginAnyway(){anyway=isHost();}
 void leaveMatch(){
     if(match!=MATCH_RUNNING)return;
     flow::note("Link: the player leaves match %d",round_);
     leaves=true;waiting=false;
+    owes=isHost()&&!goAt;
     mine.phase=PHASE_LEFT;
     if(!flow::hasTask("CGameMainTask"))match=MATCH_STOPPED;            // the song is left by watchMatch(), once it runs
     else gone=true;
@@ -854,12 +891,32 @@ void matchResult(const PlayResult& r){
     match=MATCH_OVER;
     ownResult(r);
 }
+/** Some routers keep a port open for ever, so a game that has crashed leaves it open. The next one closes it, if it is still ours. */
+void tidyRouter(){
+    static Router broom;
+    static bool sweeps=false,been=false;
+    if(!been){
+        been=true;
+        if(const int port=setting("link.left",0);port>0&&port<65536&&!in){
+            const auto ask=settingText("link.router","");
+            if(!setting("link.here",0)||!ask.empty()){broom.sweep(port,ask);sweeps=true;}
+        }
+    }
+    if(!sweeps)return;
+    for(auto& line:broom.notes())flow::note("%s",line.c_str());
+    if(broom.state()==ROUTER_ASKS)return;
+    sweeps=false;
+    if(broom.state()==ROUTER_CLOSED&&router.state()!=ROUTER_OPEN)set("link.left",0);
+    broom.close();
+}
 void roomFrame(){
+    tidyRouter();
     if(setting("link.auto",0))playAlone();
     if(!in)return;
     for(auto& line:wire.notes())flow::note("%s",line.c_str());
     if(relay)for(auto& line:relay->notes())flow::note("%s",line.c_str());
     for(auto& line:router.notes())flow::note("%s",line.c_str());
+    if(router.forever()&&setting("link.left",0)!=router.port())set("link.left",router.port());
     tell();
     for(auto& m:wire.take())read(m);
     if(wire.state()==WIRE_OFF){

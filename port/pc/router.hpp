@@ -4,7 +4,8 @@
  * home understand: the game asks the network for the router, and the router for the port. Nobody else is asked, no service is needed.
  *
  * The port is only open while there is a room. The router closes it by itself an hour after the game has last asked, should the game not
- * come to that.
+ * have come to it. Some routers only know ports without an end: for those `link.left` in `pc.ini` says what is open, and the next start of a game that
+ * has crashed closes it, see Router::sweep().
  */
 #pragma once
 #include <memory>
@@ -16,7 +17,8 @@ enum RouterState {ROUTER_ASKS,     ///< Nobody knows yet.
     ROUTER_OPEN,                   ///< The port is open.
     ROUTER_SILENT,                 ///< No router has answered, or UPnP is switched off in it.
     ROUTER_REFUSES,                ///< It does not want to.
-    ROUTER_SHARED                  ///< It has no address of its own on the internet: the provider shares one between many homes.
+    ROUTER_SHARED,                 ///< It has no address of its own on the internet: the provider shares one between many homes.
+    ROUTER_CLOSED                  ///< An old port is settled, see Router::sweep().
 };
 /** An open port. */
 class Router {
@@ -31,8 +33,19 @@ public:
      * @param ask   For tests: `address:port` of what stands in for a router. Empty for the real one.
      */
     void open(int port,const std::string& ask);
-    /** Closes the port. Waits for the router, a second and a half at most. */
-    void close();
+    /**
+     * Closes a port that an earlier game has left open, if the router still says that it is ours. state() is #ROUTER_CLOSED once that is settled.
+     * @param port  The port on the router.
+     * @param ask   See open().
+     */
+    void sweep(int port,const std::string& ask);
+    /**
+     * Closes the port. Waits for the router, a second and a half at most.
+     * @return Whether nothing is open there now. False when the router has not answered in time.
+     */
+    bool close();
+    /** Whether the port is open without an end, because the router knows no other way. */
+    bool forever()const;
     /** How it is. */
     RouterState state()const;
     /** The router's address on the internet, once the port is open. */

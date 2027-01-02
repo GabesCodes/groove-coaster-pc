@@ -426,7 +426,13 @@ void endFrame(){
 #ifdef PC_EDITION
     if(pc::displayFrame(to))return;
 #endif
+#ifdef PC_EDITION
+    const HRESULT shown=device->Present(nullptr,&to,nullptr,nullptr);
+    if(shown==D3DERR_DEVICELOST)lost=true;
+    if(shown==D3DERR_DEVICEHUNG||shown==D3DERR_DEVICEREMOVED)pc::driverGone();
+#else
     if(device->Present(nullptr,&to,nullptr,nullptr)==D3DERR_DEVICELOST)lost=true;
+#endif
 }
 bool capture(const char* file){
     ComPtr<IDirect3DSurface9> back,copy;

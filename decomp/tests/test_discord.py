@@ -320,7 +320,8 @@ class Servers:
 def covers(expect):
     """Part 8, side by side in real time."""
     base = f"gc-test-{os.getpid()}-cover-"
-    today, old = datetime.date.today(), datetime.date.today() - datetime.timedelta(days=31)
+    today = datetime.datetime.now(datetime.timezone.utc).date()        # as the game writes it
+    old = today - datetime.timedelta(days=31)
 
     def run(name, way="good", what="411:2", sets=(), frames=720, kept=None, **server):
         """One game with a song. Returns what Discord was shown, the questions, the log, the kept results, and the exit code with the time."""

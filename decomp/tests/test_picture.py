@@ -77,7 +77,7 @@ def nothing_loose(expect):
     card.mkdir()
     env = dict(game_data(), LOCALAPPDATA=str(card))
     subprocess.run([str(HERE / "exe/gc471_pc.exe"), "--headless", "--fast", "--free", "0", "--profile", str(card), "--frames", "8000"], env=env, cwd=card)
-    jobs = {"song-847": (6200, 43, "847:1", 100), "song-889": (6200, 43, "889:2", 100), "list": (4800, 5, None, 100), "control": (6200, 43, "847:1", 500)}
+    jobs = {"song-847": (7200, 43, "847:1", 100), "song-889": (7200, 43, "889:2", 100), "list": (5800, 5, None, 100), "control": (7200, 43, "847:1", 500)}
 
     def play(name):
         """One run. Returns the loose pixels of each picture of the song, or of the list."""
@@ -94,8 +94,10 @@ def nothing_loose(expect):
         began = re.search(rf"^ *(\d+) {'Start CGameMainTask' if song else 'List:'}", log, re.M)
         if not began or not log.rstrip().endswith("Ended"):
             return []
+        gone = re.search(r"^ *(\d+) End CSelectMusicTask", log[began.end():], re.M)  # the list ends where a song is chosen
+        end = int(gone[1]) if gone and not song else frames
         with concurrent.futures.ThreadPoolExecutor(4) as pool:
-            return list(pool.map(loose, [p for p in sorted((folder / "pictures").glob("*-next.bmp")) if int(p.name[:6]) > int(began[1]) + 60 * bool(song)]))
+            return list(pool.map(loose, [p for p in sorted((folder / "pictures").glob("*-next.bmp")) if int(began[1]) + 60 * bool(song) < int(p.name[:6]) <= end]))
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         counts = dict(zip(jobs, pool.map(play, jobs)))
     for name, found in counts.items():
@@ -137,6 +139,26 @@ def longer_rows(expect):
                f"{same} of {len(usual)} pictures of a song's beginning are the same with the faster display{' and longer rows' if name == 'rows' else ''}")
 
 
+def bars(expect):
+    """Part 7: a chart with the bars across the route, background pattern 3. They have a layout of corners of their own, and Windows names another one for it."""
+    def play(name):
+        """One run. Returns how many pictures there are, and how many were drawn again the same."""
+        folder = HERE / f"bars-{name}"
+        folder.mkdir()
+        shutil.copyfile(OUT / "pc/card.sav", folder / "arcade.sav")
+        settings = [*{"smooth": ("picture.smooth=1",), "wide": ("picture.wide=1", "wide.width=1920", "wide.height=1080", "wide.always=1")}[name], "picture.compare=1", "picture.phase=0", "courses.always=1",
+                    "course.own-1=184:3 184:3 |x", "test.play=1", "test.seed=471", "list.open=0"]
+        env = dict(game_data(), **{k: str(folder) for k in ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP")})
+        subprocess.run([str(HERE / "exe/gc471_pc.exe"), "--fast", "--quick", "--free", "9", "--profile", str(folder), "--frames", "5400", "--shots", "60", str(folder / "pictures"),
+                        *(x for s in settings for x in ("--set", s))], env=env, cwd=folder, check=True)
+        began = int(re.search(r"^ *(\d+) Start CGameMainTask", (folder / "arcade.log").read_text(errors="replace"), re.M)[1])
+        pairs = [(p, p.with_name(p.name[:6] + "-game.bmp")) for p in sorted((folder / "pictures").glob("??????.bmp")) if int(p.name[:6]) > began + 900]
+        pairs = [(a, b) for a, b in pairs if b.exists()]
+        return len(pairs), sum(np.abs(pixels(a) - pixels(b)).max() <= 1 for a, b in pairs)
+    many, same = play("smooth")
+    expect(many >= 10 and many == same, f"{same} of {many} pictures of a song with bars in the background are the same when they are drawn again")
+
+
 def pixels(path):
     """A picture as numbers."""
     return np.asarray(Image.open(path).convert("RGB")).astype(int)
@@ -159,6 +181,7 @@ def main():
         nothing_loose(expect)
     if "--loose" not in sys.argv:
         longer_rows(expect)
+        bars(expect)
     if "--loose" in sys.argv or "--rows" in sys.argv:
         print(f"{len(faults)} faults; {time.time() - clock:.0f}s")
         return int(bool(faults))

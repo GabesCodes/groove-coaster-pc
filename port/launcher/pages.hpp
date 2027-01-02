@@ -76,8 +76,10 @@ void View::artwork(){
     int mode=options["hd.mode"];
     segments(480,200,483,38,{L"Original",L"Enhanced",L"Custom"},mode,[](int i){
         Values edits{{"hd.mode",i}};
-        if(i==2&&options["hd.mode"]!=2)
-            for(const auto& k:{"jackets","typography","navigators","avatars","menus","titles"})
+        // A choice that the player has made before is there again. The first time, what was on until now stays on.
+        constexpr const char* kinds[]={"jackets","typography","navigators","avatars","menus","titles"};
+        if(i==2&&options["hd.mode"]!=2&&std::none_of(std::begin(kinds),std::end(kinds),[](auto* k){return written.contains(std::string("hd.")+k);}))
+            for(const auto& k:kinds)
                 edits[std::string("hd.")+k]=options["hd.mode"]==1;
         applyOptions(edits);
     });

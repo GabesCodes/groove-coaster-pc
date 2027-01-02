@@ -432,10 +432,10 @@ class VersusPage:public Hall {
             const auto *x=resultOf(a),*y=resultOf(b);
             return x&&y?x->score>y->score:x&&!y;
         });
-        for(const int n:seats)if(n!=mySeat())ways[n]=wayOf(roomPlayer(n).stream.data(),roomPlayer(n).stream.size());
+        for(const int n:seats)if(n!=matchOwnSeat())ways[n]=wayOf(roomPlayer(n).stream.data(),roomPlayer(n).stream.size());
         int number=0;
         size_t ready=0;
-        if(const auto* own=livePlay(number,ready);own&&ready)ways[mySeat()]=wayOf(own->stream().data(),ready);
+        if(const auto* own=livePlay(number,ready);own&&ready)ways[matchOwnSeat()]=wayOf(own->stream().data(),ready);
         beep("SE_VS_PRE_RANK");
     }
     /** His place, from 1. The same points are the same place. 0 without a result. */
@@ -465,7 +465,7 @@ protected:
         ++age;
         if(age==1)beep("VC_MATCH_RESULT");
         if(since<0&&(allResults()||age>kWait))reveal();
-        else if(since>=0&&since<=kCount&&++since==kCount)beep(placeOf(mySeat())==1?"SE_VS_STAR":"SE_RANK");
+        else if(since>=0&&since<=kCount&&++since==kCount)beep(placeOf(matchOwnSeat())==1?"SE_VS_STAR":"SE_RANK");
         if(setting("link.auto",0)&&since>=kCount&&age>240){closePage();return true;}
         if((m.button&&since>=20)||m.back){beep("SE_KETTEI");closePage();return true;}
         return false;
@@ -490,7 +490,7 @@ protected:
             const int rank=done?placeOf(seat):0;
             const bool narrow=seats.size()>2;  // the place stands beside the seat then
             if(rank==1)for(const float glow:{6.f,3.f})s.box(x+4-glow,270-glow,w-8+2*glow,570+2*glow,0x22ffffff,14,0x66ffffff);
-            s.box(x+4,270,w-8,570,seat==mySeat()?0x66ffffff:0x5a180b38,12,rank==1?PAINT_WHITE:seatColor(seat));
+            s.box(x+4,270,w-8,570,seat==matchOwnSeat()?0x66ffffff:0x5a180b38,12,rank==1?PAINT_WHITE:seatColor(seat));
             theme::tag(s,narrow?x+w-73:middle-40,280,narrow?46.f:60.f,std::to_wstring(seat+1)+L"P",seatColor(seat));
             place(s,avatarPicture(p.avatar),middle-36,322,72,72);
             theme::lettering(s,playerName(seat),middle,414,28,w-24,PAINT_WHITE,SIDE_MIDDLE);
