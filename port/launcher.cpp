@@ -33,6 +33,7 @@ namespace Gdiplus {using std::min;using std::max;}
 #include <thread>
 #include <vector>
 #include "version.hpp"
+#include "custom/package.hpp"
 namespace fs=std::filesystem;
 namespace {
 constexpr wchar_t name[]=L"Groove Coaster 4MAX"; ///< Title of all message boxes.
@@ -168,6 +169,7 @@ std::wstring list(const std::vector<std::wstring>& items){std::wstring s;for(aut
 #include "launcher/archive.hpp"
 #include "launcher/updates.hpp"
 #include "launcher/cards.hpp"
+#include "launcher/songs.hpp"
 #include "launcher/pages.hpp"
 #include "launcher/controls.hpp"
 
@@ -226,16 +228,20 @@ void key(int vk){
     const int n=int(targets.size());
     if(vk==VK_ESCAPE){
         if(asking())stopAsking();
-        else if(page>4)navigate(tabOf(page));
+        else if(tabOf(page)!=page)navigate(tabOf(page));
         else PostMessageW(window,WM_CLOSE,0,0);
     }else if(vk==VK_TAB&&n){
         int reverse=GetKeyState(VK_SHIFT)<0;
-        if(GetKeyState(VK_CONTROL)<0&&!controlsOnly)navigate((tabOf(page)+(reverse?4:1))%5);
+        if(GetKeyState(VK_CONTROL)<0&&!controlsOnly){
+            const int n_=int(std::size(Tabs)),at=int(std::find(Tabs,Tabs+n_,tabOf(page))-Tabs);
+            navigate(Tabs[(at+(reverse?n_-1:1))%n_]);
+        }
         else focus=focus<0?(reverse?n-1:0):(focus+(reverse?n-1:1))%n;
     }else if(vk==VK_RETURN||vk==VK_SPACE){
         if(focus>=0)activate(focus);
         else if(!controlsOnly&&!asking())play();
-    }else if(vk==VK_LEFT||vk==VK_RIGHT)activate(focus,vk==VK_LEFT?-1:1);
+    }else if(page==7&&(vk==VK_UP||vk==VK_DOWN||vk==VK_PRIOR||vk==VK_NEXT))scrollSongs(vk==VK_UP?-1:vk==VK_DOWN?1:vk==VK_PRIOR?-SongLines:SongLines);
+    else if(vk==VK_LEFT||vk==VK_RIGHT)activate(focus,vk==VK_LEFT?-1:1);
     if(IsWindow(window))refresh();
 }
 /** Handle launcher messages and live input.
@@ -294,6 +300,14 @@ LRESULT CALLBACK procedure(HWND h,UINT m,WPARAM w,LPARAM l){
         if(w==DBT_DEVNODES_CHANGED||w==DBT_DEVICEARRIVAL||w==DBT_DEVICEREMOVECOMPLETE)SetTimer(h,2,650,nullptr);
         return TRUE;
     case WM_NEWS:newsChanged();return 0;
+    case WM_SONGS:refresh();return 0;
+    case WM_DROPFILES:dropped(HDROP(w));refresh();return 0;
+    case WM_MOUSEWHEEL:
+        if(page==7){scrollSongs(GET_WHEEL_DELTA_WPARAM(w)>0?-2:2);refresh();}
+        return 0;
+    case WM_ACTIVATE:
+        if(LOWORD(w)!=WA_INACTIVE&&page==7)readSongs();             // somebody may have changed the folder
+        break;
     case WM_PICTURE:savePicture();return 0;
     case WM_CLOSE:
         stopAsking();
@@ -334,6 +348,7 @@ int run(HINSTANCE instance,int show){
     if(controlsOnly)page=4;
     else afterUpdate();
     ShowWindow(window,show);UpdateWindow(window);
+    if(!controlsOnly){readSongs();DragAcceptFiles(window,TRUE);}
     SetTimer(window,1,16,nullptr);
     MSG m{};
     while(GetMessageW(&m,nullptr,0,0)>0){TranslateMessage(&m);DispatchMessageW(&m);}
@@ -364,6 +379,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR line,int show){
     int result=launch::run(instance,show);
     launch::stopUpdate();
     launch::banner.reset();
+    launch::forgetSongs();
     pads=Controllers{};
     Gdiplus::GdiplusShutdown(token);
     if(SUCCEEDED(com))CoUninitialize();

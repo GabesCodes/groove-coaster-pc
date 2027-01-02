@@ -91,6 +91,7 @@ uintptr_t startWorker(void* security,unsigned stack,unsigned (__stdcall* run)(vo
 #include "../pc/song.hpp"
 #include "../pc/favorites.hpp"
 #include "../pc/sticks.hpp"
+#include "../pc/ownlist.hpp"
 #endif
 #ifndef PORT_FLOW
 /** Sends the game's call to startWorker(). Not for our own files: `std::thread` uses the same function. */

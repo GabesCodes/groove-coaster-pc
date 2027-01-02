@@ -10,6 +10,7 @@
 #include "finder.hpp"
 #include "keys.hpp"
 #include "missions.hpp"
+#include "ownsongs.hpp"
 #include "pages.hpp"
 #include "records.hpp"
 #include "store.hpp"
@@ -36,6 +37,21 @@ bool songLocked(int song){
     const auto* s=Avatars()->Song(song);
     return s&&s->price<0&&earnsSongs()&&!wasOpened(song);
 }
+void earnWithoutOwn(CNesysCommTask& s){
+    if(!hasOwnSongs())return;
+    int limit=10;                                                      // as in ListSongs()
+    for(int song=0;song<=Avatars()->lastSong;++song){
+        const auto* info=Avatars()->Song(song);
+        if(!info)continue;
+        if(isOwn(song)){if(s.HasExtra(unsigned(song)))s.SetExtraState(unsigned(song),EXTRA_OPEN);continue;}
+        if(!s.IsMusicOpen(song)&&!s.IsMusicEarly(song))continue;
+        const auto best=[&](int d){const auto* row=s.ChartRecord(song,d);return row&&s.PlayCount(song,d)&&!row->entry.chart.rank;};
+        int done=0;
+        for(int d=0;d<3;++d)if(best(d)){++done;limit=std::max(limit,info->level[d]+1);}
+        if(done==3&&*info->chart[3]&&s.HasExtra(unsigned(song))&&best(3))limit=std::max(limit,info->level[3]+1);
+    }
+    s.levelLimit=std::min(limit,15);
+}
 bool unlockSong(int song){
     auto* card=CurrentSession();
     if(!earnsSongs()||!keys()||!songLocked(song))return false;
@@ -48,6 +64,7 @@ bool unlockSong(int song){
     return true;
 }
 bool chartOpen(int song,int d){
+    if(isOwn(song))return chartThere(song,d);
     if(!chartThere(song,d)||(d==3&&!CurrentSession()->HasExtra(unsigned(song))))return false;
     if(!earnsSongs())return true;
     return !songLocked(song)&&Avatars()->Song(song)->level[d]<=CurrentSession()->LevelLimit()&&(d<3||CurrentSession()->ExtraState(unsigned(song))==EXTRA_OPEN);

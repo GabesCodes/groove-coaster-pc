@@ -22,6 +22,7 @@
 #include "copy.hpp"
 #include "handover.hpp"
 #include "hold.hpp"
+#include "live.hpp"
 #include "recorder.hpp"
 #include "store.hpp"
 
@@ -162,9 +163,13 @@ void beCopy(const std::wstring& watch,const std::wstring& copy){
     // The name ends with the number of the running game's process.
     if(const auto at=copy.find_last_of(L'-');at!=copy.npos)host=OpenProcess(SYNCHRONIZE,FALSE,DWORD(_wtoi(copy.c_str()+at+1)));
 }
+void beLive(const std::wstring& name){on=hidden=true;if(!openLive(name))lost=true;}
+void beTrial(const std::wstring& what){on=true;beTry(what);}
 Board* copyBoard(){return board;}
 const std::wstring& copyName(){return name_;}
 CopyTurn copyTurn(){
+    if(living())return liveTurn();
+    if(trying())return tryTurn();
     if(host&&WaitForSingleObject(host,0)==WAIT_OBJECT_0)lost=true;
     static bool started=false;
     if(!started){started=true;runFrames(true);tell(COPY_READY);}
@@ -187,6 +192,8 @@ CopyTurn copyTurn(){
     return board&&due-next>2*kAhead?COPY_BLIND:COPY_FRAME;
 }
 void copyInput(){
+    if(living()){liveInput();return;}
+    if(trying()){tryFrame();return;}
     auto* t=Tune();
     static bool was=false;
     const bool there=flow::hasTask("CGameMainTask");
@@ -224,7 +231,7 @@ void copyInput(){
     if(board)InterlockedExchange(&board->reached,t->frame);
 }
 void copyFrameDone(){frameDone();}
-bool copyOver(){return lost||(!board&&!busy&&files.empty()&&!flow::hasTask("CGameMainTask"));}
+bool copyOver(){return trying()?tryOver():living()?lost||liveOver():lost||(!board&&!busy&&files.empty()&&!flow::hasTask("CGameMainTask"));}
 void copyTotals(){
     if(!on)return;
     flow::note("Copy: %d songs, %d checks right, %d wrong, %d could not be played; %d frames drawn, %d not, %d waits",songs,right,wrong,failed,drawn,blind,waits);

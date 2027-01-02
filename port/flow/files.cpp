@@ -12,6 +12,7 @@
 #include "../../decomp/src/loaders.h"
 #include "../../decomp/src/sound.h"
 #ifdef PC_EDITION
+#include "../pc/ownsongs.hpp"
 #include "../pc/preview.hpp"
 #endif
 #include <condition_variable>
@@ -117,9 +118,16 @@ bool filesPending(){
     std::scoped_lock l(openLock,lock);
     return std::any_of(open.begin(),open.end(),[](auto* r){return of(r)->state==File::Queued||of(r)->state==File::Read;});
 }
+#ifdef PC_EDITION
+bool hasFile(const char* name){return locate(name)||pc::ownFile(name);}
+#else
 bool hasFile(const char* name){return bool(locate(name));}
+#endif
 bool readFile(const char* name,std::vector<char>& out){
     const auto file=locate(name);
+#ifdef PC_EDITION
+    if(!file&&pc::readOwnFile(name,out))return true;
+#endif
     if(!file){note("Missing %s",name);return false;}
     if(!damaged.empty()&&std::string_view(name).starts_with(damaged)){out.assign(9,'x');return true;}
     try{
@@ -127,6 +135,9 @@ bool readFile(const char* name,std::vector<char>& out){
         const bool cut=!shortened.empty()&&std::string_view(name).starts_with(shortened);
         const size_t size=cut?bytes.size()*kept/100:bytes.size();
         out.assign(reinterpret_cast<const char*>(bytes.data()),reinterpret_cast<const char*>(bytes.data())+size);
+#ifdef PC_EDITION
+        pc::addOwnSongs(name,out);
+#endif
         return true;
     }catch(const std::exception& e){note("Cannot read %s: %s",name,e.what());return false;}
 }
@@ -248,6 +259,15 @@ bool OpenStreamFile(FILE** out,const char* name){
     if(pc::takePreview(out,name))return true;
 #endif
     const auto file=locate(name);
+#ifdef PC_EDITION
+    if(!file&&pc::ownFile(name)){
+        std::vector<char> made;
+        if(!readFile(name,made)||tmpfile_s(out))return false;
+        fwrite(made.data(),1,made.size(),*out);
+        rewind(*out);
+        return true;
+    }
+#endif
     if(!file){note("Missing %s",name);return false;}
     if(file.sha1.empty())return !_wfopen_s(out,file.path.c_str(),L"rb");
     std::vector<char> data;

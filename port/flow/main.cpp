@@ -25,7 +25,9 @@
 #include <string>
 #include <utility>
 #ifdef PC_EDITION
+#include "../pc/ownsongs.hpp"
 #include "../pc/copy.hpp"
+#include "../pc/live.hpp"
 #include "../pc/courses.hpp"
 #include "../pc/covers.hpp"
 #include "../pc/discord.hpp"
@@ -227,6 +229,8 @@ bool arguments(){
         else if(a==L"--set"){args.sets.push_back(fs::path(next()).string());if(args.sets.back().find('=')==std::string::npos)return false;}
         else if(a==L"--quick")args.quick=true;
         else if(a==L"--watch"||a==L"--copy"){const auto what=next();pc::beCopy(a==L"--watch"?what:L"",a==L"--copy"?what:L"");}
+        else if(a==L"--live")pc::beLive(next());
+        else if(a==L"--try")pc::beTrial(next());
         else if(a==L"--crash")args.crash=_wtoi(next().c_str());
         else if(a==L"--idle")flow::freeWait=_wtoi(next().c_str());
 #endif
@@ -582,6 +586,12 @@ int run(){
         if(pc::copying()){
             if(pc::copyOver()||(!pc::hiddenCopy()&&pc::menuKey()))break;
             if(turn==pc::COPY_WAIT){Sleep(1);continue;}
+            if(turn==pc::COPY_SHOWN){                                  // for the editor: the song stands where it is
+                flow::finishFiles(false);
+                if(flow::beginFrame(background)){flow::drawTasks();flow::endFrame();}
+                pc::copyFrameDone();
+                continue;
+            }
         }else
         openPanels();
         const bool rush=pc::rushing()&&!pc::panelOpen();
@@ -616,7 +626,7 @@ int run(){
         // the program (0063C860, 00638EC0, 0066CB60), then drawing (00458BB0). So a task sees the buttons of the frame
         // before, and the judge too. The original's settings for its input delay count on that.
 #ifdef PC_EDITION
-        if(!pc::copying()&&!flow::replaying()){pc::readWithShortcuts();order("devices");}
+        if((!pc::copying()||pc::trying())&&!flow::replaying()){pc::readWithShortcuts();order("devices");}
 #else
         if(!flow::replaying()){flow::readControls();order("devices");}
 #endif
@@ -642,7 +652,8 @@ int run(){
         }
 #ifdef PC_EDITION
         if(boot==7){
-            if(pc::copying()){pc::copyInput();flow::readControls();}
+            if(pc::trying())pc::copyInput();
+            else if(pc::copying()){pc::copyInput();flow::readControls();}
             else pc::recordFrame();
         }
 #endif
@@ -663,6 +674,7 @@ int run(){
         pc::watchBack();
         pc::watchSong();
         pc::watchPractice();
+        pc::watchOwnSong();
         pc::watchMissions();
         pc::watchCourses();
         pc::watchMatch();

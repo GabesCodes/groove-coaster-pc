@@ -534,6 +534,10 @@ int FolderOf(const ListRow& row, int sort, int unused)
     case SORT_MARKED:
         if (sort == SORT_GENRE && row.isFirst) {
             curFolder = 0;
+#ifdef PC_EDITION
+        } else if (pc::isOwn(song->id)) {          // custom songs have a folder of their own
+            curFolder = pc::kOwnFolder;
+#endif
         } else if (song->genre < 8) {
             curFolder = kGenreOrder[song->genre];
         } else {
@@ -703,7 +707,11 @@ static bool ByLevel(const ListRow& a, const ListRow& b)
  * Folder of a song's genre.
  * @param song  A SongData.
  */
+#ifdef PC_EDITION                  // custom songs stand behind the others
+#define ORDER(song) (pc::isOwn((song)->id) ? pc::kOwnFolder : kGenreOrder[(song)->genre])
+#else
 #define ORDER(song) kGenreOrder[(song)->genre]
+#endif
 /**
  * Order of the tabs by genre: by folder, then by the levels of Simple, Normal, Hard and Extra, then by song id.
  * @param a  A row with a song.
@@ -846,6 +854,12 @@ std::vector<SongRow>::const_iterator DrawLot(const std::vector<SongRow>& rows, i
             ++theIt;
             continue;
         }
+#ifdef PC_EDITION
+        if (pc::isOwn(theIt->song->id)) {  // a draw is about the songs of the arcade
+            ++theIt;
+            continue;
+        }
+#endif
         if (IsDrawn(theIt->song->id)) {
             ++theIt;
             continue;
@@ -954,6 +968,11 @@ void BuildList(const std::vector<SongRow>& rows, SongList* list, bool eventOnly,
                 if (IS_RANDOM(song)) {
                     continue;
                 }
+#ifdef PC_EDITION
+                if (pc::isOwn(song->id)) {
+                    continue;
+                }
+#endif
                 lots[0].count++;
                 switch (song->genre) {
                 case 1: lots[1].count++; break;
@@ -1237,6 +1256,18 @@ void BuildRows(std::vector<SongRow>* rows, CNesysCommTask* session, bool eventOn
                 }
             }
         }
+#ifdef PC_EDITION
+        if (pc::isOwn(song->id)) {     // nothing of a custom song has to be earned
+            charts = total = 0;
+            for (int j = 0; j < 4; j++) {
+                rowId.playable[j] = song->level[j] > 0;
+                if (rowId.playable[j]) {
+                    charts++;
+                    total += session->BestScore(song->id, j);
+                }
+            }
+        }
+#endif
         rowId.average = 0.0f;
         rowId.average = (float)total / charts;           // not a number without a playable chart
         rows->push_back(rowId);
@@ -1775,6 +1806,29 @@ void CSelectMusicBookmark::DrawBatch(IDirect3DDevice9* device)
         DrawShape(device, sizeof(ScreenVertex), format, D3DPT_TRIANGLELIST, nameVertexCount, nameVertices, &texture);
     }
 }
+#ifdef PC_EDITION
+
+/** Corners of the names of the folder with custom songs. They have a picture of their own, so DrawOwnNames() draws them after the others. */
+static ScreenVertex ownVertices[MAX_NAME_VERTICES];
+/** Corners in `ownVertices`. */
+static int ownVertexCount;
+
+/**
+ * Draws the collected names of the folder with custom songs, and forgets them.
+ * @param device  The Direct3D device.
+ * @param names   The picture, or NULL before it is there.
+ * @callers DrawSelectMusic()
+ */
+static void DrawOwnNames(IDirect3DDevice9* device, CSelectMusicBookmark* names)
+{
+    if (ownVertexCount != 0 && names != NULL) {
+        memcpy(nameVertices, ownVertices, sizeof(nameVertices));
+        nameVertexCount = ownVertexCount;
+        names->DrawBatch(device);
+    }
+    ownVertexCount = 0;
+}
+#endif
 
 /**
  * Collects the name of a folder for CSelectMusicBookmark::DrawBatch(). Does nothing when there is no more room.
@@ -1791,6 +1845,16 @@ static void AddFolderName(int sort, int folder, float x, float y, float alpha)
     if (nameVertexCount + 6 > MAX_NAME_VERTICES) {
         return;
     }
+#ifdef PC_EDITION
+    if (folder == FIRST_FOLDER + pc::kOwnFolder && (sort == SORT_GENRE || sort == SORT_PUSHED || sort == SORT_NEW || sort == SORT_MARKED)) {
+        if (ownVertexCount + 6 <= MAX_NAME_VERTICES) {
+            AddNameQuad(&ownVertices[ownVertexCount], x - TEXEL, y - TEXEL, 256.0f, 32.0f, TEXEL / 256.0f, TEXEL / 32.0f, 1.0f, 1.0f,
+                        ((DWORD)(alpha * 255.0f) << 24) | 0xFFFFFF);
+            ownVertexCount += 6;
+        }
+        return;
+    }
+#endif
     const PictureRect& rectId = folderNames[folder - FIRST_FOLDER];
     float widthNo = rectId.width;
     float heightNo = rectId.height;
@@ -1811,6 +1875,13 @@ bool CSelectMusicBookmark::Load(int sort)
         return false;
     }
     Clear();
+#ifdef PC_EDITION
+    if (sort == SORT_COUNT) {
+        file = OpenTexture(pc::kOwnFolderName, &texture, false);
+        file->Request();
+        return true;
+    }
+#endif
     if (Region() == 0) {
         file = OpenTexture(kBookmarkFiles[sort], &texture, false);
     } else {
@@ -2631,6 +2702,11 @@ static void FillVisible(const SongList& list, int open, std::vector<RowIt>* out)
 static bool CanPlay(int song, int difficulty)
 {
     bool can = false;
+#ifdef PC_EDITION
+    if (pc::isOwn(song)) {             // the levels that the player has earned are about the songs of the arcade
+        return difficulty >= 0 && difficulty <= 3 && Avatars()->Song(song)->level[difficulty] > 0;
+    }
+#endif
     if (difficulty >= 0 && difficulty <= 2) {
         if (Avatars()->Song(song)->level[difficulty] <= CurrentSession()->LevelLimit()) {
             can = true;
@@ -2906,6 +2982,9 @@ static void ShowFocus(MovieRef movie)
             case 5: _snprintf_s(jacket, 64, _TRUNCATE, "%s", "jf_jacket_game"); break;
             case 6: _snprintf_s(jacket, 64, _TRUNCATE, "%s", "jf_jacket_variety"); break;
             case 7: _snprintf_s(jacket, 64, _TRUNCATE, "%s", "jf_jacket_original"); break;
+#ifdef PC_EDITION
+            case pc::kOwnFolder: _snprintf_s(jacket, 64, _TRUNCATE, "%s", "jf_jacket_pc_own"); break;
+#endif
             default: _snprintf_s(jacket, 64, _TRUNCATE, "%s", "jf_jacket_xxx"); break;
             }
             movie.Get()->GotoAt(myText, jacket);
@@ -3348,7 +3427,11 @@ static bool SortAnimReady()
 static bool BookmarksReady()
 {
     bool ready = true;
+#ifdef PC_EDITION
+    for (int i = 0; i < SORT_COUNT + (pc::hasOwnSongs() ? 1 : 0); i++) { // the last one is the folder with custom songs
+#else
     for (int i = 0; i < SORT_COUNT; i++) {
+#endif
         if (bookmarks.at(i) != NULL) {
             if (bookmarks.at(i)->Loaded()) {
             } else {
@@ -3383,7 +3466,11 @@ static int Load(CSeq_Base* script)
         result = 0;
         listThread = NULL;
         pictures.resize(Avatars()->lastSong + 1, NULL);
+#ifdef PC_EDITION
+        bookmarks.resize(SORT_COUNT + 1, NULL);
+#else
         bookmarks.resize(SORT_COUNT, NULL);
+#endif
         CNesysCommTask* theSession = CurrentSession();
         SongPlace place = *theSession->LastPlace();
 #ifdef PC_EDITION                  // the card only learns the place when a game is over
@@ -4403,6 +4490,9 @@ static void DrawSelectMusic()
                 }
             }
             bookmarks[sorting]->DrawBatch(GetDevice());
+#ifdef PC_EDITION
+            DrawOwnNames(GetDevice(), bookmarks[SORT_COUNT]);
+#endif
             EndFolderNames(GetDevice());
         }
         if (-1.0f != sortTime) {

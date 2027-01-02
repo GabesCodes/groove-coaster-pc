@@ -14,6 +14,7 @@
 #include "../../decomp/src/params.h"
 #ifdef PC_EDITION
 #include "../pc/keys.hpp"
+#include "../pc/ownsongs.hpp"
 #endif
 #include <filesystem>
 #include <fstream>
@@ -101,11 +102,20 @@ bool failed=false,                 ///< The last write did not work.
 bool store(const CNesysCommTask& s){
     if(file.empty())return false;
     const auto part=fs::path(file).concat(L".new");
+#ifdef PC_EDITION
+    // The card has only what the game knows without custom songs. Their scores go into a file of their own.
+    const auto [records,extra,coins,rest]=pc::takeOwnOut(file,s.records,s.extra,s.coins);
+#else
+    const auto& records=s.records;
+    const auto& extra=s.extra;
+    const auto& coins=s.coins;
+    constexpr bool rest=true;
+#endif
     {
         std::ofstream out(part,std::ios::binary);
-        put(out,magic);put(out,s.card);put(out,s.coins);put(out,s.trophies);put(out,s.extra);
-        put(out,unsigned(s.records.size()));
-        for(auto& kind:s.records)putGroups(out,kind);
+        put(out,magic);put(out,s.card);put(out,coins);put(out,s.trophies);put(out,extra);
+        put(out,unsigned(records.size()));
+        for(auto& kind:records)putGroups(out,kind);
         putGroups(out,s.owned);
         putRows(out,s.regions);putRows(out,s.unlocks);putRows(out,s.eventRewards);putRows(out,s.messages);
         put(out,magic);
@@ -115,7 +125,7 @@ bool store(const CNesysCommTask& s){
     std::error_code e;
     fs::rename(part,file,e);
     if(e)note("Cannot replace the save file: %d",e.value());
-    return !e;
+    return !e&&rest;
 }
 /**
  * Writes the card and remembers whether it worked, for saveProblem().
@@ -137,7 +147,11 @@ bool read(CNesysCommTask& s){
     for(auto& kind:s.records)if(!takeGroups(in,kind))return false;
     if(!takeGroups(in,s.owned))return false;
     if(!takeRows(in,s.regions,true)||!takeRows(in,s.unlocks,true)||!takeRows(in,s.eventRewards,true)||!takeRows(in,s.messages,true))return false;
-    return take(in,mark)&&!memcmp(mark,magic,8);
+    if(!take(in,mark)||memcmp(mark,magic,8))return false;
+#ifdef PC_EDITION
+    pc::putOwnIn(file,s.records);
+#endif
+    return true;
 }
 int state=CARD_NONE,               ///< What the card reader is doing, `CARD_NONE` and so on.
     frames=0;                      ///< Frames it has waited for a card.
@@ -182,6 +196,9 @@ void repair(CNesysCommTask& s){
  */
 void newCard(CNesysCommTask& s){
     strncpy_s(s.card.name,newName.c_str(),_TRUNCATE);
+#ifdef PC_EDITION
+    pc::beginOwnCard(file);
+#endif
     for(auto& kind:s.owned)giveAll(kind);
     if(s.owned.size()>OWN_GOODS)for(auto& row:s.owned[OWN_GOODS])row.entry.count=99;
 }
@@ -196,6 +213,9 @@ void countTrophies(CNesysCommTask& s){
     int cleared=0;
     for(int song=0;song<=Avatars()->lastSong;++song){
         if(!Avatars()->Song(song))continue;
+#ifdef PC_EDITION
+        if(pc::isOwn(song))continue;
+#endif
         for(int level=0;level<4;++level)cleared+=s.ClearCount(song,level)>0;
     }
     if(s.trophies.count<cleared)s.trophies.count=cleared;
@@ -208,6 +228,9 @@ void countTrophies(CNesysCommTask& s){
 bool neverPlayed(CNesysCommTask& s){
     for(int song=0;song<=Avatars()->lastSong;++song){
         if(!Avatars()->Song(song))continue;
+#ifdef PC_EDITION
+        if(pc::isOwn(song))continue;
+#endif
         for(int level=0;level<4;++level)if(s.PlayCount(song,level)>0)return false;
     }
     return true;
@@ -359,7 +382,7 @@ void OpenSongs(CNesysCommTask* session){
  */
 void OpenExtras(CNesysCommTask* session){
 #ifdef PC_EDITION
-    if(pc::earnsSongs())return;                                        // the original's own rules, see ListSongs()
+    if(pc::earnsSongs()){pc::earnWithoutOwn(*session);return;}         // the original's own rules, see ListSongs()
 #endif
     for(auto& state:session->extraStates)if(state==EXTRA_LOCKED)state=EXTRA_OPEN;
     session->levelLimit=15;

@@ -32,9 +32,10 @@ get_target_property(arcade_source gc471_arcade SOURCES)
 get_target_property(arcade_libraries gc471_arcade LINK_LIBRARIES)
 add_executable(gc471_pc WIN32 ${arcade_source} ${pc_source})
 target_compile_definitions(gc471_pc PRIVATE PC_EDITION)
-target_link_libraries(gc471_pc PRIVATE ${arcade_libraries} avrt d3d11 dwmapi dxgi iphlpapi normaliz winhttp ws2_32)
+target_link_libraries(gc471_pc PRIVATE ${arcade_libraries} avrt d3d11 delayimp dwmapi dxgi iphlpapi mfplat mfuuid normaliz winhttp ws2_32)
 target_compile_options(gc471_pc PRIVATE /Zi)
 target_link_options(gc471_pc PRIVATE /DEBUG /OPT:REF /OPT:ICF /MAP /PDBALTPATH:%_PDB%)  # no folder of the builder in the EXE
+target_link_options(gc471_pc PRIVATE /DELAYLOAD:mfplat.dll)           # only for the music of custom songs, and missing on some editions of Windows
 
 # Play.exe asks for the folders of the game data and starts the game.
 add_executable(gc471_launcher WIN32 port/launcher.cpp port/launcher/launcher.rc port/mapper.rc)
@@ -65,3 +66,24 @@ add_executable(delays WIN32 EXCLUDE_FROM_ALL port/delays.cpp)
 set_target_properties(delays PROPERTIES OUTPUT_NAME Delays)
 target_compile_options(delays PRIVATE /W4 /permissive- /wd4100 /wd4456 /wd4459 /wd4996)
 target_link_libraries(delays PRIVATE avrt d3d9 d3d11 dxgi dsound dwmapi dxguid ole32 powrprof user32 gdi32 winmm)
+
+# SongCheck.exe looks through custom songs without the game, for tests and for people who make songs.
+add_executable(gc471_songcheck port/song_check.cpp)
+set_target_properties(gc471_songcheck PROPERTIES OUTPUT_NAME SongCheck)
+target_compile_options(gc471_songcheck PRIVATE /W4 /permissive-)
+target_link_libraries(gc471_songcheck PRIVATE delayimp mfplat mfuuid ole32 shlwapi user32)
+target_link_options(gc471_songcheck PRIVATE /DELAYLOAD:mfplat.dll)
+
+# What the editor of custom songs does, from a command line, for tests.
+add_executable(gc471_songmake EXCLUDE_FROM_ALL port/song_make.cpp)
+set_target_properties(gc471_songmake PROPERTIES OUTPUT_NAME SongMake)
+target_compile_options(gc471_songmake PRIVATE /W4 /permissive- /utf-8)
+target_link_libraries(gc471_songmake PRIVATE delayimp mfplat mfreadwrite mfuuid ole32 shlwapi user32)
+target_link_options(gc471_songmake PRIVATE /DELAYLOAD:mfplat.dll /DELAYLOAD:mfreadwrite.dll)
+
+# The editor of custom songs. It lies beside Play.exe.
+add_executable(gc471_editor WIN32 port/editor.cpp port/editor/editor.rc)
+set_target_properties(gc471_editor PROPERTIES OUTPUT_NAME Editor)
+target_compile_options(gc471_editor PRIVATE /W4 /permissive- /utf-8)
+target_link_libraries(gc471_editor PRIVATE comdlg32 d2d1 delayimp dwrite gdi32 mfplat mfreadwrite mfuuid ole32 oleaut32 propsys shell32 shlwapi user32 uuid windowscodecs)
+target_link_options(gc471_editor PRIVATE /DELAYLOAD:mfplat.dll /DELAYLOAD:mfreadwrite.dll)

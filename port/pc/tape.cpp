@@ -136,6 +136,7 @@ Frame writing,                     ///< The frame that is being drawn.
     kept;                          ///< The last one of a song, while the game is held in a menu, see sceneTape().
 constexpr size_t kMostCalls=60000; ///< Far more than a frame has.
 bool on=false;                     ///< Calls are noted.
+bool ownLayout=false;              ///< The game has set a layout of its own. GetFVF() then names the nearest format, which can have another order.
 /** How far a song is with drawing a frame. It sets the same three matrices for the screen in every one. */
 enum Stage {STAGE_NONE,            ///< Not begun, or no song.
     STAGE_BEHIND,                  ///< Colors and patterns of the background.
@@ -176,8 +177,7 @@ void look(IDirect3DDevice9* d,Look& l){
     }
     d->GetVertexShader(&l.vertexShader);
     d->GetPixelShader(&l.pixelShader);
-    d->GetFVF(&l.format);
-    if(!l.format)d->GetVertexDeclaration(&l.layout);
+    if(ownLayout)d->GetVertexDeclaration(&l.layout);else d->GetFVF(&l.format);
     d->GetIndices(&l.indices);
     if(l.vertexShader)d->GetVertexShaderConstantF(0,l.constants[0],kConstants);
     // Also with a shader: the kind of fog depends on the projection.
@@ -857,11 +857,11 @@ public:
     /** Passed on. */
     HRESULT STDMETHODCALLTYPE CreateVertexDeclaration(const D3DVERTEXELEMENT9* pVertexElements, IDirect3DVertexDeclaration9** ppDecl)override{return real->CreateVertexDeclaration(pVertexElements,ppDecl);}
     /** Passed on. */
-    HRESULT STDMETHODCALLTYPE SetVertexDeclaration(IDirect3DVertexDeclaration9* pDecl)override{return real->SetVertexDeclaration(pDecl);}
+    HRESULT STDMETHODCALLTYPE SetVertexDeclaration(IDirect3DVertexDeclaration9* pDecl)override{ownLayout=pDecl!=nullptr;return real->SetVertexDeclaration(pDecl);}
     /** Passed on. */
     HRESULT STDMETHODCALLTYPE GetVertexDeclaration(IDirect3DVertexDeclaration9** ppDecl)override{return real->GetVertexDeclaration(ppDecl);}
     /** Passed on. */
-    HRESULT STDMETHODCALLTYPE SetFVF(DWORD FVF)override{return real->SetFVF(FVF);}
+    HRESULT STDMETHODCALLTYPE SetFVF(DWORD FVF)override{ownLayout=false;return real->SetFVF(FVF);}
     /** Passed on. */
     HRESULT STDMETHODCALLTYPE GetFVF(DWORD* pFVF)override{return real->GetFVF(pFVF);}
     /** Passed on. */

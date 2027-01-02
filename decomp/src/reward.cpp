@@ -11,6 +11,12 @@
 #include <stdio.h>
 #include "reward.h"
 #include "catalog.h"
+#ifdef PC_EDITION
+namespace pc {
+/** Whether a song is a custom one, see `port/pc/ownsongs.hpp`. */
+bool isOwn(int song);
+}
+#endif
 
 #ifdef PC_EDITION
 /** Seconds that a time limit loses in this frame. None at home, unless the player wants the limits. */
@@ -1800,6 +1806,9 @@ static void FindTitles()
     for (unsigned b = 0; b < withKeys.size(); b++) {
         ids.push_back(withKeys.at(b));
     }
+#ifdef PC_EDITION                  // custom songs win no titles
+    ids.erase(std::remove_if(ids.begin(), ids.end(), pc::isOwn), ids.end());
+#endif
     chartCount = 0;
     for (unsigned c = 0; c < ids.size(); c++) {
         int song = ids.at(c);
@@ -1841,6 +1850,10 @@ static void FindTitles()
     for (unsigned e = 0; e < PlayerOf(Options()->localPlayer)->ResultCount(); e++) {
         PlayResult result;
         PlayerOf(Options()->localPlayer)->GetResult(e, &result);
+#ifdef PC_EDITION
+        if (pc::isOwn(result.stage))
+            continue;
+#endif
         totals.maxChain = max(totals.maxChain, result.maxChain);
         totals.freeTaps = max(totals.freeTaps, (unsigned)(result.freeTaps[0] + result.freeTaps[1]));
         totals.noMissRun = max(totals.noMissRun, (unsigned)result.noMissRun);

@@ -1,0 +1,2 @@
+#include <windows.h>
+102 ICON "../launcher/Play.ico"

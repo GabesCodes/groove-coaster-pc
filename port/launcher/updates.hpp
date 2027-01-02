@@ -297,11 +297,12 @@ void stopUpdate(){
     std::error_code e;
     if(!restart)fs::remove_all(folder/L"update-new",e);
 }
-/** Whether the game of this folder is running. Its file cannot be opened for writing then.
+/** Whether a program of this folder is running. Its file cannot be opened for writing then.
+ * @param program  Name of its file.
  * @return Whether it is. */
-bool gameRuns(){
+bool runs(const wchar_t* program){
     for(int i=0;;++i){
-        const auto h=CreateFileW((folder/L"gc471_pc.exe").c_str(),GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,nullptr,OPEN_EXISTING,0,nullptr);
+        const auto h=CreateFileW((folder/program).c_str(),GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,nullptr,OPEN_EXISTING,0,nullptr);
         if(h!=INVALID_HANDLE_VALUE){CloseHandle(h);return false;}
         const auto why=GetLastError();
         if(why==ERROR_FILE_NOT_FOUND)return false;
@@ -316,7 +317,8 @@ bool gameRuns(){
  * @return Why it did not work, or an empty text. */
 Text install(){
     const auto from=folder/L"update-new",old=folder/L"previous-build";
-    if(gameRuns())return L"The game is still running. Close it, then choose Try again.";
+    if(runs(L"gc471_pc.exe"))return L"The game is still running. Close it, then choose Try again.";
+    if(runs(L"Editor.exe"))return L"The song editor is still open, or an AI program uses it. Close both, then choose Try again.";
     std::vector<fs::path> files;
     std::error_code e;
     for(fs::recursive_directory_iterator i(from,e),end;!e&&i!=end;i.increment(e))

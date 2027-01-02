@@ -124,6 +124,13 @@ What the PC edition adds
     also counts on your card as always. Clearing all songs of a ready-made course
     earns a trophy the first time. In a course a song cannot be restarted: the menu
     (Esc) begins the whole course again, or stops it.
+  - Custom songs: files that end in .gcsong, made by players. In Play.exe, under
+    Songs, choose "Add songs" or drop them on the window. They are checked first, and
+    the page says what is wrong with one that cannot be used. In the game they have
+    a folder of their own, "Custom songs", the last one under Genre, and "Find a song"
+    has them under Custom. Their scores are kept in test-profile\\custom.sav. They
+    unlock nothing and add nothing to your missions, trophies and coins. Not in courses,
+    random songs and Link Play.
   - Discord status (off at first; in the options, or under Gameplay in Play.exe): your
     friends on Discord see which song you play, its difficulty and the time since it
     began. The game only talks to the Discord program on this computer.
@@ -147,6 +154,33 @@ What the PC edition adds
   - The menus have no countdowns. Options, "Countdowns" brings the arcade's back.
     Free Play never has them.
   - The songs themselves are the arcade's: same code, judging and score.
+
+Make your own songs
+  Start Editor.exe, or choose "Make a song" in Play.exe under Songs. Nothing of your
+  game files is changed.
+  1. New song: drop a music file on the window (MP3, WAV, FLAC, M4A, WMA, Opus). The
+     editor finds the tempo, the first beat and the sections. Press play with the
+     metronome: the clicks have to fall on the beat. If they are twice too fast or slow,
+     use the two buttons under "Beats a minute". "+" beside "Music begins at" adds silence
+     when a song begins too suddenly.
+  2. Notes, at the left: choose a kind and click on the line at the bottom, or record
+     with Space and W A S D. "Draft from the music" proposes notes, "Make the easier
+     levels" makes the difficulties below. A song needs Simple, Normal and Hard.
+  3. The stage: every section in the timeline has a look of its own. Choose one of 79
+     scenes, or a passage out of any of 898 stages of the arcade, then its colors, its
+     camera, its track and how it begins. Add any of 282 objects to it. "New stage" in the
+     menu Stage proposes everything at once, and another one every time.
+  4. Effects: flashes, shockwaves, text, giant objects and more, where the music hits.
+  5. Checks, at the right, shows what is still missing, puts the song into your game, or
+     saves a file for friends. They drop it on Play.exe.
+  The picture in the middle is the game itself. The small pictures in the lists are taken
+  in your game the first time that you look at them, and kept in the folder StageCache.
+  An AI program that speaks MCP, such as Claude, can work in the editor with you: Help,
+  "Connect an AI (MCP)". It writes notes, builds the stage and looks at it in the game.
+  You see every change, Ctrl+Z takes it back, and "Let AI programs in" keeps them out.
+  "Test play" (F5) starts the game with your song from where you are. Your songs are
+  in the folder MySongs, those in the game in CustomSongs. Only share music that
+  you may share.
 
 Play with friends
   Everybody needs PC-26 or a newer build, and their own game data. Link Play is the
@@ -251,7 +285,7 @@ def main():
     if share and (out.exists() or (out.parent / (name + ".zip")).exists()):
         raise SystemExit("Use a fresh name for a shareable package.")
     out.mkdir(parents=True, exist_ok=True)
-    for f in ("Play.exe", "gc471_pc.exe"):
+    for f in ("Play.exe", "gc471_pc.exe", "Editor.exe"):
         shutil.copy2(ROOT / "build/Win32/Release" / f, out / f)
         print(f, hashlib.sha256((out / f).read_bytes()).hexdigest())
     # Names of the functions for this very program, to read a crash.dmp. Not for the player.
@@ -273,7 +307,7 @@ def main():
     ini, known = out / "game-data.ini", ROOT / "private/paths.json"
     if share:
         # Only fresh binaries, public instructions and clean templates. Never zip a played build.
-        files = ["Play.exe", "gc471_pc.exe", "README.txt", "controls.ini", *(f"control-profiles/{p}.ini" for p in PROFILES)]
+        files = ["Play.exe", "gc471_pc.exe", "Editor.exe", "README.txt", "controls.ini", *(f"control-profiles/{p}.ini" for p in PROFILES)]
         archive = out.parent / (name + ".zip")
         with zipfile.ZipFile(archive, "x", zipfile.ZIP_DEFLATED) as package:
             for item in files:

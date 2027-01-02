@@ -33,8 +33,9 @@ void openLockedFinder();
  * there are any. In a room it goes on where the player has left it.
  * @param pick  Gets the song and the difficulty. Not called when the player goes back.
  * @param charts  Ask for a difficulty. Else it is -1.
+ * @param own     Also songs that players have made.
  */
-void openPicker(std::function<void(int song,int difficulty)> pick,bool charts=true);
+void openPicker(std::function<void(int song,int difficulty)> pick,bool charts=true,bool own=false);
 /**
  * Keeps in `pc.ini` where the list was left. Only for a player with a card.
  * @param tab         The tab, a `SongSort`.

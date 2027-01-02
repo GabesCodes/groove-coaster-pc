@@ -120,7 +120,7 @@ void addCard(){
  * @param n Its number.
  * @param earns Whether they have to be earned. */
 void setEarns(int n,bool earns){
-    if(gameRuns()){errorBox(L"The game is still running. Close it first.");return;}
+    if(runs(L"gc471_pc.exe")){errorBox(L"The game is still running. Close it first.");return;}
     if(!setOfCard(n,"card.earn",earns?"1":"0"))errorBox(L"Could not save card.ini. Check folder permissions.");
     readCards();
 }
@@ -130,7 +130,7 @@ void setEarns(int n,bool earns){
 void removeCard(int n){
     if(n<1)return;
     const auto c=readCard(n);
-    if(gameRuns()){errorBox(L"The game is still running. Close it first.");return;}
+    if(runs(L"gc471_pc.exe")){errorBox(L"The game is still running. Close it first.");return;}
     if(c.made&&MessageBoxW(window,(L"Move the card \""+cardName(c)+L"\" with all of its scores to the Recycle Bin?").c_str(),name,
         MB_OKCANCEL|MB_ICONWARNING|MB_DEFBUTTON2)!=IDOK)return;
     auto from=cardPath(n).wstring();

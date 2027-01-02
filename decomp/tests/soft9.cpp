@@ -1691,6 +1691,7 @@ std::vector<D3DVERTEXELEMENT9> partsOf(DWORD fvf){
     case D3DFVF_XYZ:add(D3DDECLTYPE_FLOAT3,12,D3DDECLUSAGE_POSITION);break;
     case D3DFVF_XYZW:add(D3DDECLTYPE_FLOAT4,16,D3DDECLUSAGE_POSITION);break;
     case D3DFVF_XYZRHW:add(D3DDECLTYPE_FLOAT4,16,D3DDECLUSAGE_POSITIONT);break;
+    case D3DFVF_XYZB1:if(fvf&D3DFVF_LASTBETA_UBYTE4){add(D3DDECLTYPE_FLOAT3,12,D3DDECLUSAGE_POSITION);add(D3DDECLTYPE_UBYTE4,4,D3DDECLUSAGE_BLENDINDICES);break;}lacking("FVF with blend weights");break;
     case 0:break;
     default:lacking("FVF with blend weights");
     }
@@ -2839,7 +2840,12 @@ public:
             if(parts.size()>=64||e->Stream>15||e->Method)return refuse("CreateVertexDeclaration");
             parts.push_back(*e);
         }
-        *out=new Declaration(this,std::move(parts));return D3D_OK;
+        DWORD near_=0;                 // what the real GetFVF() says to the game's layouts
+        const auto is=[&](std::initializer_list<int> types){if(parts.size()!=types.size())return false;size_t i=0;for(int t:types)if(parts[i++].Type!=t)return false;return parts[0].Stream==0;};
+        if(is({D3DDECLTYPE_FLOAT3,D3DDECLTYPE_D3DCOLOR,D3DDECLTYPE_UBYTE4}))near_=0x1046;
+        if(is({D3DDECLTYPE_FLOAT3}))near_=2;
+        if(is({D3DDECLTYPE_FLOAT3,D3DDECLTYPE_FLOAT1}))near_=0x30102;
+        *out=new Declaration(this,std::move(parts),near_);return D3D_OK;
     }
     /** Sets the vertex layout. */
     HRESULT STDMETHODCALLTYPE SetVertexDeclaration(IDirect3DVertexDeclaration9* d)override{s.declaration=Held<Declaration>(static_cast<Declaration*>(d));return D3D_OK;}

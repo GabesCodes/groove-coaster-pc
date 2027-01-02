@@ -8,6 +8,7 @@
 #include "../version.hpp"
 #include "copy.hpp"
 #include "covers.hpp"
+#include "ownsongs.hpp"
 #include "finder.hpp"
 #include "store.hpp"
 #include <algorithm>
@@ -475,7 +476,7 @@ std::vector<std::string> coverChoices(const std::wstring& title,const std::wstri
 }
 void keepCovers(const wchar_t* profile){file=fs::path(profile)/"covers.tsv";}
 void wantCover(int song){
-    if(copying()||!coversOn())song=-1;
+    if(copying()||!coversOn()||isOwn(song))song=-1;                    // nobody is asked about a song that a player has made
     if(song==now_)return;
     Song next;
     if(const auto* s=song>=0&&song<=Avatars()->lastSong?Avatars()->Song(song):nullptr;s&&(s->kind<5||s->kind>7))next={song,gameText(s->title),gameText(s->artist)};

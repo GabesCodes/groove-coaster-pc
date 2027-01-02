@@ -11,6 +11,10 @@
 namespace pc {
 /** Makes this program one, before anything else. `watch` is the file, or `copy` the name that the running game has given it. */
 void beCopy(const std::wstring& watch,const std::wstring& copy);
+/** The same for the live picture of the editor, see `live.hpp`. */
+void beLive(const std::wstring& name);
+/** The same for a test play from the editor. */
+void beTrial(const std::wstring& what);
 /** Whether this program is one. */
 bool copying();
 /** The name that the running game has given it. */
@@ -18,8 +22,9 @@ const std::wstring& copyName();
 /** Whether it is hidden and silent. */
 bool hiddenCopy();
 /** What a pass of the main loop does. */
-enum CopyTurn {COPY_FRAME,         ///< A frame of the game as usual.
+enum CopyTurn:int {COPY_FRAME,         ///< A frame of the game as usual.
     COPY_BLIND,                    ///< A frame that nobody sees, because it is behind. It is not drawn.
+    COPY_SHOWN,                    ///< The song was set to a frame, which is only drawn. For `live.hpp`.
     COPY_WAIT                      ///< Nothing. There is no song, or its next frame is not due yet.
 };
 /** Decides that. Once the game has started. */

@@ -187,7 +187,7 @@ void choosePractice(){
         wantedSong=song;wantedChart=difficulty;
         flow::note("Practice: song %d %d is chosen",song,difficulty);
         closePanel();
-    });
+    },true,true);
 }
 bool practiceBegins(){return wantedSong>=0;}
 bool nextPracticeSong(){

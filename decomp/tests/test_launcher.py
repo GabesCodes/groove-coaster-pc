@@ -279,6 +279,30 @@ def cards(folder):
     print("ok  IC cards: a new one, choosing, earning songs, removing an empty one, and the first one stays as it is")
 
 
+def custom_songs(folder):
+    """The page of custom songs: none, one that is no song, one of a newer format, and the page scrolls."""
+    own = folder / "CustomSongs"
+    app = Launcher(folder)
+    app.click(750, 153)
+    app.snapshot("songs-none")
+    assert not own.exists(), "looking at the page makes no folder"
+    own.mkdir()
+    (own / "no song.gcsong").write_bytes(b"no song" * 50)
+    for i in range(8):
+        with zipfile.ZipFile(own / f"newer {i}.gcsong", "w") as z:
+            z.writestr("song.json", '{"format":99,"id":"newer-format","title":"Newer"}')
+    user.SendMessageW(app.window, 6, 1, 0)    # WM_ACTIVATE: the folder is read again
+    time.sleep(1)
+    app.snapshot("songs-broken")
+    user.SendMessageW(app.window, 0x20A, (-120 & 0xffff) << 16, 0)
+    app.snapshot("songs-scrolled")
+    pictures = [(WORK / f"songs-{n}.png").read_bytes() for n in ("none", "broken", "scrolled")]
+    assert len(set(pictures)) == 3, "the page does not show the songs, or does not scroll"
+    app.close()
+    shutil.rmtree(own)
+    print("ok  custom songs: none, broken ones, and scrolling")
+
+
 def exercise(folder):
     """Cover settings, conflict handling, simulated input capture, profiles, and real game startup."""
     cards(folder)
@@ -313,7 +337,7 @@ def exercise(folder):
     app.click(948, 310)
     app.click(433, 311)
     assert "volume.music=95" in ini.read_text()
-    app.click(712, 153)
+    app.click(583, 153)
     app.click(928, 378)
     assert "link.menu=0" in ini.read_text()
     app.click(928, 378)
@@ -331,6 +355,7 @@ def exercise(folder):
     assert "missions.notices=0" in ini.read_text() and "other.future=abc 123" in ini.read_text()
     assert "delay.sound=13" in ini.read_text()
     app.close()
+    custom_songs(folder)
     print("ok  clean first run, presets, quick start, display dependencies, volumes, gameplay and preference preservation")
     # The test mapper uses a simulated DirectInput implementation in a separate folder, never the package.
     with tempfile.TemporaryDirectory(dir=WORK) as tmp:
@@ -426,7 +451,7 @@ def main():
     archive = pathlib.Path(sys.argv[1]).resolve()
     with tempfile.TemporaryDirectory(dir=WORK, prefix="Clean player ") as tmp:
         with zipfile.ZipFile(archive) as z:
-            files = ["Play.exe", "gc471_pc.exe", "README.txt", "controls.ini",
+            files = ["Play.exe", "gc471_pc.exe", "Editor.exe", "README.txt", "controls.ini",
                      *(f"control-profiles/{name}.ini" for name in ("Two sticks", "Wai Wai Party", "Keyboard", "YuanCon keyboard mode"))]
             assert sorted(z.namelist()) == sorted(archive.stem + "/" + name for name in files)
             assert z.testzip() is None

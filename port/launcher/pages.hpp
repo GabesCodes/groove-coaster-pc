@@ -145,18 +145,19 @@ void View::draw(){
             icon(i?0xe8bb:0xe921,x,0,34,34,14,text);
         }
     }
-    const Text names[]={L"Overview",L"Picture",L"Audio",L"Gameplay",L"Controls"};
-    const wchar_t symbols[]={0xe80f,0xeb9f,0xe767,0xe7fc,0xe765};
+    const Text names[]={L"Overview",L"Picture",L"Audio",L"Gameplay",L"Songs",L"Controls"};
+    const wchar_t symbols[]={0xe80f,0xeb9f,0xe767,0xe7fc,0xe8d6,0xe765};
+    constexpr int tabs=int(std::size(Tabs));
     box(0,129,Width,51,field);
     box(0,179,Width,1,edge);
-    for(int i=0;i<5;++i){
-        const int x=i*200;
-        bool chosen=i==tabOf(page),enabled=!controlsOnly||i==4;
-        if(enabled&&target(x,129,200,50,[i]{navigate(i);}))box(x,129,200,49,panel);
+    for(int i=0;i<tabs;++i){
+        const int x=i*Width/tabs,w=(i+1)*Width/tabs-x,to=Tabs[i];
+        bool chosen=to==tabOf(page),enabled=!controlsOnly||to==4;
+        if(enabled&&target(x,129,w,50,[to]{navigate(to);}))box(x,129,w,49,panel);
         DWORD c=enabled?(chosen?text:muted):0x666371;
-        icon(symbols[i],x+32,129,32,50,19,c);
-        label(names[i],x+73,129,126,50,17,c,chosen);
-        if(chosen)box(x+24,177,152,3,accent);
+        icon(symbols[i],x+22,129,32,50,19,c);
+        label(names[i],x+60,129,w-62,50,17,c,chosen);
+        if(chosen)box(x+16,177,w-32,3,accent);
     }
     switch(page){
     case 0:overview();break;
@@ -166,7 +167,8 @@ void View::draw(){
     case 4:controls();break;
     case 5:artwork();break;
     case 6:updates();break;
-    case 7:icCards();break;
+    case 7:songs();break;
+    case 8:icCards();break;
     }
     box(0,603,Width,83,field);
     box(0,603,Width,1,edge);
@@ -178,8 +180,8 @@ void View::draw(){
         label(L"Quick Start",108,617,351,28,18,text,true);
         const auto& card=chosenCard();
         label(card.made?L"Use IC card and open Free Play song select":L"Create an IC card in game first, then start at Free Play song select.",108,645,426,26,14,muted);
-        const bool hot=target(546,619,192,51,[]{readCards();navigate(7);});
-        box(546,619,192,51,hot?0x393344:panel,5,hot||page==7?accent:edge);
+        const bool hot=target(546,619,192,51,[]{readCards();navigate(8);});
+        box(546,619,192,51,hot?0x393344:panel,5,hot||page==8?accent:edge);
         label(L"IC card",560,621,150,23,13,muted);
         label(cardName(card),560,641,146,25,17,text,true);
         label(L"›",708,619,24,51,20,hot?accent:muted,false,true);

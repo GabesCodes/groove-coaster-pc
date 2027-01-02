@@ -19,6 +19,7 @@
 #include "practice.hpp"
 #include "records.hpp"
 #include "room.hpp"
+#include "ownsongs.hpp"
 #include "store.hpp"
 #include <iterator>
 #include <utility>
@@ -74,7 +75,7 @@ unsigned lot(const std::string& text){
 }
 /** Whether a course can have this chart: the song list offers it, and its files are there. */
 bool usable(const Entry& e){
-    if(e.song<0||e.song>Avatars()->lastSong||e.difficulty<0||e.difficulty>3||!chartThere(e.song,e.difficulty))return false;
+    if(e.song<0||e.song>Avatars()->lastSong||e.difficulty<0||e.difficulty>3||isOwn(e.song)||!chartThere(e.song,e.difficulty))return false; // the numbers of custom songs do not last
     const int kind=Avatars()->Song(e.song)->kind;
     return (kind<5||kind>7)&&(e.difficulty<3||CurrentSession()->HasExtra(unsigned(e.song))); // 5 to 7 are the tutorials
 }

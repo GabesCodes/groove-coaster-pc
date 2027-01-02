@@ -8,6 +8,7 @@
  */
 #include "../flow/flow.hpp"
 #include "cards.hpp"
+#include "ownsongs.hpp"
 #include "free_play.hpp"
 #include "lobby.hpp"
 #include "shortcuts.hpp"
@@ -732,6 +733,32 @@ void addBeside(Symbol& clip,int like,int depth,const char* symbol,const char* na
     }
 }
 /**
+ * Gives the folder with custom songs its picture, beside those of the arcade's folders: the covers of the first four songs.
+ * @param movie  The movie `selectmusic2_eng`.
+ */
+void addOwnFolder(MovieData& movie){
+    for(int n=0;;++n){                                                 // one clip for usual play and one for linked cabinets
+        int at=0;
+        const auto clip=std::find_if(movie.symbols.begin(),movie.symbols.end(),[&](auto& s){return s.second.kind==Symbol::ClipKind&&s.second.timeline.label("jf_jacket_anipop")&&at++==n;});
+        if(clip==movie.symbols.end())break;
+        auto frame=frameAt(clip->second.timeline,"jf_jacket_anipop");
+        size_t song=0;
+        for(auto& c:frame.commands)if(!c.symbol.empty()&&symbol(movie,c.symbol).kind==Symbol::ShapeKind){ // a row of four covers
+            auto shape=symbol(movie,c.symbol);
+            auto picture=movie.images.at(size_t(pictureOf(shape)));
+            picture.bgra.assign(picture.bgra.size(),0);
+            paintOwnCover(song,picture.bgra.data(),int(picture.width),int(picture.height));
+            shape.id="pc_own_folder_"+std::to_string(n)+"_"+std::to_string(song++);
+            shape.shape.parts[0].image=int(movie.images.size());
+            movie.images.push_back(std::move(picture));
+            c.symbol=shape.id;
+            add(movie,std::move(shape));
+        }
+        frame.labels={"jf_jacket_pc_own"};
+        append(movie.symbols.at(clip->first).timeline,std::move(frame));
+    }
+}
+/**
  * Adds the hints about both sticks and the stars of favorites to the song list. All are hidden at first.
  * @param movie  The movie `selectmusic2_eng`.
  */
@@ -782,6 +809,7 @@ void addToSongList(MovieData& movie){
     const auto row=movie.exports.find("mc_music_link");
     if(row==movie.exports.end())throw std::runtime_error("No row for a song");
     symbol(movie,row->second).timeline.frames.at(0).commands.push_back(put(20,"pc_favorite_s","imc_pc_favorite",520,16));
+    if(hasOwnSongs())addOwnFolder(movie);
 }
 }
 namespace {

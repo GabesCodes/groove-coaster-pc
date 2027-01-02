@@ -400,6 +400,11 @@ static int NoNewLevel(CSeq_Base* script)
     CNesysCommTask* theSession = CurrentSession();
     PlayResult value;
     PlayerOf(Options()->localPlayer)->GetLast(&value);
+#ifdef PC_EDITION
+    if (pc::isOwn(value.stage)) {      // custom songs unlock nothing
+        return 1;
+    }
+#endif
     SongData* song = Avatars()->Song(value.stage);
     if (theSession->SignedIn() && theSession->LevelLimit() <= song->level[value.difficulty] && theSession->LevelLimit() < 15 && value.rank == 0) {
         theSession->SetLevelLimit(min(song->level[value.difficulty] + 1, 15));
@@ -652,6 +657,11 @@ static int NoNewExtra(CSeq_Base* script)
     PlayResult value;
     PlayerOf(Options()->localPlayer)->GetLast(&value);
     SongData* song = Avatars()->Song(value.stage);
+#ifdef PC_EDITION
+    if (pc::isOwn(value.stage)) {      // custom songs unlock nothing
+        return 1;
+    }
+#endif
     if (theSession->SignedIn() && *song->chart[3] != 0 && theSession->HasExtra(value.stage) && value.difficulty != 3) {
         bool open = true;
         for (int i = 0; i < 3; i++) {

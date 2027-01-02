@@ -9,6 +9,7 @@
 #include "handover.hpp"
 #include "hd.hpp"
 #include "link.hpp"
+#include "live.hpp"
 #include "menus.hpp"
 #include "pace.hpp"
 #include "room.hpp"
@@ -218,7 +219,7 @@ IDirect3DDevice9* openDisplay(IDirect3DDevice9* real){
     rate=f.QuadPart;
     return recordOn(real);
 }
-void dropDisplay(){states.Reset();large.Reset();deep.Reset();chain.Reset();largeScale=0;shown=false;dropTape();dropFlip();dropWide();dropHd();dropLink();if(hiddenCopy())closeHandOver();}
+void dropDisplay(){states.Reset();large.Reset();deep.Reset();chain.Reset();largeScale=0;shown=false;dropTape();dropFlip();dropWide();dropHd();dropLink();if(hiddenCopy()&&!living())closeHandOver();}
 void expectShot(bool yes){expected=yes;}
 int pictureScale(){return std::clamp(setting("picture.scale",1),1,3);}
 bool smoothMotion(){return setting("picture.smooth",0)!=0;}
@@ -277,6 +278,7 @@ static void copyFrame(){
     if(good)handOver(large.Get(),whole());
 }
 bool displayFrame(const RECT& to){
+    if(living()){givePicture();return true;}
     if(hiddenCopy()){copyFrame();return true;}
     if(betterFrame(to))return true;
     if(!flipRuns()||to.right<=to.left||to.bottom<=to.top)return false;
@@ -409,7 +411,7 @@ bool captureDisplay(const char* file){
 void displayTotals(){
     wideTotals();
     linkTotals();
-    if(hiddenCopy())handOverTotals();
+    if(hiddenCopy()&&!living())handOverTotals();
     if(!frames)return;
     const auto r=tapeReport();
     flow::note("Pictures: %d times the size, %s, monitor %d Hz; %d frames, %d pictures, %d missed, %.1f ms each; last frame %d calls, %d of %d things move; found in %.2f ms, %.2f at most",

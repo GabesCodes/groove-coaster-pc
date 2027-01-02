@@ -8,7 +8,7 @@ constexpr int Width=1000,Height=686; ///< Client size before fitting the display
 constexpr DWORD bg=0x191821,panel=0x22212c,field=0x1c1b25,edge=0x464451,muted=0xbdb9cc,
     text=0xf6f3fb,accent=0xe2b4ee,ink=0x211827,good=0x89e5bd,warn=0xffc895; ///< Theme.
 float scale=1;                     ///< System scale, capped at the work area.
-int page=0;                        ///< Current tab, with 5 for artwork, 6 for updates and 7 for IC cards.
+int page=0;                        ///< Current tab, with 5 for artwork, 6 for updates and 7 for custom songs and 8 for IC cards.
 int hover=-1,focus=-1,pressed=-1;  ///< Pointer and keyboard feedback.
 std::unique_ptr<Bitmap> banner;     ///< Decoded header, owned until shutdown.
 /** A focusable area. Optional step action supports left and right on numeric values. */
@@ -53,7 +53,8 @@ void navigate(int to){
 /** The tab that a page belongs to.
  * @param at  The page.
  * @return The number of its tab. */
-int tabOf(int at){return at==5?1:at>5?0:at;}
+int tabOf(int at){return at==5?1:at==6||at==8?0:at;}
+constexpr int Tabs[]={0,1,2,3,7,4};  ///< The pages of the tabs, from left to right.
 /** Opaque RGB. */
 Color color(DWORD c){return Color(0xff000000|c);}
 /** Immediate drawing with GDI+; each call also registers the matching interactive region. */
@@ -164,6 +165,8 @@ struct View {
     void icCards();
     /** The newest build on GitHub. */
     void updates();
+    /** Custom songs. */
+    void songs();
     /** Header, tabs, selected page and footer. */
     void draw();
     /** One boolean preference. */

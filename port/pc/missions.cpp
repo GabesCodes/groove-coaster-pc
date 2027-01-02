@@ -13,6 +13,7 @@
 #include "missions.hpp"
 #include "pages.hpp"
 #include "records.hpp"
+#include "ownsongs.hpp"
 #include "store.hpp"
 #include <deque>
 #include <iterator>
@@ -89,7 +90,7 @@ Totals readTotals(){
     Totals t;
     auto* card=CurrentSession();
     for(int id=0;id<=Avatars()->lastSong;++id){
-        if(!Avatars()->Song(id))continue;
+        if(!Avatars()->Song(id)||isOwn(id))continue;                   // custom songs count for nothing but themselves
         bool played=false;
         for(int d=0;d<4;++d){
             t.trophies+=card->ClearCount(id,d)>0;
@@ -167,7 +168,7 @@ std::vector<Mission> choose(int now){
     std::vector<Mission> songs,others;
     int easiest=99;
     for(int id=0;id<=Avatars()->lastSong;++id){
-        if(!Avatars()->Song(id))continue;
+        if(!Avatars()->Song(id)||isOwn(id))continue;
         bool there=false;
         for(int d=0;d<4;++d)if(chartOpen(id,d)){
             const auto c=readChart(id,d);
@@ -421,6 +422,7 @@ bool hasMissions(){return present&&canMark()&&!flow::hasTask("CGameMainTask");}
 void openMissions(){if(hasMissions())openPage(std::make_unique<Missions>());}
 
 void missionResult(const PlayResult& result){
+    if(isOwn(Options()->stageId))return;
     keyResult();
     if(!present||!canMark())return;
     auto r=result;

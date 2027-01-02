@@ -12,6 +12,7 @@
 #include "favorites.hpp"
 #include "finder.hpp"
 #include "keys.hpp"
+#include "ownsongs.hpp"
 #include "pages.hpp"
 #include "shortcuts.hpp"
 #include "panels.hpp"
@@ -54,11 +55,12 @@ class Finder:public Page {
         ASK_PLAY                   ///< It is open now: whether to play it.
     };
     /** The choices above the list. */
-    enum Choice {CHOICE_ALL,CHOICE_FAVORITES,CHOICE_SHOW,CHOICE_DIFFICULTY,CHOICE_LEVEL,CHOICES};
+    enum Choice {CHOICE_ALL,CHOICE_FAVORITES,CHOICE_CUSTOM,CHOICE_SHOW,CHOICE_DIFFICULTY,CHOICE_LEVEL,CHOICES};
     /** What stays for the next time. */
     struct Wish {
         std::wstring text;         ///< What was typed.
-        bool favorites=false;      ///< Only favorites.
+        bool favorites=false,      ///< Only favorites.
+            custom=false;          ///< Only songs that players have made. Not with #favorites.
         int reached=REACHED_ALL,   ///< Which charts are shown, a #Reached.
             difficulty=-1,         ///< 0 to 3, or -1 for any.
             level=0,               ///< Their level, 0 for any.
@@ -72,6 +74,7 @@ class Finder:public Page {
     bool picked=false;             ///< Something was picked, so the page closes.
     std::vector<Entry> all;        ///< All songs, sorted.
     std::vector<const Entry*> shown; ///< Those that fit.
+    bool made=false;               ///< There are songs that players have made, so there is a choice for them.
     int at=0,                      ///< The chosen one of these.
         line=ON_SONGS,             ///< A #Line.
         choice=CHOICE_ALL,         ///< The chosen one of these, a #Choice.
@@ -130,7 +133,7 @@ class Finder:public Page {
         shown.clear();
         for(auto& e:all){
             if(!wanted.empty()&&e.words.find(wanted)==e.words.npos)continue;
-            if(wish.favorites&&!isFavorite(e.id))continue;
+            if((wish.favorites&&!isFavorite(e.id))||(wish.custom&&!isOwn(e.id)))continue;
             int charts=0,good=0;
             for(int d=0;d<4;++d)if(wish.difficulty<0||d==wish.difficulty){charts+=there(e.id,d);good+=fits(e,d);}
             // Without a difficulty "not played" and "not cleared" mean the whole song, unless a level is asked for.
@@ -146,14 +149,17 @@ class Finder:public Page {
     /** Shows everything again. */
     void reset(){
         wish.text.clear();
-        wish.favorites=false;wish.reached=REACHED_ALL;wish.difficulty=-1;wish.level=0;
+        wish.favorites=wish.custom=false;wish.reached=REACHED_ALL;wish.difficulty=-1;wish.level=0;
         find();
         line=ON_SONGS;
     }
-    /** All songs that can be picked: the tutorials, kinds 5 to 7, are no songs of the list. */
-    static std::vector<int> everySong(){
+    /**
+     * All songs that can be picked: the tutorials, kinds 5 to 7, are no songs of the list. Custom songs only for practice and not for courses
+     * and rooms, where their numbers would mean another song tomorrow or at a friend's.
+     */
+    static std::vector<int> everySong(bool own){
         std::vector<int> out;
-        for(int id=0;id<=Avatars()->lastSong;++id)if(const auto* s=Avatars()->Song(id);s&&(s->kind<5||s->kind>7)&&chartThere(id,0))out.push_back(id);
+        for(int id=0;id<=Avatars()->lastSong;++id)if(const auto* s=Avatars()->Song(id);s&&(s->kind<5||s->kind>7)&&(own||!isOwn(id))&&chartThere(id,0))out.push_back(id);
         return out;
     }
     /** Makes the chosen song a favorite or takes that back. */
@@ -289,8 +295,8 @@ public:
      * @param what  What the page is for.
      * @param p     Gets what was chosen, for #FOR_ROOM and #FOR_CHART.
      */
-    explicit Finder(Purpose what,std::function<void(int,int)> p={}):pick(std::move(p)),purpose(what),wish(wishes[what]){
-        collect(what==FOR_LIST?songs:what==FOR_KEY?*CurrentSession()->LockedSongs():everySong());
+    explicit Finder(Purpose what,std::function<void(int,int)> p={},bool own=true):pick(std::move(p)),purpose(what),wish(wishes[what]){
+        collect(what==FOR_LIST?songs:what==FOR_KEY?*CurrentSession()->LockedSongs():everySong(own));
         // A course begins with the favorites each time, a room when the player looks for the first song there.
         const bool fresh=purpose==FOR_CHART||(purpose==FOR_ROOM&&wishRoom!=roomVisit());
         if(purpose==FOR_ROOM)wishRoom=roomVisit();
@@ -301,6 +307,9 @@ public:
             wish.favorites=std::any_of(all.begin(),all.end(),[](auto& e){return isFavorite(e.id);});
         }
         if(!canMark())wish.favorites=false;
+        made=std::any_of(all.begin(),all.end(),[](auto& e){return isOwn(e.id);});
+        if(!made)wish.custom=false;
+        if(fresh)wish.custom=false;
         find();
     }
     bool types()const override{return browses()&&open<0;}
@@ -346,11 +355,16 @@ public:
             beep("SE_MOVE");
             return true;
         }
-        if(m.left||m.right){choice=(choice+(m.left?CHOICES-1:1))%CHOICES;beep("SE_MOVE");return true;}
+        if(m.left||m.right){
+            do choice=(choice+(m.left?CHOICES-1:1))%CHOICES;while(choice==CHOICE_CUSTOM&&!made);
+            beep("SE_MOVE");
+            return true;
+        }
         if(!m.button)return changed;
         if(choice>=CHOICE_SHOW){open=choice;before=valueOf(open);beep("SE_KETTEI");return true;}
         if(choice==CHOICE_FAVORITES&&!canMark()){beep("SE_CANCEL");return true;}
         wish.favorites=choice==CHOICE_FAVORITES;
+        wish.custom=choice==CHOICE_CUSTOM;
         beep("SE_KETTEI");
         find();
         return true;
@@ -370,14 +384,18 @@ private:
     }
     /** The row of choices. Returns the left edge of each. */
     std::vector<float> drawChoices(Sheet& s,float x,float y,float w,bool wide)const{
-        const float widths[]={wide?118.f:104.f,wide?128.f:112.f,wide?142.f:122.f,wide?132.f:118.f,wide?126.f:112.f},gap=wide?12.f:8.f;
+        const bool tight=!wide&&made;                                  // one more on the slim page, so all of them are smaller
+        const float widths[]={wide?118.f:tight?80.f:104.f,wide?128.f:tight?102.f:112.f,wide?106.f:82.f,wide?142.f:tight?110.f:122.f,wide?132.f:tight?108.f:118.f,wide?126.f:tight?98.f:112.f},
+            gap=wide?12.f:tight?5.f:8.f;
         std::vector<float> left;
         float from=x;
         for(int i=0;i<CHOICES;++i){
-            if(i==CHOICE_SHOW)from=std::max(from,x+w-widths[2]-widths[3]-widths[4]-2*gap-14); // these stand at the right
+            if(i==CHOICE_SHOW)from=std::max(from,x+w-widths[3]-widths[4]-widths[5]-2*gap-14); // these stand at the right
             left.push_back(from);
+            if(i==CHOICE_CUSTOM&&!made)continue;
             const bool on=line==ON_CHOICES&&choice==i;
-            if(i<CHOICE_SHOW)theme::chip(s,from,y,widths[i],i?L"★ Favorites":L"All songs",i==CHOICE_FAVORITES?wish.favorites:!wish.favorites,on,false,!i||canMark());
+            if(i==CHOICE_CUSTOM)theme::chip(s,from,y,widths[i],L"Custom",wish.custom,on);
+            else if(i<CHOICE_SHOW)theme::chip(s,from,y,widths[i],i?L"★ Favorites":L"All songs",i==CHOICE_FAVORITES?wish.favorites:!wish.favorites&&!wish.custom,on,false,!i||canMark());
             else theme::chip(s,from,y,widths[i],nameOf(i,valueOf(i)),false,on,true);
             from+=widths[i]+gap;
         }
@@ -587,7 +605,7 @@ public:
         const auto l=large();
         const auto* e=chosen();
         const auto id=std::to_wstring(e?e->id:-1),star=std::to_wstring(e&&isFavorite(e->id));
-        const auto choices=std::to_wstring(wish.favorites)+std::to_wstring(wish.reached)+std::to_wstring(wish.difficulty)+L","+std::to_wstring(wish.level)+L","+std::to_wstring(line)+std::to_wstring(choice)+std::to_wstring(open);
+        const auto choices=std::to_wstring(wish.favorites)+std::to_wstring(wish.custom)+std::to_wstring(wish.reached)+std::to_wstring(wish.difficulty)+L","+std::to_wstring(wish.level)+L","+std::to_wstring(line)+std::to_wstring(choice)+std::to_wstring(open);
         std::vector<Pane> out{
             {from,122,left,l.charts-122,L"frame",[=,this](Sheet& s){drawFrame(s,left);}},
             {from+left/2-l.art/2,l.top,l.art,l.art,L"jacket "+id+star+(e&&jacketLarge(e->id)?L"+":L"-")+(e&&jacketThumb(e->id)?L"+":L"-"),[this](Sheet& s){drawJacket(s);}},
@@ -679,7 +697,7 @@ void listClosed(){songs.clear();found=-1;}
 bool canFind(){return !songs.empty()&&flow::hasTask("CSelectMusicTask");}
 void openFinder(){if(canFind())openPage(std::make_unique<Finder>(FOR_LIST));}
 void openLockedFinder(){if(canFind())openPage(std::make_unique<Finder>(FOR_KEY));}
-void openPicker(std::function<void(int,int)> pick,bool charts){openPage(std::make_unique<Finder>(charts?FOR_CHART:FOR_ROOM,std::move(pick)));}
+void openPicker(std::function<void(int,int)> pick,bool charts,bool own){openPage(std::make_unique<Finder>(charts?FOR_CHART:FOR_ROOM,std::move(pick),own));}
 void rememberPlace(int tab,int song,int difficulty){
     if(canMark())set("list.place",std::to_string(tab)+" "+std::to_string(song)+" "+std::to_string(difficulty));
 }

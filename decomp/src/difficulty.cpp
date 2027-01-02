@@ -749,6 +749,9 @@ static bool IsOpen(int difficulty)
     if (pc::courseRuns() && difficulty != pc::courseDifficulty()) {    // the course decides
         return false;
     }
+    if (pc::isOwn(Options()->stageId)) {   // nothing of a custom song has to be earned
+        return difficulty >= 0 && difficulty <= EXTRA_CHART && Avatars()->Song(Options()->stageId)->level[difficulty] > 0;
+    }
 #endif
     if (difficulty >= 0 && difficulty <= 2) {
         if (Avatars()->Song(Options()->stageId)->level[difficulty] <= CurrentSession()->LevelLimit()) {

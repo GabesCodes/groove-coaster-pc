@@ -146,6 +146,7 @@ py decomp\tools\hd_pack.py <artwork> <HD>  # a pack of HD pictures, never part o
 | `test_back.py` | The PC edition's way back from the settings of a song to the song list: by the key and by both sticks, early, late, out of the item shop, as a guest and with time limits, and that nothing is used up. After `test_pc.py` | 30 s |
 | `test_cards.py` | The PC edition's cards: several of them, each with its own files, and those that earn their songs: what is locked, keys, and everything open again. After `test_pc.py` | 1 min |
 | `test_shortcuts.py` | The PC edition's shortcuts: their rules, what the mapper takes, menus, pause, restart and favorites in the game, a simulated controller from `controls.ini` on, and that songs are the same with them. Needs `soft9` and the card of `test_pc.py` | 45 s |
+| `test_custom.py`, `--seen` | Custom songs: tempo and random songs, damaged files, the editor by a script, a robot that plays what it has made, scores. `--seen` also the live picture. Needs `gc471_editor`, `gc471_songcheck`, `gc471_songmake` and the card of `test_pc.py` | 3 min |
 | `test_update.py` | "Get updates" against a stand-in for GitHub: whole updates, damaged and wrong downloads, a running game, closing in the middle. Works without a display | 10 s |
 | `test_append.py`, `test_lamps.py`, `test_profile.py` | Functions that do not match | 1 min each |
 | `test_movies.py`, `--all` | The movie player on every movie of the menus. `--all` plays every label | 2 and 20 min |

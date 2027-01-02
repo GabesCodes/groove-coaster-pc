@@ -17,11 +17,18 @@
  */
 #pragma once
 #include <string>
+class CNesysCommTask;
 namespace pc {
 /** Whether the present player's card earns its songs. Never for a guest. */
 bool earnsSongs();
 /** Whether a song still waits for a key. */
 bool songLocked(int song);
+/**
+ * Takes what custom songs have opened back from a card that earns its songs: the highest level counts only songs of the arcade, by the rule of
+ * CNesysCommTask::ListSongs(), and all charts of a custom song are open.
+ * @param session  The player's records, just after ListSongs() has worked out the rest.
+ */
+void earnWithoutOwn(CNesysCommTask& session);
 /** Whether the present player can choose a chart in the song list: it is there, and it is open. */
 bool chartOpen(int song,int difficulty);
 /** Counts a finished song for the next key. */
