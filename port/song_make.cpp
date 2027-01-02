@@ -134,7 +134,7 @@ int wmain(int n,wchar_t** v){
                     s.sections.push_back(x);}
                 for(int k=any(60);k--;){
                     Moment m{any(std::max(1,int(s.place(s.end)))),12+any(any(4)?400:64*kBeat-12),any(Moment::KINDS),any(6),any(3),""};
-                    if(m.kind==Moment::TEXT){static constexpr const char* words[]={"STAND PROUD","ゴゴゴゴ","a|b|c","","|","0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ","オラオラ!?","\xc3\xa9"};m.object=words[any(8)];}
+                    if(m.kind==Moment::TEXT){static constexpr const char* words[]={"HELLO WORLD","ゴゴゴゴ","a|b|c","","|","0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ","オラオラ!?","\xc3\xa9"};m.object=words[any(8)];}
                     else if(showsObject(m.kind)&&any(4))m.object=kObjects[object++%std::size(kObjects)].name;
                     s.moments.push_back(m);
                 }

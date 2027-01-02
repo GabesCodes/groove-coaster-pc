@@ -114,12 +114,16 @@ Search by **title, artist, difficulty or level**, then narrow the results to fav
 
 Players can make songs for the game and share them as one file, `.gcsong`. Nothing of your game files changes.
 
+![The song editor: scenes at the left, the real game in the middle, and the timeline with music, sections, effects and notes](docs/images/editor.webp)
+
 - **Add songs:** open **Songs** in `Play.exe` and drop the files on the window. They are checked first, and the page says what is wrong with one that cannot be used.
 - **Play them:** they have a folder of their own, **Custom songs**, the last one under Genre, with their own scores. They unlock nothing and add nothing to your missions, trophies and coins. They are not in courses, random songs and Link Play.
 - **Make your own:** `Editor.exe` takes a music file, finds tempo, beat and sections, and proposes notes for all difficulties. You place and change notes, scenes, objects and effects on a timeline, and the picture in the middle is the real game. **Test play** starts your song at once.
 - **With an AI program:** the editor speaks MCP. Under Help, **Connect an AI (MCP)** shows how a program such as Claude works in the editor with you. Ctrl+Z takes its changes back.
 
 Only share music that you may share.
+
+![The page Songs of the launcher with three custom songs](docs/images/launcher-songs.webp)
 
 ### Missions, records and courses
 
@@ -311,7 +315,7 @@ It is a beta: an earlier test build was played between two homes, but it has not
 
 ## All builds
 
-[CHANGELOG.md](CHANGELOG.md) tells what every build brought. Each has a tag, such as `pc-29`, and its source is in the history.
+[CHANGELOG.md](CHANGELOG.md) tells what every build brought. Each has a tag, such as `pc-31`, and its source is in the history.
 
 ## How it works
 

@@ -321,7 +321,7 @@ press Kind
 press Text
 press words
 ctrl A
-type "STAND|PROUD 1"
+type "HELLO|WORLD 1"
 key 13
 ctrl C
 go 20
@@ -356,7 +356,7 @@ project
     look = kept["sections"][1]
     texts = [x["object"] for x in kept["moments"] if x["kind"] == 15]
     ok(look.get("from", "").startswith("ac_"), f"a section has a stage of the arcade: {look.get('from')}")
-    ok(any(x["object"] == "Skull" and x["size"] == 4 for x in look.get("extra", [])) and "STAND|PROUD 1" in texts, "a section has an added object, and an effect has words")
+    ok(any(x["object"] == "Skull" and x["size"] == 4 for x in look.get("extra", [])) and "HELLO|WORLD 1" in texts, "a section has an added object, and an effect has words")
     counts = [len([w for w in n.split() if "a" not in w]) for n in kept["notes"]]
     ok(all(c > 15 for c in counts) and counts[0] < counts[1] < counts[2] <= counts[3] * 1.2, f"the drafts have {counts} notes")
     code, said = call("SongCheck.exe", song)
